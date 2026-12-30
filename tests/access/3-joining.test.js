@@ -69,6 +69,14 @@ describe('under-18s', () => {
     expect(await ok(approve(token))).toBe(false)
     expect((await sql('select parent_phone from parent_approvals where person_id = $1', [id('sam')]))[0].parent_phone).toBe('+60198765432')
   })
+  test("something too long is refused without showing the parent's phone", async () => {
+    const token = await ok(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))
+    for (const more of [{ p_parent_name: 'x'.repeat(81) }, { p_consent_version: 'x'.repeat(41) }]) {
+      const { error } = await as('nobody').rpc('answer_parent_link', { p_token: token, p_approve: true, p_parent_name: 'Mrs Tan', p_consent_version: 'test', ...more })
+      expect(error).toMatchObject({ code: '22023', details: null })
+    }
+    expect(await status('sam')).toBe('waiting_for_parent')
+  })
   test('nobody with an account can answer for a parent', async () => {
     const token = await ok(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))
     for (const who of ['rachel', 'gabriel', 'sam', 'joel']) await expectRefused(approve(token, true, who))

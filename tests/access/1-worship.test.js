@@ -412,6 +412,8 @@ describe('chord sheets', () => {
       expect((await store(who).upload(name, new Blob(['x'], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: true })).error).not.toBeNull()
       expect((await store(who).move(name, `${crypto.randomUUID()}.pdf`)).error).not.toBeNull()
       await store(who).remove([name])
+      // Nor through a link to upload with later, which would skip these rules.
+      for (const upsert of [true, false]) expect((await store(who).createSignedUploadUrl(`${crypto.randomUUID()}.pdf`, { upsert })).error).not.toBeNull()
     }
     expect(await (await store('joel').download(name)).data.text()).toContain('%PDF')
   })

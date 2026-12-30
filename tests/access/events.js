@@ -4,7 +4,8 @@ export async function putEvent(sql, { days = 30, length = 3, open = true, cancel
     is_camp: true, title: 'Glow Generation 2027', title_zh: '青年营 2027', venue: 'Fraser Hill', bring: 'Bible\nTorch', bring_zh: '圣经\n手电筒',
     needs_parent: true, fee_sen: 18000, pay_to: 'Example Bank 1234 5678', receipts_on: 0, contact_name: 'Esther', contact_phone: '012-777 1234', signup_until: 5, ...more,
   }
-  const at = (n) => new Date(Date.now() + n * 864e5).toISOString()
+  // On the minute, as the form saves it.
+  const at = (n) => new Date(Math.floor((Date.now() + n * 864e5) / 6e4) * 6e4).toISOString()
   Object.assign(row, { starts_at: at(days), ends_at: at(days + length), signup_until: row.signup_until === null ? null : at(Math.min(row.signup_until, days)) })
   if (open) row.opened_at = at(-1)
   if (cancelled) row.cancelled_at = at(-.5)
@@ -13,6 +14,7 @@ export async function putEvent(sql, { days = 30, length = 3, open = true, cancel
 }
 export const putSignup = (sql, event, person, more = {}) => {
   const row = { event_id: event, person_id: person, ...more }
+  if (row.paid_at) row.paid_sen ??= 18000
   if (row.parent_answer !== undefined) Object.assign(row, { parent_name: 'Mrs Tan', parent_answered_at: new Date().toISOString() })
   const keys = Object.keys(row)
   return sql(`insert into event_signups (${keys}) values (${keys.map((_, i) => `$${i + 1}`)})`, Object.values(row))

@@ -83,7 +83,7 @@ function Person({ event, person, reload, onClose }) {
         {parentWords && <div><dt>{t('parentShort')}</dt><dd>{t(...parentWords)}{person.parent_phone && <><br />{person.parent_phone}</>}</dd></div>}
       </dl>
       {parentWords && person.id !== me.id && !event.cancelled_at && <Parent event={event} person={person} reload={reload} />}
-      {event.fee_sen && <Payment event={event} person={person} reload={reload} day={day} />}
+      {(event.fee_sen || person.receipt || person.paid_at) && <Payment event={event} person={person} reload={reload} day={day} />}
       {(person.parent !== 'declined' || me.isDeveloper) && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('removeFromEvent')}</button>}
     </Dialog>
   )
@@ -122,7 +122,7 @@ function Parent({ event, person, reload }) {
 }
 
 function Payment({ event, person, reload, day }) {
-  const { t } = useApp()
+  const { t, me } = useApp()
   const kept = useRef({})
   const file = useLoad(async () => {
     if (!person.receipt) return null
@@ -145,11 +145,12 @@ function Payment({ event, person, reload, day }) {
   const url = file.data?.name === person.receipt && file.data?.url
   return (
     <div className="divided">
-      <strong>{person.paid_at ? t('paidOn', { date: day(person.paid_at) }) : person.receipt ? t('receiptFrom', { date: day(person.receipt_at) }) : t(person.receipt_refused ? 'askedAgain' : 'noReceipt')}</strong>
+      <strong>{person.paid_at ? t('paidOn', { fee: money(person.paid_sen), date: day(person.paid_at) }) : person.receipt ? t('receiptFrom', { date: day(person.receipt_at) }) : t(!person.receipt_refused ? 'noReceipt' : person.id === me.id ? 'receiptAgain' : 'askedAgain')}</strong>
       {person.receipt && (file.error && !url ? <Problem>{t('noReceiptFile')}</Problem> : !url ? <Loading />
         : pdf ? <a className="button" href={url} target="_blank" rel="noreferrer"><Icon name="book" />{t('openPdf')}</a>
           : <a href={url} target="_blank" rel="noreferrer"><img className="chords" src={url} alt={t('receiptOf', { name: person.name })} /></a>)}
-      {person.paid_at ? button('unpaid', 'undoPaid') : person.receipt ? <>{button('paid', 'confirmPaid', 'yes')}{button('again', 'askReceiptAgain')}</> : button('paid', 'paidOtherWay')}
+      {!event.fee_sen ? null : person.id === me.id ? !person.receipt_refused && <p className="muted small">{t('ownPayment')}</p>
+        : person.paid_at ? button('unpaid', 'undoPaid') : person.receipt ? <>{button('paid', 'confirmPaid', 'yes')}{button('again', 'askReceiptAgain')}</> : button('paid', 'paidOtherWay')}
       <Problem>{check.problem}</Problem>
     </div>
   )

@@ -58,13 +58,14 @@ function SignUp({ event, open }) {
   const comma = language === 'en' ? ', ' : '，'
   const parent = parentSays(event)
   const who = event.contact_name || t('campLeader')
+  const checker = event.contact_name || t('aCampLeader')
   const words = {
     form: mine ? ['formSent', `${day(mine.signed_at)}${comma}${mine.food || t('noFood')}`] : ['fillForm', t('fillFormHint')],
     parent: parent === 'approved' ? ['parentApproved', `${mine.parent_name}${comma}${day(mine.parent_answered_at)}`]
       : parent === 'declined' ? ['parentDeclined', t('parentDeclinedHint', { name: who })] : ['parentApproves', t(mine ? 'parentWaitHint' : 'parentAskHint')],
     pay: mine?.paid_at ? ['paidFee', day(mine.paid_at)] : mine?.receipt ? ['receiptSent', day(mine.receipt_at)] : ['payFee', t(mine?.receipt_refused ? 'receiptAgain' : 'payHint')],
     place: list.at(-1).done ? ['placeConfirmed', t('seeYouThere')]
-      : ['placeConfirmed', !event.fee_sen ? t('placeWaits') : event.receipts_on === null ? t('receiptsChecked', { name: who }) : t('receiptsCheckedOn', { name: who, day: weekdayNamed(event.receipts_on, language) })],
+      : ['placeStep', !event.fee_sen ? t('placeWaits') : event.receipts_on === null ? t('receiptsChecked', { name: checker }) : t('receiptsCheckedOn', { name: checker, day: weekdayNamed(event.receipts_on, language) })],
   }
   return <>
     <div className="heading"><h2>{t('yourSignUp')}</h2><span className="muted small">{t('stepsDone', { n: done, total: list.length })}</span></div>
@@ -72,7 +73,7 @@ function SignUp({ event, open }) {
       {list.map((s, i) => (
         <li key={s.key} className={s.done ? 'done' : s.now ? 'now' : undefined} aria-current={s.now ? 'step' : undefined}>
           <span>{s.done ? <Icon name="tick" size={18} weight={2.8} /> : i + 1}</span>
-          <span><strong>{t(words[s.key][0], { fee: event.fee_sen && money(event.fee_sen) })}{s.done && <span className="hidden">{comma}{t('stepDone')}</span>}</strong>
+          <span><strong>{t(words[s.key][0], { fee: event.fee_sen && money(mine?.paid_sen ?? event.fee_sen) })}{s.done && <span className="hidden">{comma}{t('stepDone')}</span>}</strong>
             <span className={s.no || (s.key === 'pay' && s.now && mine?.receipt_refused) ? 'alert' : undefined}>{words[s.key][1]}</span></span>
         </li>
       ))}
@@ -124,9 +125,9 @@ function Form({ event, reload, onClose }) {
   const table = supabase.from('event_signups')
   const save = useAction(async () => {
     const { error } = mine ? {} : await table.insert({ event_id: event.id, food: food.trim() })
-    // Already stored, by a try whose reply was lost.
+    // Already stored, by a try whose reply was lost. An empty form never wipes out what that one said.
     if (error && error.code !== '23505') throw error
-    if (mine || error) await changed(table.update({ food: food.trim() }).eq('event_id', event.id).eq('person_id', me.id).select('person_id'))
+    if (mine || (error && food.trim())) await changed(table.update({ food: food.trim() }).eq('event_id', event.id).eq('person_id', me.id).select('person_id'))
     await reload()
     onClose()
   }, (error) => (error.code === '42501' ? t('signUpGone') : ''))
@@ -149,7 +150,7 @@ function Form({ event, reload, onClose }) {
           <Problem>{save.problem}</Problem>
           <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : mine ? 'save' : 'signUp')}</button>
           {canLeave ? <button type="button" className="link" onClick={() => setLeaving(true)}>{t('takeBack')}</button>
-            : mine && <p className="muted small">{t('cantTakeBack')}</p>}
+            : mine && mine.parent_answer !== false && <p className="muted small">{t('cantTakeBack')}</p>}
         </form>
       )}
     </Dialog>
@@ -201,7 +202,7 @@ function ForLeaders({ event, state, reload }) {
       <h2 id="planners">{t('forCampLeaders')}</h2>
       {state === 'draft' && <button type="button" className="button main" onClick={() => setOpening(true)}>{t('openEvent')}</button>}
       {event.signup_until && state !== 'draft' && <Row to={`/events/${event.id}/people`} title={t('signUps')} hint={signUpHint(event, t)} alert={waiting > 0} />}
-      {state !== 'cancelled' && !over(event) && <Row to={`/events/${event.id}/edit`} title={t('changeEvent')} hint={t('changeEventHint')} />}
+      {(state === 'draft' || (state !== 'cancelled' && !over(event))) && <Row to={`/events/${event.id}/edit`} title={t('changeEvent')} hint={t('changeEventHint')} />}
       {opening && (
         <Dialog title={t('openEvent')} onClose={() => setOpening(false)}>
           <p>{late ? t('openEventLate') : event.signup_until ? t('openEventSure', { date: logTime(event.signup_until, language) }) : t('openEventFree')}</p>

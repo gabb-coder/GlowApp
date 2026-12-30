@@ -48,7 +48,7 @@ Five more tables hold the fingerprints of parent links, event links and password
 
 There are two private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
 
-The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, ten at most. A receipt in use cannot be replaced or deleted.
+The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, and never more than ten that no sign-up uses. A receipt in use cannot be replaced or deleted. Neither store gives out links to upload with later, because those skip the rules.
 
 ## Rules worth knowing
 
@@ -112,11 +112,13 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - A camp leader is a leader with the "Camp sign-ups" area. A developer gives it in the console.
 - A camp always needs a parent's yes for anyone under 18. For other events the camp leader chooses. This is separate from the yes that opened the account, and is asked for each event.
 - Only the parent's link can answer. It lasts 7 days, works once, and stops if the event is cancelled or starts, or the leader who made it loses that area. After a no, only a developer can ask again, and the no cannot be cleared by signing up again.
-- Changing the dates asks parents again. Changing the place, time or cost does not.
+- Changing the dates before it starts clears each parent's yes, and a camp leader sends new links. Changing the place, time or cost does not, and a no is never cleared this way.
+- Once an event has started, its start is fixed and its end can only move to a time still to come. An event lasts 31 days at most. Once it is over, nothing about it can change.
 - Camp leaders see the parent's phone from the sign-up until the event is over, so they can ask, and reach a parent during a camp. Cell leaders stop seeing it once the account opens.
-- Nobody can mark themselves as paid. A camp leader confirms the receipt they are looking at. If it was swapped meanwhile, the database refuses.
+- Nobody can mark themselves as paid. A camp leader confirms the receipt they are looking at. If it was swapped meanwhile, the database refuses. A camp leader's own payment is confirmed by another camp leader or a developer.
+- What someone paid is kept as it was, even if the cost changes later.
 - A receipt can be sent only once a parent has said yes, if one is needed.
-- People can take back their own sign-up until they have sent a receipt or paid. After that a camp leader does it, which is logged.
+- People can take back their own sign-up until they have sent a receipt or paid, a parent has said no, or the event starts. After that a camp leader does it, which is logged. Taking off their own is logged only once a receipt or payment is on it. After a no, only a developer can.
 - An open event cannot go back to a draft, and a cancelled one stays cancelled. A changed cost or bank account is logged on its own.
 - The app sends no messages and moves no money.
 
@@ -191,5 +193,6 @@ npm run test:access
 - **Today's verse.** One new table, `verse_reads`, for the days people read it.
 - **The quiz.** Four new tables: `quizzes`, `quiz_questions`, `quiz_keys` and `quiz_answers`.
 - **The worship schedule.** Five new tables: `worship_services`, `worship_parts`, `worship_away`, `worship_roster` and `worship_songs`. One hidden table for swaps, and one file store for chord sheets.
+- **Too long a name on a parent's page is refused earlier.** Before, the database's error could have shown the parent's phone to whoever held the link.
 - **Events and camp.** Two new tables: `events` and `event_signups`. One hidden table for event links, and one file store for receipts. Camp leaders see a parent's phone until the event is over.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

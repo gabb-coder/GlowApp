@@ -43,7 +43,8 @@ export function steps(event) {
   return list
 }
 
-export const toCheck = (event) => event.event_signups.filter((s) => s.receipt && !s.paid_at).length
+// Nothing to check once it is free.
+export const toCheck = (event) => (event.fee_sen ? event.event_signups.filter((s) => s.receipt && !s.paid_at).length : 0)
 export const money = (sen) => `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: sen % 100 ? 2 : 0 })}`
 export const whatsApp = (phone, text) => `https://wa.me/${phone.replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 

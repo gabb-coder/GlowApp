@@ -31,6 +31,8 @@ create table public.events (
   cancelled_at timestamptz,
   created_at timestamptz not null default now(),
   check (ends_at > starts_at),
+  -- Catches a mistyped year, which would keep parents' phones on show.
+  check (ends_at <= starts_at + interval '31 days'),
   check (signup_until <= starts_at),
   check (needs_parent or not is_camp),
   check (fee_sen is null or (signup_until is not null and btrim(pay_to) <> ''))
@@ -53,7 +55,10 @@ create table public.event_signups (
   -- A camp leader has asked for another one.
   receipt_refused boolean not null default false,
   paid_at timestamptz,
+  -- The cost on the day it was confirmed, because the cost can change later.
+  paid_sen int,
   primary key (event_id, person_id),
+  check ((paid_at is null) = (paid_sen is null)),
   check ((parent_answer is null) = (parent_answered_at is null))
 );
 create index on public.event_signups (person_id);
@@ -121,7 +126,8 @@ $$;
 -- Who can see and change what
 ------------------------------------------------------------------------------
 -- events: everyone once open. Drafts only by camp leaders and developers. A cancelled one is still seen by
--- whoever signed up, so they know. Cancelled, never deleted, and a cancelled one stays that way.
+-- whoever signed up, so they know. Cancelled, never deleted. A cancelled one stays that way, and so does one that is over:
+-- moving its end would show camp leaders the parents' phones again.
 grant select on public.events to authenticated;
 grant insert (id, is_camp, title, title_zh, starts_at, ends_at, venue, venue_zh, about, about_zh, bring, bring_zh,
   signup_until, needs_parent, fee_sen, pay_to, receipts_on, contact_name, contact_phone) on public.events to authenticated;
@@ -133,7 +139,7 @@ create policy "see open events" on public.events for select to authenticated
 create policy "camp leaders add events" on public.events for insert to authenticated
   with check ((select private.leads_camp()));
 create policy "camp leaders change events" on public.events for update to authenticated
-  using ((select private.leads_camp()) and cancelled_at is null)
+  using ((select private.leads_camp()) and cancelled_at is null and (opened_at is null or ends_at > now()))
   with check ((select private.leads_camp()));
 
 -- event_signups: your own, and all of them for camp leaders and developers. Nobody else sees who is going.
@@ -160,19 +166,19 @@ create policy "camp leaders remove sign-ups" on public.event_signups for delete 
 ------------------------------------------------------------------------------
 -- Receipts. Each person has a folder of their own, named after their id.
 ------------------------------------------------------------------------------
--- Only for something you still have to pay for, and never more than ten files.
+create function private.receipt_in_use(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.event_signups where receipt = p_name)
+$$;
+
+-- Only for something you still have to pay for, and never more than ten files that no sign-up uses.
 create function private.may_add_receipt(p_name text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.can_use_events()
     and p_name ~ ('^' || auth.uid() || '/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$')
     and exists (select 1 from public.event_signups s join public.events e on e.id = s.event_id
       where s.person_id = auth.uid() and s.paid_at is null and e.fee_sen is not null and e.cancelled_at is null)
-    and (select count(*) from storage.objects where bucket_id = 'receipts' and name like auth.uid() || '/%') < 10
-$$;
-
-create function private.receipt_in_use(p_name text) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.event_signups where receipt = p_name)
+    and (select count(*) from storage.objects where bucket_id = 'receipts' and name like auth.uid() || '/%' and not private.receipt_in_use(name)) < 10
 $$;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -180,8 +186,12 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 create policy "open your own receipts" on storage.objects for select to authenticated
   using (bucket_id = 'receipts' and ((select private.leads_camp())
     or (name like (select auth.uid()) || '/%' and (select private.can_use_events()))));
+-- Only a plain upload. A link to upload with later would skip these rules, and could swap a receipt after it was checked.
 create policy "add your own receipt" on storage.objects for insert to authenticated
-  with check (bucket_id = 'receipts' and private.may_add_receipt(name));
+  with check (bucket_id = 'receipts' and storage.allow_only_operation('object.upload') and private.may_add_receipt(name));
+-- The same for chord sheets, which nobody may replace either.
+alter policy "worship leaders add chord sheets" on storage.objects
+  with check (bucket_id = 'chord-sheets' and storage.allow_only_operation('object.upload') and (select private.writes_worship()));
 -- One that a sign-up no longer uses is cleared away.
 create policy "clear away unused receipts" on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and ((select private.leads_camp())
@@ -235,6 +245,14 @@ begin
     if new.signup_until is null and exists (select 1 from public.event_signups where event_id = new.id) then
       raise exception 'People have signed up' using errcode = '23514';
     end if;
+    -- Once it has started it cannot start another day, and an open one cannot be moved into the past.
+    if old.opened_at is not null and new.starts_at <> old.starts_at and least(old.starts_at, new.starts_at) <= now() then
+      raise exception 'It has started' using errcode = '23514';
+    end if;
+    -- Nor ended early by a slip, because one that is over can no longer be put right.
+    if old.opened_at is not null and new.ends_at <> old.ends_at and new.ends_at <= now() then
+      raise exception 'That time has passed' using errcode = '23514';
+    end if;
   end if;
   return new;
 end $$;
@@ -250,8 +268,9 @@ begin
     perform private.log_event('event_made', new.id);
     return null;
   end if;
-  if (new.starts_at at time zone zone)::date <> (old.starts_at at time zone zone)::date
-    or (new.ends_at at time zone zone)::date <> (old.ends_at at time zone zone)::date then
+  -- Not once it has started, because by then nobody can ask a parent again.
+  if old.starts_at > now() and ((new.starts_at at time zone zone)::date <> (old.starts_at at time zone zone)::date
+    or (new.ends_at at time zone zone)::date <> (old.ends_at at time zone zone)::date) then
     -- Parents answered for other days, so ask again. Links first: an answer on its way in finds its link gone.
     delete from private.event_links where event_id = new.id;
     update public.event_signups set parent_answer = null, parent_name = null, parent_consent = null, parent_answered_at = null
@@ -275,7 +294,8 @@ create trigger log_event_change after insert or update on public.events
 create function private.log_removed_signup() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() <> old.person_id then perform private.log_event('event_person_removed', old.event_id, old.person_id); end if;
+  -- Someone who takes back a sign-up of their own is not logged, unless money may have moved.
+  if auth.uid() <> old.person_id or (auth.uid() is not null and (old.receipt is not null or old.paid_at is not null)) then perform private.log_event('event_person_removed', old.event_id, old.person_id); end if;
   return null;
 end $$;
 create trigger log_removed_signup after delete on public.event_signups
@@ -286,12 +306,12 @@ create trigger log_removed_signup after delete on public.event_signups
 create function public.event_people(p_event uuid)
 returns table (id uuid, name text, avatar smallint, active boolean, cell_name text, cell_name_zh text, signed_at timestamptz, food text,
   parent text, parent_name text, parent_answered_at timestamptz, parent_phone text,
-  receipt text, receipt_at timestamptz, receipt_refused boolean, paid_at timestamptz)
+  receipt text, receipt_at timestamptz, receipt_refused boolean, paid_at timestamptz, paid_sen int)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.name, p.avatar, p.status = 'active', c.name, c.name_zh, s.signed_at, s.food,
     a.parent, s.parent_name, s.parent_answered_at,
     case when a.parent <> 'none' and e.ends_at > now() then (select parent_phone from public.parent_approvals where person_id = p.id) end,
-    s.receipt, s.receipt_at, s.receipt_refused, s.paid_at
+    s.receipt, s.receipt_at, s.receipt_refused, s.paid_at, s.paid_sen
   from public.event_signups s join public.events e on e.id = s.event_id join public.profiles p on p.id = s.person_id
     left join public.cells c on c.id = p.cell_id, lateral (select private.event_parent(s) as parent) a
   where s.event_id = p_event and private.leads_camp()
@@ -300,23 +320,26 @@ $$;
 
 -- p_receipt is the one the leader looked at, so a receipt swapped meanwhile is never accepted unseen.
 -- "paid" also works with none, for someone who paid another way. "again" asks for another receipt. "unpaid" puts a mistake right.
+-- Never your own: another camp leader or a developer checks that.
 create function public.check_payment(p_event uuid, p_person uuid, p_receipt text, p_answer text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare theirs public.event_signups;
+declare
+  theirs public.event_signups;
+  fee int := (select fee_sen from public.events where id = p_event);
 begin
   perform private.require_camp_leader();
   select * into theirs from public.event_signups where event_id = p_event and person_id = p_person for update;
-  if theirs.person_id is null or not exists (select 1 from public.events where id = p_event and fee_sen is not null) then
+  if theirs.person_id is null or p_person = auth.uid() or fee is null then
     raise exception 'Not allowed' using errcode = '42501';
   end if;
   if theirs.receipt is distinct from p_receipt then
     raise exception 'The receipt has changed' using errcode = '22023';
   end if;
   if p_answer = 'paid' and theirs.paid_at is null then
-    update public.event_signups set paid_at = now(), receipt_refused = false where event_id = p_event and person_id = p_person;
+    update public.event_signups set paid_at = now(), paid_sen = fee, receipt_refused = false where event_id = p_event and person_id = p_person;
     perform private.log_event('event_paid', p_event, p_person);
   elsif p_answer = 'unpaid' and theirs.paid_at is not null then
-    update public.event_signups set paid_at = null where event_id = p_event and person_id = p_person;
+    update public.event_signups set paid_at = null, paid_sen = null where event_id = p_event and person_id = p_person;
     perform private.log_event('event_unpaid', p_event, p_person);
   elsif p_answer = 'again' and theirs.paid_at is null and theirs.receipt is not null then
     update public.event_signups set receipt = null, receipt_at = null, receipt_refused = true where event_id = p_event and person_id = p_person;
@@ -386,6 +409,13 @@ begin
   if p_approve is null or coalesce(btrim(p_parent_name), '') = '' or coalesce(btrim(p_consent_version), '') = '' then
     raise exception 'Fill in your name and answer' using errcode = '22023';
   end if;
+  -- Refused here, because an error from the table itself would show the parent's link holder the whole sign-up.
+  if length(btrim(p_parent_name)) > 80 or length(p_consent_version) > 40 then
+    raise exception 'Too long' using errcode = '22023';
+  end if;
+  -- The sign-up first, in the same order as making a link, so the two never wait for each other.
+  perform 1 from public.event_signups s join private.event_links l on l.event_id = s.event_id and l.person_id = s.person_id
+    where l.token_hash = extensions.digest(p_token, 'sha256') for update of s;
   delete from private.event_links l
     where l.token_hash = extensions.digest(p_token, 'sha256') and private.event_link_is_good(l) returning * into link;
   if link.person_id is null then
@@ -396,6 +426,42 @@ begin
   insert into public.activity_log (action, person_id, details)
     select case when p_approve then 'event_parent_approved' else 'event_parent_declined' end, link.person_id,
       jsonb_build_object('event', title, 'event_zh', title_zh, 'link_made_by', link.made_by) from public.events where id = link.event_id;
+  return true;
+end $$;
+
+-- The same for the link that opens an account: a name that is too long is refused before it reaches the table,
+-- whose error would show the parent's phone. Nothing else here has changed.
+create or replace function public.answer_parent_link(p_token text, p_approve boolean, p_parent_name text, p_consent_version text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  child uuid;
+  maker uuid;
+begin
+  if exists (select 1 from public.profiles where id = auth.uid()) then
+    raise exception 'Only the parent can answer' using errcode = '42501';
+  end if;
+  if p_approve is null or coalesce(btrim(p_parent_name), '') = '' or coalesce(btrim(p_consent_version), '') = '' then
+    raise exception 'Fill in your name and answer' using errcode = '22023';
+  end if;
+  if length(btrim(p_parent_name)) > 80 or length(p_consent_version) > 40 then
+    raise exception 'Too long' using errcode = '22023';
+  end if;
+  delete from private.parent_links l
+    where l.token_hash = extensions.digest(p_token, 'sha256') and private.link_is_good(l)
+    returning l.person_id, l.made_by into child, maker;
+  if child is null then
+    return false;
+  end if;
+  update public.parent_approvals
+    set answer = case when p_approve then 'approved' else 'declined' end,
+      parent_name = btrim(p_parent_name), consent_version = p_consent_version, answered_at = now()
+    where person_id = child;
+  if p_approve then
+    update public.profiles set status = 'active' where id = child and status = 'waiting_for_parent';
+  end if;
+  insert into public.activity_log (action, person_id, details)
+  values (case when p_approve then 'parent_approved' else 'parent_declined' end, child,
+    jsonb_build_object('link_made_by', maker));
   return true;
 end $$;
 

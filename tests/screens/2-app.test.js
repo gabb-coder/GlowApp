@@ -977,8 +977,8 @@ describe('Quiz', () => {
   const as_picked = (list) => list.map((picked) => ({ picked }))
   const heading = (page, name) => page.getByRole('heading', { name }).waitFor()
   // The app ignores taps for a moment after a question appears.
-  const pick = async (page, name) => { await page.waitForTimeout(550); await page.locator('.choice', { hasText: name }).click() }
-  const onward = async (page, name) => { await page.waitForTimeout(550); await press(page, name) }
+  const pick = async (page, name) => { const choice = page.locator('.choice', { hasText: name }); await choice.waitFor(); await page.waitForTimeout(550); await choice.click() }
+  const onward = async (page, name) => { await page.getByRole('button', { name, exact: true }).waitFor(); await page.waitForTimeout(550); await press(page, name) }
   let quiz
   beforeAll(async () => { await switched(true); await sql('delete from quizzes') })
   beforeEach(async () => { await sql('delete from quizzes'); quiz = await putQuiz(sql) })
@@ -1619,7 +1619,7 @@ describe('Events and camp', () => {
     leader.problems.length = 0
     expect((await mine(camp, 'joel'))[0].paid).toBe(false)
     await press(leader, 'Ask for another receipt')
-    await see(leader, 'You asked for another receipt')
+    await see(leader, 'Asked for another receipt')
     const page = await phone('joel', `/events/${camp}`)
     await see(page, 'Please send another one')
     await page.getByRole('button', { name: 'Upload receipt' }).waitFor()
@@ -1673,6 +1673,100 @@ describe('Events and camp', () => {
     await member.goto(app)
     await member.getByRole('link', { name: /Beach camp Cancelled/ }).click()
     await see(member, 'This has been cancelled.')
+  })
+
+  test('a leader cannot confirm their own payment, and sees what was paid after the cost changes', async () => {
+    await putSignup(sql, camp, id('esther'))
+    await putSignup(sql, camp, id('joel'), { paid_at: new Date().toISOString() })
+    await sql('update events set fee_sen = 25000 where id = $1', [camp])
+    const page = await phone('esther', `/events/${camp}/people`)
+    await page.getByRole('button', { name: /esther/ }).click()
+    await see(page, 'This is your own.')
+    expect(await page.getByRole('button', { name: 'Paid another way' }).count()).toBe(0)
+    await press(page, 'Close')
+    await page.getByRole('button', { name: /joel/ }).click()
+    await see(page, 'Paid RM 180, confirmed')
+    const member = await phone('joel', `/events/${camp}`)
+    await done(member, '3 of 3 done')
+    await see(member, 'Paid RM 180')
+    // Made free, a receipt nobody has checked is no longer something to do.
+    await sql('update event_signups set receipt = $1, receipt_at = now() where event_id = $2 and person_id = $3', [`${id('esther')}/x.pdf`, camp, id('esther')])
+    await page.goto(`${app}/events`)
+    await see(page, '1 receipt to check')
+    await sql('update events set fee_sen = null where id = $1', [camp])
+    await page.reload()
+    await see(page, '2 people signed up')
+    // What was paid is still there, to give back.
+    await page.goto(`${app}/events/${camp}/people`)
+    await page.getByRole('button', { name: /joel/ }).click()
+    await see(page, 'Paid RM 180, confirmed')
+    expect(await page.getByRole('button', { name: 'Not paid after all' }).count()).toBe(0)
+  })
+
+  test('the dates on a new event follow each other, even after one is cleared', async () => {
+    const page = await phone('esther', '/events/new')
+    const field = (name) => page.getByLabel(name, { exact: true })
+    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+    await page.getByLabel('What is it?').selectOption('A camp')
+    await field('Starts').fill(day(100))
+    expect(await field('Sign-up closes').inputValue()).toBe(day(99))
+    await field('Starts').fill('')
+    await field('Ends').fill(day(122))
+    await field('Starts').fill(day(120))
+    expect([await field('Starts').inputValue(), await field('Sign-up closes').inputValue()]).toEqual([day(120), day(119)])
+    await field('Ends').fill(day(122))
+    // One that was picked stays.
+    await field('Sign-up closes').fill(day(90))
+    await field('Starts').fill(day(130))
+    expect([await field('Ends').inputValue(), await field('Sign-up closes').inputValue()]).toEqual([day(132), day(90)])
+  })
+
+  test('signing up again from a page left open keeps the food already written', async () => {
+    const page = await phone('joel', `/events/${camp}`)
+    await press(page, 'Sign up')
+    await putSignup(sql, camp, id('joel'), { food: 'No peanuts' })
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click()
+    await see(page, 'No peanuts')
+    expect((await mine(camp, 'joel'))[0].food).toBe('No peanuts')
+    page.problems.length = 0 // the database saying it is already there
+  })
+
+  test("once it has started the start is fixed, and a parent's yes stays when the end moves", async () => {
+    const now = await putEvent(sql, { title: 'On now', days: -3, length: 5 })
+    await putSignup(sql, now, id('ivy'), { parent_answer: true })
+    const page = await phone('esther', `/events/${now}/edit`)
+    expect(await page.getByLabel('Starts', { exact: true }).isDisabled()).toBe(true)
+    await page.getByLabel('Ends', { exact: true }).fill(new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10))
+    expect(await page.getByText('Parents said yes to the old dates').count()).toBe(0)
+    await press(page, 'Save')
+    await page.getByRole('link', { name: /Change this event/ }).waitFor()
+    await stored('select parent_answer from event_signups where event_id = $1', [now], [{ parent_answer: true }])
+    // A time that has gone by would end it for good, so it is refused. Calling it off still works.
+    await page.getByRole('link', { name: /Change this event/ }).click()
+    await page.getByLabel('Ends', { exact: true }).fill(new Date(Date.now() - 864e5).toISOString().slice(0, 10))
+    await page.getByLabel('Ends, Time', { exact: true }).fill('23:59')
+    await press(page, 'Save')
+    await see(page, 'Choose a time that has not passed yet')
+    await press(page, 'Cancel this event')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel this event' }).click()
+    await page.getByRole('heading', { name: 'Earlier' }).waitFor()
+    expect((await sql('select cancelled_at from events where id = $1', [now]))[0].cancelled_at).not.toBeNull()
+  })
+
+  test('a draft whose dates have gone by can be given new ones', async () => {
+    const old = await putEvent(sql, { title: 'Old plan', days: -9, open: false })
+    const page = await phone('esther', `/events/${old}`)
+    await press(page, 'Open it to everyone')
+    await see(page, 'Change the dates first')
+    await press(page, 'Close')
+    await page.getByRole('link', { name: /Change this event/ }).click()
+    await page.getByLabel('Starts', { exact: true }).fill(new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10))
+    await page.getByLabel('Sign-up closes', { exact: true }).fill(new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10))
+    await press(page, 'Save')
+    await page.getByRole('link', { name: /Change this event/ }).waitFor()
+    await press(page, 'Open it to everyone')
+    await page.getByRole('dialog').getByRole('button', { name: 'Open it to everyone' }).click()
+    await page.getByRole('link', { name: /Sign-ups 0 people signed up/ }).waitFor()
   })
 
   test('new dates warn the leader and ask the parent again', async () => {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayAfter, dayBefore, fromInputs, inputDate, inputTime, nextSaturday, weekdayNamed } from '../lib/dates.js'
-import { begun } from '../lib/events.js'
+import { begun, over } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -45,20 +45,30 @@ function Form({ first }) {
     fee: first.fee_sen ? String(first.fee_sen / 100) : '', receiptsOn: first.receipts_on ?? '',
   }))
   const signedUp = first.event_signups.length
+  const [fee] = useState(form.fee)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   // Moving the start moves the end along, so a three-day camp stays three days. A year half typed, like 0002, moves nothing.
   const nights = useRef((Date.parse(form.to) - Date.parse(form.from)) / 864e5)
-  const setStart = (e) => { const from = e.target.value; setForm({ ...form, from, to: from > '2000' ? dayAfter(from, nights.current) : form.to }) }
+  // The closing day follows too, until someone picks one.
+  const pickedUntil = useRef(Boolean(first.signup_until))
+  const setStart = (e) => {
+    const from = e.target.value
+    if (!(from > '2000')) return setForm({ ...form, from })
+    setForm({ ...form, from, to: dayAfter(from, nights.current), until: form.signUp && !pickedUntil.current ? dayBefore(from, 1) : form.until })
+  }
+  const setUntil = (e) => { pickedUntil.current = true; setForm({ ...form, until: e.target.value }) }
   const setEnd = (e) => {
     const to = e.target.value
-    if (to > '2000' && to >= form.from) nights.current = (Date.parse(to) - Date.parse(form.from)) / 864e5
+    if (form.from > '2000' && to >= form.from) nights.current = (Date.parse(to) - Date.parse(form.from)) / 864e5
     setForm({ ...form, to })
   }
-  const signUpOn = () => ({ signUp: true, until: form.until || (form.from ? dayBefore(form.from, 1) : '') })
+  const signUpOn = () => ({ signUp: true, until: (pickedUntil.current && form.until) || (form.from > '2000' ? dayBefore(form.from, 1) : '') })
   const setSignUp = (e) => setForm({ ...form, ...(e.target.checked ? signUpOn() : { signUp: false }) })
   // People sign up for a camp, so that is switched on along with it.
   const setKind = (e) => setForm({ ...form, camp: e.target.value, ...(e.target.value === 'camp' && signUpOn()) })
   const camp = form.camp === 'camp'
+  // It cannot start another day once it has started.
+  const started = Boolean(first.opened_at) && begun(first)
   const at = (day, hour) => (day && hour ? fromInputs(day, hour) : null)
   const same = (a, b) => (a && b ? Date.parse(a) === Date.parse(b) : (a ?? null) === (b ?? null))
   const newDates = form.from !== inputDate(first.starts_at) || form.to !== inputDate(first.ends_at)
@@ -68,6 +78,8 @@ function Form({ first }) {
     if (!row.title.trim() || !row.venue.trim()) return 'needTitle'
     if (!row.starts_at || (!same(row.starts_at, first.starts_at) && new Date(row.starts_at) <= new Date())) return 'meetingPast'
     if (!row.ends_at || row.ends_at <= row.starts_at) return 'endsBefore'
+    if (first.opened_at && !same(row.ends_at, first.ends_at) && new Date(row.ends_at) <= new Date()) return 'meetingPast'
+    if (Date.parse(row.ends_at) - Date.parse(row.starts_at) > 31 * 864e5) return 'tooLong'
     if (form.signUp && !row.signup_until) return 'needCloses'
     if (row.signup_until > row.starts_at) return 'closesLate'
     if (form.signUp && form.fee.trim() && !(row.fee_sen >= 100 && row.fee_sen <= 1000000)) return 'badFee'
@@ -115,9 +127,9 @@ function Form({ first }) {
         {both('venue', { maxLength: 120 })}
       </section>
       <section className="card">
-        <div className="two"><Field label={t('starts')} type="date" value={form.from} onChange={setStart} /><Field label={t('at')} aria-label={`${t('starts')}, ${t('at')}`} type="time" value={form.fromAt} onChange={set('fromAt')} /></div>
+        <div className="two"><Field label={t('starts')} type="date" value={form.from} disabled={started} onChange={setStart} /><Field label={t('at')} aria-label={`${t('starts')}, ${t('at')}`} type="time" value={form.fromAt} disabled={started} onChange={set('fromAt')} /></div>
         <div className="two"><Field label={t('ends')} type="date" value={form.to} min={form.from} onChange={setEnd} /><Field label={t('at')} aria-label={`${t('ends')}, ${t('at')}`} type="time" value={form.toAt} onChange={set('toAt')} /></div>
-        {signedUp > 0 && newDates && <p className="note">{t('newDatesHint')}</p>}
+        {signedUp > 0 && newDates && !started && <p className="note">{t('newDatesHint')}</p>}
       </section>
       <section className="card">
         {both('about', long)}
@@ -126,9 +138,10 @@ function Form({ first }) {
       <section className="card">
         <label className="tick"><input type="checkbox" checked={form.signUp} disabled={signedUp > 0} onChange={setSignUp} /><span><strong>{t('needsSignUp')}</strong>{signedUp > 0 && <><br /><span className="muted">{t('needsSignUpFixed')}</span></>}</span></label>
         {form.signUp && <>
-          <div className="two"><Field label={t('signUpCloses')} type="date" value={form.until} max={form.from} onChange={set('until')} /><Field label={t('at')} aria-label={`${t('signUpCloses')}, ${t('at')}`} type="time" value={form.untilAt} onChange={set('untilAt')} /></div>
+          <div className="two"><Field label={t('signUpCloses')} type="date" value={form.until} max={form.from} onChange={setUntil} /><Field label={t('at')} aria-label={`${t('signUpCloses')}, ${t('at')}`} type="time" value={form.untilAt} onChange={set('untilAt')} /></div>
           <label className="tick"><input type="checkbox" checked={camp || form.needsParent} disabled={camp} onChange={set('needsParent')} /><span><strong>{t('needsParent')}</strong><br /><span className="muted">{t(camp ? 'needsParentCamp' : 'needsParentHint')}</span></span></label>
           <Field label={t('feeRM')} inputMode="decimal" value={form.fee} onChange={set('fee')} hint={t('feeHint')} maxLength={16} />
+          {signedUp > 0 && form.fee.trim() && form.fee !== fee && <p className="note">{t('newFeeHint')}</p>}
           {form.fee.trim() && <>
             <Field label={t('payTo')} as="textarea" rows={3} maxLength={300} value={form.pay_to} onChange={set('pay_to')} hint={t('payToHint')} />
             <Field label={t('receiptsOn')} as="select" value={form.receiptsOn} onChange={set('receiptsOn')}>
@@ -143,7 +156,7 @@ function Form({ first }) {
       </section>
       <Problem>{save.problem}</Problem>
       <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : 'save')}</button>
-      {first.id && !begun(first) && <button type="button" className="button coral" onClick={() => setAsking(true)}>{t('cancelEvent')}</button>}
+      {first.id && (!first.opened_at || !over(first)) && <button type="button" className="button coral" onClick={() => setAsking(true)}>{t('cancelEvent')}</button>}
       {asking && (
         <Dialog title={t('cancelEvent')} onClose={() => setAsking(false)}>
           <p>{t(first.opened_at ? 'cancelEventSure' : 'cancelDraftSure')}</p>
