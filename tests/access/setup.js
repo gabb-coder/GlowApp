@@ -18,7 +18,7 @@ async function signIn(url, key, email) {
       const token = mail.Text.match(/\b\d{8}\b/)[0]
       const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email' })
       if (error) throw error
-      return { client, id: data.user.id, token: data.session.access_token }
+      return { client, id: data.user.id, token: data.session.access_token, session: data.session }
     }
     await new Promise((r) => setTimeout(r, 100))
   }
@@ -109,6 +109,6 @@ export default async function setup({ provide }) {
 
   provide('world', {
     url, key, db: DB, cells, codes, meetings,
-    people: Object.fromEntries(Object.entries(people).map(([n, p]) => [n, { id: p.id, token: p.token }])),
+    people: Object.fromEntries(Object.entries(people).map(([n, p]) => [n, { id: p.id, token: p.token, session: p.session }])),
   })
 }

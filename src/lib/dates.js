@@ -1,0 +1,67 @@
+// Every time in the app is shown in Malaysian time, whatever the phone is set to.
+const ZONE = 'Asia/Kuala_Lumpur'
+const DAY = 864e5
+
+const locale = (lang) => (lang === 'en' ? 'en-GB' : 'zh-CN')
+const fmt = (lang, options) => (date) => new Intl.DateTimeFormat(locale(lang), { timeZone: ZONE, ...options }).format(new Date(date))
+
+// 2027-01-01 and 20:00, as date and time inputs want them.
+export const inputDate = (date) => new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(new Date(date))
+export const inputTime = (date) => new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(date))
+// Malaysia is always eight hours ahead, with no summer time.
+export const fromInputs = (date, time) => new Date(`${date}T${time}:00+08:00`).toISOString()
+
+const daysFromNow = (date) => Math.round((Date.parse(inputDate(date)) - Date.parse(inputDate(Date.now()))) / DAY)
+
+export const weekday = (date, lang) => fmt(lang, { weekday: 'short' })(date)
+export const dayNumber = (date) => Number(inputDate(date).slice(8))
+
+export function time(date, lang) {
+  const [h, m] = inputTime(date).split(':').map(Number)
+  const clock = `${h % 12 || 12}:${String(m).padStart(2, '0')}`
+  if (lang === 'en') return `${clock} ${h < 12 ? 'am' : 'pm'}`
+  return `${h < 12 ? '上午' : h < 18 ? '下午' : '晚上'} ${clock}`
+}
+
+const longDay = (date, lang) => fmt(lang, { day: 'numeric', month: 'long' })(date).replace(/(\d+)(月|日)/g, '$1 $2').replace(/月(\d)/, '月 $1')
+
+// "8:00 pm this Friday", "8:00 pm today" or "8:00 pm, Fri 15 January".
+export function meetingTime(date, lang) {
+  const days = daysFromNow(date)
+  const day = fmt(lang, { weekday: 'long' })(date)
+  if (lang === 'en') {
+    const when = days === 0 ? ' today' : days === 1 ? ' tomorrow' : days > 1 && days < 7 ? ` this ${day}` : `, ${weekday(date, lang)} ${longDay(date, lang)}`
+    return `${time(date, lang)}${when}`
+  }
+  const when = days === 0 ? '今天' : days === 1 ? '明天' : days > 1 && days < 7 ? day : `${longDay(date, lang)}，${weekday(date, lang)}`
+  return `${when}${time(date, lang)}`
+}
+
+export function today(lang) {
+  const now = Date.now()
+  return lang === 'en' ? `${weekday(now, lang)}, ${longDay(now, lang)}` : `${longDay(now, lang)}，${weekday(now, lang)}`
+}
+
+export function logTime(date, lang) {
+  const days = daysFromNow(date)
+  const day = lang === 'en'
+    ? (days === 0 ? 'Today' : days === -1 ? 'Yesterday' : longDay(date, lang))
+    : (days === 0 ? '今天' : days === -1 ? '昨天' : longDay(date, lang))
+  return lang === 'en' ? `${day}, ${time(date, lang)}` : `${day}${time(date, lang)}`
+}
+
+export const shortDate = (date, lang) => `${weekday(date, lang)}${lang === 'en' ? ' ' : ''}${longDay(date, lang)}`
+
+export function partOfDay() {
+  const h = Number(inputTime(Date.now()).slice(0, 2))
+  return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'
+}
+
+// The year someone turns 19 is the first in which they cannot be 17. Matches the database.
+export const mayBeUnder18 = (year) => Number(inputDate(Date.now()).slice(0, 4)) - Number(year) <= 18
+
+export const nextWeek = (date) => new Date(Date.parse(date) + 7 * DAY).toISOString()
+export function nextFriday() {
+  const now = Date.now()
+  for (let i = 1; ; i++) if (new Date(`${inputDate(now + i * DAY)}T00:00:00Z`).getUTCDay() === 5) return fromInputs(inputDate(now + i * DAY), '20:00')
+}

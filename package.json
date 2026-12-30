@@ -6,12 +6,29 @@
     "db:start": "supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
-    "test:access": "vitest run --dir tests/access"
+    "test:access": "vitest run --dir tests/access",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:screens": "vitest run --dir tests/screens",
+    "test": "npm run test:access && npm run test:screens"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "pg": "^8.23.1",
+    "playwright": "^1.63.0",
     "supabase": "^3.8.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/noto-sans-sc": "^6.0.1",
+    "@fontsource-variable/noto-serif-sc": "^6.0.1",
+    "@fontsource-variable/playfair-display": "^6.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.13.0"
   }
 }

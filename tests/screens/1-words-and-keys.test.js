@@ -1,0 +1,70 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import en from '../../src/text/en.js'
+import zh from '../../src/text/zh.js'
+import { fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, today } from '../../src/lib/dates.js'
+import { firstName } from '../../src/lib/names.js'
+import { isPublicKey } from '../../src/lib/publicKey.js'
+
+const jwt = (role) => `x.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.x`
+
+describe('English and Chinese', () => {
+  test('have the same entries, with the same blanks to fill', () => {
+    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
+    const blanks = (s) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort()
+    for (const key of Object.keys(en)) expect(blanks(zh[key]), key).toEqual(blanks(en[key]))
+  })
+  test('every action the database logs has words', () => {
+    const rules = readdirSync('supabase/migrations').map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n')
+    const logged = [...rules.matchAll(/private\.log\('(\w+)'/g)].map((m) => m[1])
+    expect(logged.length).toBeGreaterThan(8)
+    for (const action of logged) expect(Object.keys(en).some((k) => k === `log_${action}` || k.startsWith(`log_${action}_`)), action).toBe(true)
+  })
+})
+
+describe('Secret keys', () => {
+  test('only public keys are accepted', () => {
+    expect(isPublicKey('sb_publishable_abc')).toBe(true)
+    expect(isPublicKey(jwt('anon'))).toBe(true)
+    for (const bad of ['sb_secret_abc', jwt('service_role'), '', undefined, 'nonsense']) expect(isPublicKey(bad), bad).toBe(false)
+  })
+  test('the build stops if it is given a secret key, or any other VITE_ value', () => {
+    const run = (env) => spawnSync('npx', ['vite', 'build', '--outDir', 'dist-refused'], { encoding: 'utf8', env: { ...process.env, VITE_SUPABASE_URL: 'https://x.supabase.co', ...env } })
+    for (const key of ['sb_secret_abc', jwt('service_role')]) {
+      const out = run({ VITE_SUPABASE_PUBLISHABLE_KEY: key })
+      expect(out.status).not.toBe(0)
+      expect(out.stderr).toContain('never a secret one')
+    }
+    const extra = run({ VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc', VITE_MAIL_PASSWORD: 'x' })
+    expect(extra.status).not.toBe(0)
+    expect(extra.stderr).toContain('VITE_MAIL_PASSWORD')
+  })
+})
+
+describe('Dates are Malaysian, whatever the phone is set to', () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-30T17:30:00Z') })) // 1:30 am on Thursday 31 December
+  afterEach(() => vi.useRealTimers())
+  test('today and this week', () => {
+    expect(today('en')).toBe('Thu, 31 December')
+    expect(today('zh-Hans')).toBe('12 月 31 日，周四')
+    expect(meetingTime('2026-12-31T12:00:00Z', 'en')).toBe('8:00 pm today')
+    expect(meetingTime('2027-01-01T12:00:00Z', 'en')).toBe('8:00 pm tomorrow')
+    expect(meetingTime('2027-01-02T12:00:00Z', 'en')).toBe('8:00 pm this Saturday')
+    expect(meetingTime('2027-01-08T12:00:00Z', 'en')).toBe('8:00 pm, Fri 8 January')
+    expect(meetingTime('2027-01-02T12:00:00Z', 'zh-Hans')).toBe('星期六晚上 8:00')
+  })
+  test('what a leader types is what is stored', () => {
+    const at = fromInputs('2027-01-01', '20:00')
+    expect(at).toBe('2027-01-01T12:00:00.000Z')
+    expect([inputDate(at), inputTime(at)]).toEqual(['2027-01-01', '20:00'])
+    expect(inputTime(fromInputs('2027-01-01', '00:05'))).toBe('00:05')
+  })
+  test('under 18 matches the database rule', () => {
+    expect([mayBeUnder18(2008), mayBeUnder18(2007)]).toEqual([true, false])
+  })
+})
+
+test('greetings use a first name only when it is clear', () => {
+  expect(['Joel Tan', 'Tan Wei Ming', 'Gabriel'].map(firstName)).toEqual(['Joel', 'Tan Wei Ming', 'Gabriel'])
+})
