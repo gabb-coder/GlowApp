@@ -1,0 +1,111 @@
+// Who can read what. Each rule checks that the right person sees the row,
+// so "gets nothing back" can never pass just because a table is empty.
+import { describe, expect, test } from 'vitest'
+import { as, expectRefused, id, rows, sql, world } from './world.js'
+
+const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'developer_requests',
+  'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log']
+
+test('every table is covered here', async () => {
+  const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
+    where nspname = 'public' and relkind in ('r', 'p', 'v', 'm')`)
+  expect(all.map((t) => t.relname).sort()).toEqual([...TABLES].sort())
+  expect(all.every((t) => t.relrowsecurity)).toBe(true)
+})
+
+describe.each(TABLES)('%s', (table) => {
+  test('a developer sees rows', async () => expect(await rows('gabriel', table)).not.toEqual([]))
+  test('someone not signed in gets nothing', async () => expect(await rows('nobody', table)).toEqual([]))
+  test('someone who signed in without an invite code gets nothing', async () =>
+    expect(await rows('stranger', table)).toEqual([]))
+  // These two see only their own name, so the app can tell them why they are locked out.
+  test('an under-18 waiting for a parent gets nothing', async () =>
+    expect((await rows('sam', table)).filter((r) => r.id !== id('sam'))).toEqual([]))
+  test('a paused person gets nothing', async () =>
+    expect((await rows('pat', table)).filter((r) => r.id !== id('pat'))).toEqual([]))
+})
+
+describe('people', () => {
+  const names = async (who) => (await rows(who, 'profiles')).map((p) => p.name).sort()
+  test('a member sees active people in their cell, not waiting or paused ones, not other cells', async () =>
+    expect(await names('joel')).toEqual(['gabriel', 'hannah', 'joel', 'rachel']))
+  test('a cell leader sees everyone in their cell, and nobody in another', async () =>
+    expect(await names('rachel')).toEqual(['gabriel', 'hannah', 'joel', 'pat', 'rachel', 'sam']))
+  test('a leader of something else sees only what a member sees', async () =>
+    expect(await names('esther')).toEqual(['daniel', 'esther', 'ivy', 'mei', 'olive']))
+  test('emails and birth years: members and leaders see only their own', async () => {
+    for (const who of ['joel', 'rachel', 'esther']) {
+      expect((await rows(who, 'person_details')).map((d) => d.person_id)).toEqual([id(who)])
+    }
+  })
+  test('leader areas: people see only their own', async () => {
+    expect((await rows('rachel', 'leader_areas')).map((a) => a.person_id)).toEqual([id('rachel')])
+    expect(await rows('joel', 'leader_areas')).toEqual([])
+  })
+})
+
+describe('joining', () => {
+  test("a parent's phone is seen by that cell's leader, not by members or other leaders", async () => {
+    expect((await rows('rachel', 'parent_approvals')).map((a) => a.parent_phone)).toEqual(['+60123456789'])
+    for (const who of ['joel', 'daniel', 'esther']) expect(await rows(who, 'parent_approvals')).toEqual([])
+  })
+  test('invite codes are seen by that cell\'s leader, not by members or other leaders', async () => {
+    expect((await rows('rachel', 'invite_codes')).map((c) => c.code)).toEqual([world.codes.Lantern])
+    expect((await rows('daniel', 'invite_codes')).map((c) => c.code)).toEqual([world.codes.Cedar])
+    for (const who of ['joel', 'esther']) expect(await rows(who, 'invite_codes')).toEqual([])
+  })
+  test('developer requests and the activity log are closed to members and leaders', async () => {
+    for (const who of ['joel', 'rachel', 'esther']) {
+      expect(await rows(who, 'developer_requests')).toEqual([])
+      expect(await rows(who, 'activity_log')).toEqual([])
+    }
+  })
+})
+
+describe('cells', () => {
+  test('members and leaders see only their own cell, its meetings and questions', async () => {
+    for (const [who, cell] of [['joel', 'Lantern'], ['rachel', 'Lantern'], ['olive', 'Cedar'], ['daniel', 'Cedar'], ['esther', 'Cedar']]) {
+      expect((await rows(who, 'cells')).map((c) => c.name)).toEqual([cell])
+      expect(new Set((await rows(who, 'cell_meetings')).map((m) => m.cell_id))).toEqual(new Set([world.cells[cell]]))
+      expect((await rows(who, 'study_questions')).map((q) => q.meeting_id)).toEqual([world.meetings[cell]])
+    }
+  })
+  const replies = async (who) => (await rows(who, 'meeting_replies')).map((r) => r.person_id).sort()
+  test('members see who is coming, but not who said "not this week"', async () => {
+    expect(await replies('joel')).toEqual([id('joel')])
+    expect(await replies('hannah')).toEqual([id('joel'), id('hannah')].sort())
+  })
+  test("a cell leader sees both answers, and another cell's leader sees neither", async () => {
+    expect(await replies('rachel')).toEqual([id('joel'), id('hannah')].sort())
+    expect(await replies('daniel')).toEqual([id('olive'), id('ivy')].sort())
+    // Esther is in Cedar and leads camp, which does not make her Cedar's leader.
+    expect(await replies('esther')).toEqual([id('olive')])
+  })
+})
+
+describe('outside the tables', () => {
+  test('the hidden tables cannot be reached through the API', async () => {
+    for (const table of ['parent_links', 'invite_tries']) {
+      const { error } = await as('gabriel').schema('private').from(table).select()
+      expect(error).not.toBeNull()
+    }
+  })
+  test('file storage is closed until a stage needs it', async () => {
+    expect((await as('joel').storage.listBuckets()).data).toEqual([])
+    expect((await as('joel').storage.from('any').upload('a.txt', 'hello')).error).not.toBeNull()
+    expect((await as('gabriel').storage.createBucket('mine')).error).not.toBeNull()
+  })
+  test('only these functions can be called, and only two without signing in', async () => {
+      const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
+      where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
+    expect(await callable('anon')).toEqual(['answer_parent_link', 'read_parent_link'])
+    expect(await callable('authenticated')).toEqual(['answer_developer_request', 'answer_parent_link', 'change_parent_phone',
+      'create_invite_code', 'create_parent_link', 'give_leader_area', 'join_with_invite', 'mark_under_18', 'move_to_cell', 'read_parent_link',
+      'request_developer', 'set_level', 'set_paused', 'stop_invite_code', 'take_leader_area'])
+  })
+  test('set-up helpers cannot be called from the app', async () => {
+    await expectRefused(as('nobody').rpc('set_level', { p_person: id('joel'), p_level: 'leader' }))
+    const { error } = await as('joel').rpc('appoint_first_developer', { p_email: 'joel@example.com' })
+    expect(error).not.toBeNull()
+  })
+})

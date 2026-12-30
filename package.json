@@ -1,0 +1,17 @@
+{
+  "name": "glow-gen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop",
+    "test:access": "vitest run --dir tests/access"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "pg": "^8.23.1",
+    "supabase": "^3.8.0",
+    "vitest": "^5.1.2"
+  }
+}

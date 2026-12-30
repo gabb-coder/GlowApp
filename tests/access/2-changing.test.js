@@ -1,0 +1,320 @@
+// Who can change what. After every refused change the stored row is checked too.
+import { afterAll, beforeEach, describe, expect, test } from 'vitest'
+import { as, expectRefused, id, ok, sql, world } from './world.js'
+
+const { cells, meetings } = world
+const NOT_ALLOWED = ['nobody', 'stranger', 'sam', 'pat', 'joel', 'rachel', 'esther']
+const person = async (name) => (await sql('select * from profiles where id = $1', [id(name)]))[0]
+// A refused update is either an error or touches no rows.
+async function expectNoChange(call, look) {
+  const before = await look()
+  const { data } = await call.select()
+  expect(data ?? []).toEqual([])
+  expect(await look()).toEqual(before)
+}
+
+describe('your own profile', () => {
+  test('your language is remembered', async () => {
+    await ok(as('joel').from('profiles').update({ language: 'zh-Hans' }).eq('id', id('joel')))
+    expect((await person('joel')).language).toBe('zh-Hans')
+    expect((await as('joel').from('profiles').update({ language: 'fr' }).eq('id', id('joel'))).error).not.toBeNull()
+  })
+  test("nobody can change another person's language", async () => {
+    for (const who of ['hannah', 'rachel', 'gabriel']) {
+      await expectNoChange(as(who).from('profiles').update({ language: 'en' }).eq('id', id('joel')), () => person('joel'))
+    }
+  })
+  test.each([{ level: 'developer' }, { status: 'active' }, { cell_id: world.cells.Cedar }, { name: 'Rachel' }, { id: world.people.hannah.id }])(
+    'nobody can set %o on themselves', async (change) => {
+      for (const who of ['joel', 'sam', 'pat', 'rachel']) {
+        await expectNoChange(as(who).from('profiles').update(change).eq('id', id(who)), () => person(who))
+      }
+    })
+  test.each(['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'developer_requests', 'activity_log'])(
+    'nobody can add to or delete from %s directly, not even a developer', async (table) => {
+      const key = ['person_details', 'parent_approvals'].includes(table) ? 'person_id' : 'id'
+      const count = async () => (await sql(`select count(*)::int as n from ${table}`))[0].n
+      const before = await count()
+      for (const who of ['nobody', 'joel', 'rachel', 'gabriel']) {
+        await expectRefused(as(who).from(table).insert({}))
+        await expectRefused(as(who).from(table).delete().not(key, 'is', null))
+      }
+      expect(await count()).toBe(before)
+    })
+})
+
+describe('feature switches', () => {
+  const isOn = async () => (await sql(`select is_on from feature_switches where key = 'cell_groups'`))[0].is_on
+  const flip = (who, on) => as(who).from('feature_switches').update({ is_on: on }).eq('key', 'cell_groups')
+  afterAll(async () => { await sql(`update feature_switches set is_on = true where key = 'cell_groups'`) })
+
+  test('only a developer can switch', async () => {
+    for (const who of NOT_ALLOWED) await expectNoChange(flip(who, false), isOn)
+  })
+  test('switched off, the database itself hides the part from everyone but developers', async () => {
+    await ok(flip('gabriel', false))
+    for (const who of ['joel', 'rachel']) {
+      for (const table of ['cells', 'cell_meetings', 'study_questions', 'meeting_replies']) {
+        expect(await ok(as(who).from(table).select())).toEqual([])
+      }
+      // Leaders still see who is waiting for a parent, so joining carries on.
+      expect((await ok(as(who).from('profiles').select())).map((p) => p.id).sort())
+        .toEqual((who === 'rachel' ? [id('rachel'), id('sam')] : [id(who)]).sort())
+      await expectRefused(as(who).from('meeting_replies').insert({ meeting_id: meetings.Lantern, answer: 'coming' }))
+    }
+    await expectRefused(as('rachel').from('cell_meetings').insert({ cell_id: cells.Lantern, starts_at: '2099-01-01' }))
+    expect(await ok(as('gabriel').from('cells').select())).toHaveLength(2)
+    await ok(flip('gabriel', true))
+    expect(await ok(as('joel').from('cells').select())).toHaveLength(1)
+  })
+})
+
+describe('cells and meetings', () => {
+  const meeting = async () => (await sql('select * from cell_meetings where id = $1', [meetings.Lantern]))[0]
+  test('only a developer can make a cell', async () => {
+    for (const who of NOT_ALLOWED) await expectRefused(as(who).from('cells').insert({ name: 'Fake' }))
+    await ok(as('gabriel').from('cells').insert({ name: 'Olive' }))
+    expect(await sql(`select 1 from activity_log where action = 'cell_made' and actor_id = $1`, [id('gabriel')])).toHaveLength(1)
+    await sql(`delete from cells where name = 'Olive'`)
+  })
+  test("only its leader or a developer can change a cell, and only to a real WhatsApp link", async () => {
+    const cell = async () => (await sql('select * from cells where id = $1', [cells.Lantern]))[0]
+    for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'daniel', 'esther']) {
+      await expectNoChange(as(who).from('cells').update({ place: 'Elsewhere' }).eq('id', cells.Lantern), cell)
+    }
+    await expectNoChange(as('esther').from('cells').update({ place: 'Elsewhere' }).eq('id', cells.Cedar),
+      () => sql('select * from cells where id = $1', [cells.Cedar]))
+    await ok(as('rachel').from('cells').update({ place: "Rachel's place" }).eq('id', cells.Lantern))
+    expect((await cell()).place).toBe("Rachel's place")
+    expect((await as('rachel').from('cells').update({ whatsapp_url: 'https://evil.example' }).eq('id', cells.Lantern)).error).not.toBeNull()
+  })
+  test('only its leader or a developer can add or change a meeting', async () => {
+    for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'daniel', 'esther']) {
+      await expectRefused(as(who).from('cell_meetings').insert({ cell_id: cells.Lantern, starts_at: '2099-01-01' }))
+      await expectNoChange(as(who).from('cell_meetings').update({ passage: 'x' }).eq('id', meetings.Lantern), meeting)
+    }
+    await expectRefused(as('esther').from('cell_meetings').insert({ cell_id: cells.Cedar, starts_at: '2099-01-01' }))
+    await expectNoChange(as('esther').from('cell_meetings').update({ passage: 'x' }).eq('id', meetings.Cedar),
+      () => sql('select * from cell_meetings where id = $1', [meetings.Cedar]))
+    await ok(as('rachel').from('cell_meetings').update({ passage_zh: '马可福音 2:1-12' }).eq('id', meetings.Lantern))
+    expect((await meeting()).passage_zh).toBe('马可福音 2:1-12')
+  })
+  test('a meeting cannot be moved to another cell or deleted', async () => {
+    await expectNoChange(as('rachel').from('cell_meetings').update({ cell_id: cells.Cedar }).eq('id', meetings.Lantern), meeting)
+    await expectRefused(as('rachel').from('cell_meetings').delete().eq('id', meetings.Lantern))
+  })
+  test('only its leader or a developer can write study questions', async () => {
+    const questions = () => sql('select * from study_questions where meeting_id = $1 order by position', [meetings.Lantern])
+    for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'daniel', 'esther']) {
+      await expectRefused(as(who).from('study_questions').insert({ meeting_id: meetings.Lantern, position: 9, question: 'x' }))
+      await expectNoChange(as(who).from('study_questions').update({ question: 'x' }).eq('meeting_id', meetings.Lantern), questions)
+      await expectNoChange(as(who).from('study_questions').delete().eq('meeting_id', meetings.Lantern), questions)
+    }
+    await expectRefused(as('esther').from('study_questions').insert({ meeting_id: meetings.Cedar, position: 9, question: 'x' }))
+    // The whole list saves in one go.
+    await ok(as('rachel').from('study_questions').upsert([
+      { meeting_id: meetings.Lantern, position: 1, question: 'What did it cost them?' },
+      { meeting_id: meetings.Lantern, position: 2, question: 'Who could you carry?' },
+    ], { onConflict: 'meeting_id,position' }))
+    expect((await questions()).map((q) => q.question)).toEqual(['What did it cost them?', 'Who could you carry?'])
+    await expectNoChange(as('esther').from('study_questions').delete().eq('meeting_id', meetings.Cedar),
+      () => sql('select * from study_questions where meeting_id = $1', [meetings.Cedar]))
+    // A leader cannot slip a question into another cell's meeting.
+    await expectRefused(as('rachel').from('study_questions').update({ meeting_id: meetings.Cedar, position: 5 }).eq('meeting_id', meetings.Lantern).eq('position', 2))
+    await ok(as('rachel').from('study_questions').delete().eq('meeting_id', meetings.Lantern).eq('position', 2))
+    expect(await questions()).toHaveLength(1)
+  })
+})
+
+describe('"I\'m coming" replies', () => {
+  const reply = (who, meeting, answer = 'coming', extra = {}) =>
+    as(who).from('meeting_replies').upsert({ meeting_id: meeting, person_id: id(who === 'nobody' ? 'joel' : who), answer, ...extra })
+  // Saving over an answer and adding a new one take different paths in the database, so both are tried.
+  const plain = (who, meeting) => as(who).from('meeting_replies').insert({ meeting_id: meeting, answer: 'coming' })
+  const stored = async (who) => (await sql('select answer from meeting_replies where person_id = $1', [id(who)])).map((r) => r.answer)
+
+  test('you can answer, change it and take it back', async () => {
+    await ok(reply('rachel', meetings.Lantern))
+    await ok(reply('rachel', meetings.Lantern, 'not_this_week'))
+    expect(await stored('rachel')).toEqual(['not_this_week'])
+    await ok(as('rachel').from('meeting_replies').delete().eq('person_id', id('rachel')))
+    expect(await stored('rachel')).toEqual([])
+  })
+  test("nobody can answer for another person, or change or remove their answer", async () => {
+    for (const who of ['nobody', 'hannah', 'rachel', 'gabriel']) {
+      await expectRefused(as(who).from('meeting_replies').insert({ meeting_id: meetings.Lantern, person_id: id('esther'), answer: 'coming' }))
+      await expectNoChange(as(who).from('meeting_replies').update({ answer: 'not_this_week' }).eq('person_id', id('joel')), () => stored('joel'))
+      await expectNoChange(as(who).from('meeting_replies').delete().eq('person_id', id('joel')), () => stored('joel'))
+    }
+  })
+  test("you cannot answer for another cell, a past meeting or a cancelled one", async () => {
+    await expectRefused(reply('joel', meetings.Cedar))
+    await expectRefused(reply('joel', meetings.LanternPast))
+    await expectRefused(reply('joel', meetings.LanternCancelled))
+    await expectRefused(reply('daniel', meetings.Lantern))
+    await expectRefused(plain('joel', meetings.Cedar))
+    await expectRefused(plain('daniel', meetings.Lantern))
+  })
+  test('you cannot turn your answer into someone else\'s, or move it to another meeting', async () => {
+    const all = () => sql('select * from meeting_replies order by meeting_id, person_id')
+    const before = await all()
+    await expectRefused(as('joel').from('meeting_replies').update({ person_id: id('rachel') }).eq('person_id', id('joel')))
+    await expectRefused(as('joel').from('meeting_replies').update({ meeting_id: meetings.LanternPast }).eq('person_id', id('joel')))
+    expect(await all()).toEqual(before)
+  })
+  test('answers are fixed once a meeting has started or been cancelled', async () => {
+    for (const meeting of [meetings.LanternPast, meetings.LanternCancelled]) {
+      await sql(`insert into meeting_replies values ($1, $2, 'coming')`, [meeting, id('joel')])
+      const look = () => sql('select answer from meeting_replies where meeting_id = $1', [meeting])
+      await expectNoChange(as('joel').from('meeting_replies').update({ answer: 'not_this_week' }).eq('meeting_id', meeting), look)
+      await expectNoChange(as('joel').from('meeting_replies').delete().eq('meeting_id', meeting), look)
+      await sql('delete from meeting_replies where meeting_id = $1', [meeting])
+    }
+  })
+  test('waiting and paused people cannot answer', async () => {
+    for (const who of ['stranger', 'sam', 'pat']) {
+      await expectRefused(reply(who, meetings.Lantern))
+      await expectRefused(plain(who, meetings.Lantern))
+    }
+  })
+})
+
+describe('console actions', () => {
+  const calls = {
+    set_level: { p_person: id('hannah'), p_level: 'leader' },
+    request_developer: { p_person: id('hannah') },
+    give_leader_area: { p_person: id('esther'), p_area: 'worship' },
+    take_leader_area: { p_person: id('esther'), p_area: 'camp' },
+    move_to_cell: { p_person: id('hannah'), p_cell: cells.Cedar },
+    set_paused: { p_person: id('hannah'), p_paused: true },
+    create_invite_code: { p_cell: cells.Lantern },
+    mark_under_18: { p_person: id('hannah'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' },
+    stop_invite_code: { p_code_id: '00000000-0000-0000-0000-000000000000' },
+  }
+  const everything = async () => [await sql('select * from profiles order by id'), await sql('select * from leader_areas order by id'),
+    await sql('select * from invite_codes order by id'), await sql('select * from developer_requests order by id')]
+  test.each(Object.entries(calls))('%s is refused for everyone but developers', async (fn, args) => {
+    const before = await everything()
+    for (const who of NOT_ALLOWED) await expectRefused(as(who).rpc(fn, args))
+    expect(await everything()).toEqual(before)
+  })
+  test('answering a developer request is refused for everyone but developers', async () => {
+    const [{ id: request }] = await sql(`select id from developer_requests where answer = 'waiting'`)
+    for (const who of NOT_ALLOWED) await expectRefused(as(who).rpc('answer_developer_request', { p_request: request, p_approve: true }))
+  })
+  test('making a developer takes a second developer', async () => {
+    const [{ id: request }] = await sql(`select id from developer_requests where answer = 'waiting'`)
+    await expectRefused(as('gabriel').rpc('set_level', { p_person: id('esther'), p_level: 'developer' }))
+    await expectRefused(as('gabriel').rpc('answer_developer_request', { p_request: request, p_approve: true }))
+    expect((await person('esther')).level).toBe('leader')
+    await ok(as('mei').rpc('answer_developer_request', { p_request: request, p_approve: true }))
+    expect((await person('esther')).level).toBe('developer')
+  })
+  test('a request ends for good when the developer who made it is stepped down', async () => {
+    const request = await ok(as('esther').rpc('request_developer', { p_person: id('olive') }))
+    await ok(as('gabriel').rpc('set_level', { p_person: id('esther'), p_level: 'leader' }))
+    expect((await as('mei').rpc('answer_developer_request', { p_request: request, p_approve: true })).error).not.toBeNull()
+    expect((await person('olive')).level).toBe('member')
+    // Old areas do not come back by themselves.
+    expect(await sql('select 1 from leader_areas where person_id = $1', [id('esther')])).toEqual([])
+    await ok(as('gabriel').rpc('give_leader_area', { p_person: id('esther'), p_area: 'camp' }))
+  })
+  test('one developer cannot get around the second by pausing and unpausing them', async () => {
+    const request = await ok(as('mei').rpc('request_developer', { p_person: id('olive') }))
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: true }))
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: false }))
+    expect((await as('gabriel').rpc('answer_developer_request', { p_request: request, p_approve: true })).error).not.toBeNull()
+    expect((await person('olive')).level).toBe('member')
+  })
+  test('the set-up step stops at two developers, but still works if one is paused', async () => {
+    await expect(sql(`select private.appoint_first_developer('olive@example.com')`)).rejects.toThrow('already two')
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: true }))
+    await sql(`select private.appoint_first_developer('olive@example.com')`)
+    expect((await person('olive')).level).toBe('developer')
+    await ok(as('gabriel').rpc('set_level', { p_person: id('olive'), p_level: 'member' }))
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: false }))
+  })
+  test('the last developer cannot be removed', async () => {
+    await ok(as('gabriel').rpc('set_level', { p_person: id('mei'), p_level: 'member' }))
+    await expect(sql(`select private.require_another_developer($1)`, [id('gabriel')])).rejects.toThrow('last developer')
+    await sql(`select private.appoint_first_developer('mei@example.com')`)
+  })
+  test('a paused leader or developer loses everything at once', async () => {
+    const pause = (who, on) => ok(as('gabriel').rpc('set_paused', { p_person: id(who), p_paused: on }))
+    await pause('rachel', true)
+    expect((await ok(as('rachel').from('profiles').select())).map((p) => p.id)).toEqual([id('rachel')])
+    for (const table of ['parent_approvals', 'invite_codes', 'leader_areas', 'cells', 'cell_meetings']) {
+      expect(await ok(as('rachel').from(table).select())).toEqual([])
+    }
+    await expectRefused(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))
+    await pause('rachel', false)
+    await pause('mei', true)
+    for (const table of ['person_details', 'activity_log', 'cells']) expect(await ok(as('mei').from(table).select())).toEqual([])
+    await expectRefused(as('mei').rpc('set_level', { p_person: id('joel'), p_level: 'leader' }))
+    await pause('mei', false)
+  })
+  test('pausing someone stops the invite codes they could know', async () => {
+    // Rachel was just paused and unpaused: Lantern's code is stopped, Cedar's went with Mei.
+    expect(await sql('select code from invite_codes where stopped_at is null')).toEqual([])
+    await sql('update invite_codes set stopped_at = null')
+  })
+  test('each action does what it says', async () => {
+    const dev = as('gabriel')
+    const code = await ok(dev.rpc('create_invite_code', { p_cell: cells.Cedar }))
+    expect(code).toMatch(/^CEDAR-[2-9A-HJ-NP-Z]{6}$/)
+    const [made] = await sql('select * from invite_codes where code = $1', [code])
+    expect(made.cell_id).toBe(cells.Cedar)
+    await ok(dev.rpc('stop_invite_code', { p_code_id: made.id }))
+    expect((await sql('select stopped_at from invite_codes where id = $1', [made.id]))[0].stopped_at).not.toBeNull()
+
+    await ok(dev.rpc('take_leader_area', { p_person: id('rachel'), p_area: 'cell', p_cell: cells.Lantern }))
+    expect(await ok(as('rachel').from('invite_codes').select())).toEqual([])
+    await ok(dev.rpc('give_leader_area', { p_person: id('rachel'), p_area: 'cell', p_cell: cells.Lantern }))
+    expect(await ok(as('rachel').from('invite_codes').select())).not.toEqual([])
+
+    await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Cedar }))
+    expect((await ok(as('hannah').from('cells').select())).map((c) => c.name)).toEqual(['Cedar'])
+    expect(await sql('select 1 from meeting_replies where person_id = $1', [id('hannah')])).toEqual([])
+    await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Lantern }))
+  })
+  test('developers cannot change or pause themselves', async () => {
+    await expectRefused(as('gabriel').rpc('set_level', { p_person: id('gabriel'), p_level: 'member' }))
+    await expectRefused(as('gabriel').rpc('set_paused', { p_person: id('gabriel'), p_paused: true }))
+  })
+  test('losing leader level or being paused takes effect at once', async () => {
+    await ok(as('gabriel').rpc('set_level', { p_person: id('daniel'), p_level: 'member' }))
+    expect(await ok(as('daniel').from('invite_codes').select())).toEqual([])
+    await expectRefused(as('daniel').from('cell_meetings').insert({ cell_id: cells.Cedar, starts_at: '2099-01-01' }))
+    // Made a leader again, they get no areas back by themselves.
+    await ok(as('gabriel').rpc('set_level', { p_person: id('daniel'), p_level: 'leader' }))
+    expect(await ok(as('daniel').from('invite_codes').select())).toEqual([])
+    await ok(as('gabriel').rpc('give_leader_area', { p_person: id('daniel'), p_area: 'cell', p_cell: cells.Cedar }))
+
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('olive'), p_paused: true }))
+    expect(await ok(as('olive').from('cells').select())).toEqual([])
+    expect(await sql('select 1 from meeting_replies where person_id = $1', [id('olive')])).toEqual([])
+    await ok(as('gabriel').rpc('set_paused', { p_person: id('olive'), p_paused: false }))
+    expect(await ok(as('olive').from('cells').select())).toHaveLength(1)
+  })
+})
+
+describe('activity log', () => {
+  test('actions are recorded with who did them', async () => {
+    const log = await ok(as('gabriel').from('activity_log').select())
+    const has = (action, actor) => expect(log.some((l) => l.action === action && l.actor_id === actor), action).toBe(true)
+    has('joined', id('joel')); has('level_changed', id('gabriel')); has('area_given', id('gabriel'))
+    has('meeting_made', id('rachel')); has('questions_changed', id('rachel')); has('feature_switched', id('gabriel'))
+    for (const action of ['developer_requested', 'paused', 'unpaused', 'moved_cell', 'area_taken', 'code_made', 'code_stopped']) has(action, id('gabriel'))
+    has('developer_approved', id('mei')); has('developer_declined', id('gabriel')); has('first_developer_appointed', null)
+    has('meeting_cancelled', id('rachel')); has('meeting_changed', id('rachel')); has('cell_changed', id('rachel'))
+  })
+  test('it cannot be changed, even with full database access', async () => {
+    await expect(sql(`update activity_log set action = 'x'`)).rejects.toThrow('cannot be changed')
+    await expect(sql('delete from activity_log')).rejects.toThrow('cannot be changed')
+    await expect(sql('truncate activity_log')).rejects.toThrow('cannot be changed')
+  })
+  test('it never holds emails, phones or link tokens', async () => {
+    const text = JSON.stringify(await sql('select * from activity_log'))
+    expect(text).not.toMatch(/@|\+60|[0-9a-f]{64}/)
+  })
+})
