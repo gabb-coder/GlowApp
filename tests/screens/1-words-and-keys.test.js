@@ -3,8 +3,9 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
-import { books, verses } from '../../src/text/verses.js'
-import { dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
+import { books } from '../../src/text/books.js'
+import { verses } from '../../src/text/verses.js'
+import { endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -81,7 +82,7 @@ describe("Today's verse", () => {
     expect(verses.length).toBe(366)
     expect(new Set(verses.map(([book, place]) => `${book} ${place}`)).size).toBe(366)
     for (const [book, place, en, zh] of verses) {
-      expect(books[book], book).toHaveLength(2)
+      expect(books[book], book).toHaveLength(3)
       expect(place).toMatch(/^\d+:\d+(-\d+)?$/)
       // Whole sentences, and short enough for the Home screen.
       expect(en, place).toMatch(/^[“‘]?[A-Z].*[.!?][”’]*$/)
@@ -103,6 +104,26 @@ describe("Today's verse", () => {
     expect(dayTitle('2026-12-30', 'zh-Hans')).toBe('12 月 30 日，星期三')
     expect(dayBefore('2027-01-02', 6)).toBe('2026-12-27')
     expect(weekdayOf('2026-12-27', 'en')).toBe('Sun')
+  })
+})
+
+describe('Quiz', () => {
+  test('all 66 books are there, with both names', () => {
+    expect(Object.keys(books).length).toBe(66)
+    expect(Object.values(books).reduce((sum, [,, chapters]) => sum + chapters, 0)).toBe(1189)
+    // The same shape as the check in the database.
+    for (const code of Object.keys(books)) expect(code).toMatch(/^[1-3]?[A-Z]{2,3}$/)
+  })
+  test('when it ends is said the short way', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-30T17:30:00Z') }) // Thursday 31 December in Malaysia
+    const at = (day) => [endDay(`${day}T13:00:00Z`, 'en'), endDay(`${day}T13:00:00Z`, 'zh-Hans')]
+    expect(at('2026-12-31')).toEqual(['today', '今天'])
+    expect(at('2027-01-03')).toEqual(['Sunday', '周日'])
+    expect(at('2026-12-30')).toEqual(['yesterday', '昨天'])
+    expect(at('2027-01-10')).toEqual(['10 January', '1 月 10 日'])
+    // Four days or more to write it.
+    expect(nextSunday()).toBe('2027-01-10T13:00:00.000Z')
+    vi.useRealTimers()
   })
 })
 

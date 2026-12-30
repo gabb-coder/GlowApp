@@ -65,7 +65,7 @@ button { cursor: pointer; }
 textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize: vertical; display: block; }
 .input::placeholder { color: var(--muted); }
 .input[aria-invalid='true'] { border-color: var(--coral-ink); }
-.input[type='date'], .input[type='time'] { appearance: none; -webkit-appearance: none; text-align: left; }
+.input:is([type='date'], [type='time'], [type='datetime-local']) { appearance: none; -webkit-appearance: none; text-align: left; }
 .password { position: relative; display: block; }
 .password .input { width: 100%; padding-right: 76px; }
 .password .link { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); min-height: 44px; }
@@ -137,6 +137,94 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 .line { width: 100%; min-height: 64px; padding: 10px 12px 10px 16px; border: 0; border-radius: 22px; background: #fff; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; line-height: 1.35; }
 .line strong { display: block; font-size: 16px; }
 .line > svg { color: var(--muted); }
+
+/* Quiz */
+.sky.quiz-sky { padding: calc(var(--top) + 20px) 20px 24px; min-height: calc(var(--top) + 314px); align-items: stretch; gap: 14px; }
+.quiz-sky h1 { font-size: 26px; line-height: 1.24; text-wrap: balance; overflow-wrap: anywhere; outline: none; -webkit-line-clamp: none; }
+/* A long question gets room of its own, clear of the rooftops. */
+.quiz-sky h1::after { content: ''; display: block; height: 95px; }
+.quiz-top { display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 600; }
+.quiz-top > span:first-of-type { flex: 1; min-width: 0; }
+.ticks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.ticks i { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .28); }
+.ticks .done { background: #ffc25c; }
+.ticks .now { background: #fff; }
+.quiz-sheet { padding-top: 24px; gap: 14px; }
+.options-list { display: flex; flex-direction: column; gap: 11px; }
+.choice { min-height: 66px; padding: 10px 16px 10px 12px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(27, 39, 80, .05), 0 14px 30px -18px rgba(27, 39, 80, .3); font-size: 17px; font-weight: 600; text-align: left; display: flex; align-items: center; gap: 14px; }
+.choice[aria-disabled='true'] { cursor: default; }
+.choice b { font-weight: 600; width: 42px; height: 42px; border-radius: 14px; background: var(--blue); color: var(--blue-ink); display: flex; align-items: center; justify-content: center; flex: none; }
+.choice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice small { flex: none; font-size: 14px; font-weight: 700; color: var(--coral-ink); }
+.choice.right { background: var(--green); box-shadow: inset 0 0 0 2px #3f8f74; }
+.choice.right b { background: var(--green-ink); color: #fff; }
+.choice.right small, .is-ready { color: var(--green-ink); }
+.choice.wrong { background: var(--coral); box-shadow: inset 0 0 0 2px #c96a57; }
+.choice.wrong b { background: var(--coral-ink); color: #fff; }
+.because { padding: 14px 16px; border-radius: 20px; background: var(--violet); display: flex; gap: 12px; align-items: center; }
+.because svg { color: var(--violet-ink); }
+.finished { flex: 1; padding: 20px 0 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.finished h2 { outline: none; }
+.finished .score { width: 150px; height: 150px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 0 14px var(--sun), 0 24px 44px -12px rgba(232, 146, 30, .6); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 600; }
+.score b { font-family: var(--serif); font-size: 54px; line-height: 1; }
+.finished h2 { margin-top: 22px; font-size: 26px; }
+.finished p { max-width: 270px; min-height: 42px; }
+.tile.quiz { background: #ffebc4; }
+.line.draft { justify-content: flex-start; }
+.line.draft > span:nth-child(2) { flex: 1; min-width: 0; }
+.bulb { width: 52px; height: 52px; margin-left: -6px; border-radius: 16px; background: var(--violet); display: flex; align-items: center; justify-content: center; flex: none; }
+
+.form-top.results-top { padding-bottom: 0; }
+.form-top.results-top h1 { font-size: 26px; }
+.my-score { position: relative; min-height: 198px; padding: 10px 20px 22px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
+.my-score .days { padding: 0 14px; font-size: 14px; font-weight: 600; background: rgba(13, 20, 50, .6); }
+.sheet .ranks { list-style: none; padding: 8px; background: #fff; border-radius: 24px; box-shadow: var(--shadow); display: grid; grid-template-columns: 38px minmax(68px, auto) minmax(90px, 1fr) 44px; gap: 2px 10px; }
+/* The rows share their columns, so every bar starts in the same place and is measured the same way. */
+.ranks li { min-height: 46px; padding: 4px 14px 4px 8px; border-radius: 18px; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.ranks b { width: 30px; height: 30px; border-radius: 50%; background: #e5e9f6; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.ranks strong { font-weight: 600; overflow-wrap: anywhere; }
+.ranks span { font-weight: 700; text-align: right; }
+.ranks i { display: block; height: 10px; border-radius: 5px; background: var(--quiet); }
+.ranks i i { background: #8da3d6; }
+.ranks .first { background: var(--sun); }
+.ranks .first strong { font-weight: 700; }
+.ranks .first b { background: #ffb94a; }
+.ranks .first > i { background: #fff; }
+.ranks .first i i { background: #f0a33c; }
+.missed { background: var(--violet); border-radius: 24px; padding: 16px; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; }
+.missed > span { display: flex; flex-direction: column; gap: 5px; font-size: 16px; }
+.missed strong { font-size: 15px; color: var(--violet-ink); }
+.scores { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.scores li { display: flex; align-items: center; gap: 12px; }
+.scores span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Writing a quiz: tighter than other forms, so a whole question fits on a phone, as in the design. */
+.form-top:has(> span) { padding-bottom: 42px; }
+.form-top > span { display: flex; flex-direction: column; gap: 1px; color: #e3e8f8; }
+.form-top > span h1 { font-size: 26px; color: #fff; }
+.write { padding-top: 16px; gap: 10px; }
+.write .card { padding: 13px 16px 15px; gap: 9px; }
+.write .field { gap: 5px; }
+.write .input { min-height: 44px; padding: 0 14px; }
+.write textarea.input { min-height: 66px; padding: 8px 14px; }
+fieldset { margin: 0; border: 0; min-width: 0; }
+.write fieldset.card { padding-left: 10px; gap: 7px; }
+legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
+.option-row { clear: both; display: grid; grid-template-columns: 38px minmax(0, 1fr) 92px; gap: 8px; align-items: center; }
+.option-row label { height: 46px; display: flex; align-items: center; justify-content: center; }
+.option-row input[type='radio'] { width: 24px; height: 24px; margin: 0; accent-color: #3f8f74; }
+.is-right .input { border-color: #3f8f74; background: var(--green); }
+.is-right .input:nth-child(2) { font-weight: 700; }
+/* Side by side only where the whole date and time can be read. */
+.verse-closes { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.verse-closes .field { flex: 1 1 96px; min-width: 0; }
+.verse-closes .field:last-child { flex: 2 1 226px; }
+.prefixed { display: flex; align-items: center; gap: 2px; }
+.prefixed input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; background: none; }
+.prefixed input:focus-visible { outline: none; }
+.prefixed:focus-within { outline: 3px solid #5b86e5; outline-offset: 2px; }
+.save-or-next { margin-top: auto; padding-top: 6px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.save-or-next .button { min-height: 54px; padding: 0 12px; }
 
 /* Settings */
 .card.options { padding: 4px 16px; gap: 0; }

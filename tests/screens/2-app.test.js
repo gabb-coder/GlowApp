@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import { id, sql, world } from '../access/world.js'
-import { books, verses } from '../../src/text/verses.js'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { asked, putAnswers, putQuiz, RIGHT } from '../access/mark2.js'
+import { as, id, ok, sql, world } from '../access/world.js'
+import { books } from '../../src/text/books.js'
+import { verses } from '../../src/text/verses.js'
 import { app, closePhones, phone, press, see, stored } from './browser.js'
 
 const { cells, codes, meetings } = world
@@ -933,7 +935,7 @@ describe('Developer console', () => {
       await cellGroups.click()
       await see(page, 'Switched on Cell groups')
     }
-    expect(await page.getByRole('switch', { name: 'Quiz' }).isDisabled()).toBe(true)
+    expect(await page.getByRole('switch', { name: 'Prayer wall' }).isDisabled()).toBe(true)
   })
 
   test('makes and stops an invite code', async () => {
@@ -967,10 +969,274 @@ describe('Developer console', () => {
   })
 })
 
+describe('Quiz', () => {
+  const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'quiz'`, [on])
+  const picked = `select picked from quiz_answers a join quiz_questions q on q.id = question_id where person_id = $1 and quiz_id = $2 order by position`
+  const as_picked = (list) => list.map((picked) => ({ picked }))
+  const heading = (page, name) => page.getByRole('heading', { name }).waitFor()
+  // The app ignores taps for a moment after a question appears.
+  const pick = async (page, name) => { await page.waitForTimeout(550); await page.locator('.choice', { hasText: name }).click() }
+  const onward = async (page, name) => { await page.waitForTimeout(550); await press(page, name) }
+  let quiz
+  beforeAll(async () => { await switched(true); await sql('delete from quizzes') })
+  beforeEach(async () => { await sql('delete from quizzes'); quiz = await putQuiz(sql) })
+  afterAll(async () => { await sql('delete from quizzes'); await switched(false) })
+
+  test('a member answers from Home, comes back to where they were, and sees their score', async () => {
+    await sql(`insert into quiz_answers (person_id, question_id, picked) select $1, id, (array[2,3,1,3,4,2,1,3])[position] from quiz_questions where quiz_id = $2 and position <= 8`, [id('joel'), quiz.id])
+    const page = await phone('joel')
+    await page.getByRole('link', { name: /Mark 2 quiz.*8 of 10 answered/ }).click()
+    await see(page, '9 of 10')
+    await see(page, 'Tap an answer. You can look it up first.')
+    await pick(page, 'Figs')
+    await see(page, 'Your answer')
+    await see(page, 'Right answer')
+    await see(page, 'Mark 2:23. They were walking through grain fields.')
+    await stored(picked, [id('joel'), quiz.id], as_picked([2, 3, 1, 3, 4, 2, 1, 3, 1]))
+    await page.reload()
+    await heading(page, 'The Sabbath was made for whom?')
+    await pick(page, 'People')
+    await see(page, 'Correct')
+    await press(page, 'See my score')
+    await heading(page, 'You know this chapter')
+    await see(page, "Your score goes into Lantern's average. Only you and your cell leader can see it.")
+    await page.waitForTimeout(550)
+    await page.getByRole('link', { name: 'See how the cells are doing' }).click()
+    await page.getByRole('img', { name: 'You got 9 out of 10' }).waitFor()
+    await page.getByText(/^1 of \d+ answered$/).waitFor()
+    await see(page, 'A cell shows here once three people in it have finished.')
+    await page.getByRole('link', { name: 'Go over my answers' }).click()
+    await see(page, '1 of 10')
+    await see(page, 'Correct')
+  })
+
+  test('trying again is practice, and is not stored', async () => {
+    await putAnswers(sql, id('joel'), quiz, 10)
+    const before = await sql(picked, [id('joel'), quiz.id])
+    const page = await phone('joel', `/quiz/${quiz.id}`)
+    for (let n = 0; n < 10; n++) await onward(page, n < 9 ? 'Next question' : 'See my score')
+    await heading(page, 'Good start. Read it once more')
+    await onward(page, 'Try again for practice')
+    await see(page, "This is practice, so it doesn't count.")
+    for (let n = 0; n < 10; n++) {
+      await page.waitForTimeout(550)
+      await page.locator('.choice').nth(RIGHT[n] - 1).click()
+      await press(page, n < 9 ? 'Next question' : 'See my score')
+    }
+    await heading(page, 'You know this chapter')
+    await see(page, 'Your first score, 0 out of 10, is the one that counts.')
+    expect(await sql(picked, [id('joel'), quiz.id])).toEqual(before)
+  })
+
+  test('taps in a hurry do not answer twice, or answer the next question', async () => {
+    const page = await phone('joel', `/quiz/${quiz.id}`)
+    await pick(page, 'Capernaum')
+    await page.locator('.choice', { hasText: 'Nazareth' }).click({ force: true })
+    await press(page, 'Next question')
+    await page.locator('.choice', { hasText: 'Two' }).click()
+    await page.waitForTimeout(400)
+    await see(page, 'Tap an answer')
+    await stored(picked, [id('joel'), quiz.id], as_picked([2]))
+    // The same on the way to the score: the button that takes its place starts a practice round.
+    await sql('delete from quiz_answers where person_id = $1', [id('joel')])
+    await putAnswers(sql, id('joel'), quiz)
+    await sql('delete from quiz_answers where question_id = $1', [quiz.questions[9]])
+    await page.reload()
+    await pick(page, 'People')
+    const button = await page.getByRole('button', { name: 'See my score' }).boundingBox()
+    await page.mouse.dblclick(button.x + 150, button.y + 30, { delay: 20 })
+    await page.waitForTimeout(300)
+    await heading(page, 'You know this chapter')
+  })
+
+  test('someone who has finished stays on their score when the quiz closes', async () => {
+    await putAnswers(sql, id('joel'), quiz)
+    await sql('delete from quiz_answers where question_id = $1', [quiz.questions[9]])
+    const page = await phone('joel', `/quiz/${quiz.id}`)
+    await pick(page, 'People')
+    await see(page, 'Correct')
+    await page.waitForTimeout(550)
+    await press(page, 'See my score')
+    await heading(page, 'You know this chapter')
+    expect(await page.evaluate(() => document.activeElement.textContent)).toContain('You got 10 out of 10')
+    await sql(`update quizzes set closes_at = now() - interval '1 minute' where id = $1`, [quiz.id])
+    const again = page.waitForResponse('**/rpc/my_quizzes')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await again
+    await page.waitForTimeout(500)
+    await heading(page, 'You know this chapter')
+  })
+
+  test('an answer whose reply was lost can be sent again, and the first one stands', async () => {
+    const page = await phone('joel', `/quiz/${quiz.id}`)
+    await page.route('**/rest/v1/quiz_answers*', async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
+    await pick(page, 'Bethany')
+    await page.getByRole('alert').first().waitFor()
+    await pick(page, 'Capernaum')
+    await see(page, 'Your answer')
+    await stored(picked, [id('joel'), quiz.id], as_picked([3]))
+    page.problems.length = 0
+  })
+
+  test('a quiz that closes halfway goes on as practice', async () => {
+    const page = await phone('joel', `/quiz/${quiz.id}`)
+    await see(page, 'Tap an answer')
+    await sql(`update quizzes set closes_at = now() - interval '1 minute' where id = $1`, [quiz.id])
+    await pick(page, 'Capernaum')
+    await see(page, "This quiz has closed, so this is practice and doesn't count.")
+    await pick(page, 'Capernaum')
+    await see(page, 'Correct')
+    await stored(picked, [id('joel'), quiz.id], [])
+    await page.getByRole('link', { name: 'Close' }).click()
+    await see(page, 'No quiz right now')
+    await page.getByRole('link', { name: /Mark 2 quiz/ }).click()
+    await see(page, "You didn't finish this one")
+    await page.getByRole('link', { name: 'Try it for practice' }).waitFor()
+    page.problems.length = 0
+  })
+
+  test("a cell leader sees their cell's scores, and a member does not", async () => {
+    for (const [who, wrong] of [['joel', 1], ['hannah', 4], ['gabriel', 1]]) await putAnswers(sql, id(who), quiz, wrong)
+    await putAnswers(sql, id('rachel'), quiz, 2)
+    const page = await phone('rachel', `/quiz/${quiz.id}/results`)
+    await page.getByRole('listitem').filter({ hasText: 'Lantern' }).getByText('8.0').waitFor()
+    await see(page, 'The one most people missed')
+    await see(page, 'Capernaum, Mark 2:1.')
+    await page.getByRole('listitem').filter({ hasText: 'hannah' }).getByText('6', { exact: true }).waitFor()
+    const member = await phone('joel', `/quiz/${quiz.id}/results`)
+    await see(member, 'Lantern')
+    expect(await member.getByText('hannah').count()).toBe(0)
+  })
+
+  test('nobody sees results before finishing, or a draft, or the writing pages', async () => {
+    const draft = await putQuiz(sql, { chapter: 3, draft: true })
+    const page = await phone('joel', `/quiz/${quiz.id}/results`)
+    await see(page, 'Tap an answer')
+    for (const path of [`/quiz/${draft.id}`, `/quiz/${draft.id}/results`]) {
+      await page.goto(app + path)
+      await see(page, 'Mark 2 quiz')
+      expect(await page.getByText('Mark 3 quiz').count()).toBe(0)
+      expect(await page.getByRole('link', { name: 'Write a quiz' }).count()).toBe(0)
+    }
+    await page.goto(`${app}/quiz/new`)
+    await see(page, 'Mark 2 quiz')
+    expect(await page.getByRole('button', { name: 'Start writing' }).count()).toBe(0)
+    for (const path of [`/quiz/${draft.id}/write`, `/quiz/${quiz.id}/write/1`]) {
+      await page.goto(app + path)
+      await see(page, 'Your week')
+    }
+  })
+
+  test('a quiz leader writes a quiz, opens it and deletes it', async () => {
+    const page = await phone('esther', '/quiz')
+    await page.getByRole('link', { name: 'Write a quiz' }).click()
+    await page.getByLabel('Book of the Bible').selectOption('Luke')
+    await page.getByLabel('Chapter').selectOption('5')
+    await page.getByLabel('Quiz closes').fill('2020-01-01T21:00')
+    await press(page, 'Start writing')
+    await see(page, 'Choose a closing time that has not passed yet')
+    await page.getByLabel('Quiz closes').fill(`${YEAR + 1}-06-06T21:00`)
+    await press(page, 'Start writing')
+    await heading(page, 'Luke 5 quiz')
+    await see(page, 'Question 1 of 10, draft')
+
+    await page.getByLabel('Question', { exact: true }).fill('Whose boat did Jesus get into?')
+    await page.getByLabel('Verse').fill('three')
+    await press(page, 'Save draft')
+    await see(page, 'Write a verse from this chapter')
+    for (const elsewhere of ['Luke 6:3', '5:3-6:1', '20-5:3']) {
+      await page.getByLabel('Verse').fill(elsewhere)
+      await press(page, 'Save draft')
+      await see(page, 'Write a verse from this chapter')
+    }
+    await page.getByLabel('Verse').fill('Luke 5:3')
+    await press(page, 'Next question')
+    await see(page, 'Question 2 of 10, draft')
+    const [{ id: made }] = await sql(`select id from quizzes where book = 'LUK'`)
+    await page.goto(`${app}/quiz/${made}/write`)
+    await see(page, 'Something is missing')
+    expect(await page.getByRole('button', { name: 'Open the quiz' }).isDisabled()).toBe(true)
+
+    for (let n = 2; n <= 10; n++) await ok(as('esther').rpc('save_quiz_question', asked(made, n)))
+    await page.getByRole('link', { name: /Whose boat/ }).click()
+    expect(await page.getByLabel('Verse').inputValue()).toBe('3')
+    await page.getByLabel('Question, In Chinese').fill('耶稣上了谁的船？')
+    for (const [i, [en, zh]] of [['Simon', '西门'], ['James', '雅各'], ['John', '约翰'], ['Levi', '利未']].entries()) {
+      await page.getByLabel(`Answer ${i + 1} in English`).fill(en)
+      await page.getByLabel(`Answer ${i + 1} in Chinese`).fill(zh)
+    }
+    await page.getByLabel('Answer 1 is the right one').check()
+    await press(page, 'Save draft')
+    await see(page, '10 of 10 questions ready, draft')
+    // The closing time passed while it was being written.
+    await sql(`update quizzes set closes_at = now() - interval '1 day' where id = $1`, [made])
+    await page.reload()
+    await see(page, 'Choose a closing time that has not passed yet')
+    expect(await page.getByRole('button', { name: 'Open the quiz' }).isDisabled()).toBe(true)
+    await page.getByLabel('Quiz closes').fill(`${YEAR + 1}-06-07T21:00`)
+    await press(page, 'Save')
+    await press(page, 'Open the quiz')
+    await page.getByRole('dialog').getByRole('button', { name: 'Open the quiz' }).click()
+    await see(page, '10 of 10 questions ready, open')
+
+    const member = await phone('joel', `/quiz/${made}`)
+    await pick(member, 'Simon')
+    await see(member, 'Correct')
+    // An open quiz cannot be left with gaps.
+    await page.getByRole('link', { name: /Whose boat/ }).click()
+    await page.getByLabel('Answer 4 in Chinese').fill('')
+    await press(page, 'Save')
+    await see(page, 'Fill in every box')
+    await page.getByRole('link', { name: 'Back' }).click()
+    await press(page, 'Delete this quiz')
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete this quiz' }).click()
+    await stored(`select 1 from quizzes where book = 'LUK'`, [], [])
+    await see(page, 'Mark 2 quiz')
+  })
+
+  test('in Chinese, the questions and answers are Chinese', async () => {
+    const page = await phone('ivy', `/quiz/${quiz.id}`, { locale: 'zh-CN' })
+    await page.route('**/rest/v1/profiles*', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const reply = await route.fetch()
+      await route.fulfill({ response: reply, body: (await reply.text()).replaceAll('"language":"en"', '"language":"zh-Hans"') })
+    })
+    await page.reload()
+    await heading(page, '众人挤满屋子的时候，耶稣在哪座城？')
+    await pick(page, '迦百农')
+    await see(page, '答对了')
+    await see(page, '马可福音 2:1。他又回到了迦百农。')
+  })
+
+  test('switched off, members have no quiz and developers do', async () => {
+    await switched(false)
+    try {
+      const page = await phone('joel', `/quiz/${quiz.id}`)
+      await see(page, 'Your week')
+      expect(await page.getByText('Quiz').count()).toBe(0)
+      const dev = await phone('gabriel', '/quiz')
+      await see(dev, 'Mark 2 quiz')
+    } finally {
+      await switched(true)
+    }
+  })
+
+  test('it fits a small phone, with the longest question and answers', async () => {
+    const long = 'Whichever of these was the reason they gave for it, '.repeat(4).slice(0, 200)
+    await sql('update quiz_questions set question = $1, options = array[$2, $2, $2, $2] where quiz_id = $3', [long, long.slice(0, 80), quiz.id])
+    await putAnswers(sql, id('esther'), quiz, 5)
+    for (const path of ['', '/results', '/write', '/write/3']) {
+      const page = await phone('esther', `/quiz/${quiz.id}${path}`, { viewport: { width: 320, height: 568 } })
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
 test('nothing runs off the side of a small phone, in either language', async () => {
   const small = { viewport: { width: 320, height: 640 } }
   await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
-    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['gabriel', '/'], ['gabriel', '/verse'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
+    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['gabriel', '/'], ['gabriel', '/verse'], ['gabriel', '/quiz'], ['gabriel', '/quiz/new'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
       const page = await phone(who, path, { ...small, locale })
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)

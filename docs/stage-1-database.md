@@ -31,6 +31,10 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `meeting_replies` | "I'm coming" or "Not this week" | Cellmates see who is coming. "Not this week" is seen by you, your cell leader and developers. | You, for yourself, in your own cell, before it starts |
 | `feature_switches` | The seven switches in the console | Active people | Developers |
 | `verse_reads` | The days each person marked today's verse as read | Only yourself. Not leaders, not developers. | You, for yourself, today only |
+| `quizzes` | Book, chapter, closing time, and whether it has opened | Active people once it opens. Drafts: quiz leaders and developers. | Quiz leaders and developers |
+| `quiz_questions` | Ten questions, four answers each and the verse, in English and Chinese | Same as its quiz | Quiz leaders and developers |
+| `quiz_keys` | The right answer, and why | You, for a question you have answered. Everyone once the quiz closes. Quiz leaders and developers any time. | Quiz leaders and developers |
+| `quiz_answers` | What each person picked | Only yourself. Not leaders, not developers. | You, for yourself, once, while the quiz is open |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
 Three more tables hold the fingerprints of parent links and password links, and of recent guesses at a code or password. The app cannot reach them at all.
@@ -65,11 +69,22 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 **Feature switches**
 - Switching off "Cell groups" makes the database hide it from everyone but developers, leaders included.
 - Switching off "Today's verse" closes the reading days the same way, and nothing is lost. Members then see one fixed verse.
-- Today's verse and the five parts that are not built yet start switched off.
+- Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
+- The quiz, Today's verse and the four parts that are not built yet start switched off.
 
 **Today's verse**
 - The day is the Malaysian one, by the database's clock. Only today can be marked or taken back, so nobody can fill in days they missed.
 - The verses are in the app, not the database, so changing one means changing `src/text/verses.js`.
+
+**The quiz**
+- A quiz leader is a leader with the "Quizzes" area. A developer gives it in the console.
+- The first answer is the one that counts, and nobody can change it. Saving an answer and reading the right one are two separate requests, so nobody can look first and then undo theirs. Trying again for practice is not stored.
+- Your score is seen by you and your cell's leader. The leader gets the score, not which answers were wrong. Developers and quiz leaders do not see scores in the app.
+- Results open once you have finished, or once the quiz closes. Quiz leaders and developers can open them any time. A cell's average, and the question most people missed, need three people who have finished. With fewer, an average would give away someone's score.
+- Everyone who can use the quiz sees every cell's name and average on the results page, as in the design.
+- A quiz opens only when all ten questions are complete in both languages. After that it can still be put right, and scores follow a corrected answer.
+- A closed quiz cannot be opened again, because its answers can be read from then on.
+- Deleting a quiz deletes everyone's answers to it. The log keeps who did it.
 
 ## What the app may ask the database to do
 
@@ -77,7 +92,9 @@ Developers only, with the limits above: `set_level`, `create_password_link`, `gi
 
 A cell's leader or a developer: `create_parent_link`, `change_parent_phone`.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`.
+A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
+
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`. With the limits above: `quiz_results`.
 
 Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
 
@@ -94,6 +111,9 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **A no does not delete anything.** The teen's details and the parent's phone stay until someone removes them by hand in Supabase, so a developer can ask again.
 - **While "Cell groups" is off, leaders have no screen for sending parent links.** Developers can still send them from the console.
 - **An adult with a code gets in at once** and sees the cell's names, place and WhatsApp link, as the brief describes.
+- **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes could work out that person's score.
+- **Someone who leads both a cell and the quizzes** could work out what each person in their cell picked, by changing a right answer and watching the scores. The log records each change.
+- **Whoever writes a quiz knows its answers**, and their own score still counts in their cell's average if they take it.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -122,4 +142,5 @@ npm run test:access
 - **Guesses are counted before they are checked.** Before, a specially made request could try a code without it being counted.
 - **Settings.** People can change their own name, picture and password. The log notes a new name, but not what it was, because log entries can never be removed.
 - **Today's verse.** One new table, `verse_reads`, for the days people read it.
+- **The quiz.** Four new tables: `quizzes`, `quiz_questions`, `quiz_keys` and `quiz_answers`.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

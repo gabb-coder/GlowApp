@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
 import { joinWith } from './guess.js'
+import { putQuiz } from './mark2.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const YEAR = new Date().getFullYear()
@@ -40,7 +41,7 @@ export default async function setup({ provide }) {
     gabriel: ['Lantern', 1990], // the owner
     mei: ['Cedar', 1990], // a developer the owner made
     rachel: ['Lantern', 1995], daniel: ['Cedar', 1995], // cell leaders
-    esther: ['Cedar', 1995], // leads camp, not a cell
+    esther: ['Cedar', 1995], // leads camp and the quizzes, not a cell
     joel: ['Lantern', 2000], hannah: ['Lantern', 2000], // members
     olive: ['Cedar', 2000], ivy: ['Cedar', 2000],
     pat: ['Lantern', 2000], // paused below
@@ -64,7 +65,7 @@ export default async function setup({ provide }) {
   const must = async (call) => { const { data, error } = await call; if (error) throw error; return data }
   await must(dev.rpc('move_to_cell', { p_person: people.gabriel.id, p_cell: cells.Lantern }))
   await must(dev.rpc('set_level', { p_person: people.mei.id, p_level: 'developer' }))
-  for (const [name, area, cell] of [['rachel', 'cell', 'Lantern'], ['daniel', 'cell', 'Cedar'], ['esther', 'camp', null]]) {
+  for (const [name, area, cell] of [['rachel', 'cell', 'Lantern'], ['daniel', 'cell', 'Cedar'], ['esther', 'camp', null], ['esther', 'quizzes', null]]) {
     await must(dev.rpc('set_level', { p_person: people[name].id, p_level: 'leader' }))
     await must(dev.rpc('give_leader_area', { p_person: people[name].id, p_area: area, p_cell: cells[cell] ?? null }))
   }
@@ -94,6 +95,10 @@ export default async function setup({ provide }) {
     await db.query(`insert into verse_reads (person_id, read_on) select $1, private.today() - ago from unnest($2::int[]) as ago`,
       [people[name].id, name === 'joel' ? [1, 2, 3, 5] : [1]])
   }
+
+  // A quiz that is open, with one answer.
+  const quiz = await putQuiz(async (text, args) => (await db.query(text, args)).rows)
+  await must(dev.from('quiz_answers').insert({ question_id: quiz.questions[0], picked: 1 }))
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

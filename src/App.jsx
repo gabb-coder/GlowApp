@@ -11,6 +11,10 @@ import CellForm from './screens/CellForm.jsx'
 import Parent from './screens/Parent.jsx'
 import Settings from './screens/Settings.jsx'
 import Verse from './screens/Verse.jsx'
+import Quizzes from './screens/Quizzes.jsx'
+import Quiz from './screens/Quiz.jsx'
+import QuizResults from './screens/QuizResults.jsx'
+import { NewQuiz, WriteQuestion, WriteQuiz } from './screens/WriteQuiz.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -45,6 +49,12 @@ function Inside() {
       <Route path="/cell/details" component={CellForm} />
       <Route path="/settings" component={Settings} />
       <Route path="/verse">{me.on('todays_verse') ? <Verse /> : <Redirect to="/" replace />}</Route>
+      {me.on('quiz') && <Route path="/quiz" component={Quizzes} />}
+      {me.writesQuizzes && <Route path="/quiz/new" component={NewQuiz} />}
+      {me.writesQuizzes && <Route path="/quiz/:id/write">{({ id }) => <WriteQuiz id={id} />}</Route>}
+      {me.writesQuizzes && <Route path="/quiz/:id/write/:n">{({ id, n }) => <WriteQuestion key={`${id} ${n}`} id={id} n={Number(n)} />}</Route>}
+      {me.on('quiz') && <Route path="/quiz/:id">{({ id }) => <Quiz id={id} />}</Route>}
+      {me.on('quiz') && <Route path="/quiz/:id/results">{({ id }) => <QuizResults id={id} />}</Route>}
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>

@@ -51,6 +51,15 @@ export function dayTitle(day, lang) {
   return lang === 'en' ? `${name}, ${longDay(noon(day), lang)}` : `${longDay(noon(day), lang)}，${name}`
 }
 
+// The day something ends or ended, to follow "Ends" or "Ended".
+export function endDay(date, lang) {
+  const days = daysFromNow(date)
+  const near = { '-1': ['yesterday', '昨天'], 0: ['today', '今天'], 1: ['tomorrow', '明天'] }[days]
+  if (near) return near[lang === 'en' ? 0 : 1]
+  if (days > 1 && days < 7) return fmt(lang, { weekday: lang === 'en' ? 'long' : 'short' })(date)
+  return longDay(date, lang)
+}
+
 export function logTime(date, lang) {
   const days = daysFromNow(date)
   const day = lang === 'en'
@@ -70,7 +79,11 @@ export function partOfDay() {
 export const mayBeUnder18 = (year) => Number(inputDate(Date.now()).slice(0, 4)) - Number(year) <= 18
 
 export const nextWeek = (date) => new Date(Date.parse(date) + 7 * DAY).toISOString()
-export function nextFriday() {
+// The first of that weekday at least this many days away. Sunday is 0.
+function nextDay(weekday, time, away) {
   const now = Date.now()
-  for (let i = 1; ; i++) if (new Date(`${inputDate(now + i * DAY)}T00:00:00Z`).getUTCDay() === 5) return fromInputs(inputDate(now + i * DAY), '20:00')
+  for (let i = away; ; i++) if (new Date(`${inputDate(now + i * DAY)}T00:00:00Z`).getUTCDay() === weekday) return fromInputs(inputDate(now + i * DAY), time)
 }
+export const nextFriday = () => nextDay(5, '20:00', 1)
+// Long enough to write the quiz and still leave people time to answer.
+export const nextSunday = () => nextDay(0, '21:00', 4)

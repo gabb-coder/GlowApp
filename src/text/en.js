@@ -15,7 +15,7 @@ export default {
   under18: "You're under 18, so a parent or guardian needs to say yes first.",
   under18Maybe: 'You may still be under 18 this year, so a parent or guardian needs to say yes first.',
   parentPhone: "Parent or guardian's phone",
-  consent: 'Glow Gen may keep my name, contact, cell, attendance and the days I read the daily verse.', privacyNotice: 'Privacy notice',
+  consent: 'Glow Gen may keep my name, contact, cell, attendance, quiz answers and the days I read the daily verse.', privacyNotice: 'Privacy notice',
   askParent: 'Ask my parent to approve', createAccount: 'Create account',
   alreadyJoined: 'Already joined? Sign in', newHere: 'New here? Join with a code',
   signInTitle: 'Welcome back', signInHint: 'Forgot your password? Ask your leader for help.',
@@ -57,6 +57,36 @@ export default {
   litToday: 'You lit today', litDays: 'You lit today. {n} days in a row',
   verseRead: "I've read it", verseUndo: 'Read today. Undo', todayShort: 'Today', lanternLit: 'lit', lanternUnlit: 'not lit',
   verseNotSaved: "That wasn't saved. A new day may have started, so check the verse and try again.",
+
+  // Quiz
+  quizTitle: '{name} quiz', quizResults: '{name} results', quizEnds: 'Ends {day}', quizEnded: 'Ended {day}',
+  noQuiz: 'No quiz right now', noQuizHint: 'The next one shows here when it opens.', earlierQuizzes: 'Earlier quizzes',
+  yourScore: 'You got {n} out of 10', countAnswered: '{n} of 10 answered', countOf: '{n} of 10', quizFinished: 'Finished',
+  tapAnswer: 'Tap an answer. You can look it up first.', correct: 'Correct', rightAnswer: 'Right answer', yourAnswer: 'Your answer',
+  nextQuestion: 'Next question', seeMyScore: 'See my score', outOf: 'out of 10',
+  cheerHigh: 'You know this chapter', cheerGood: 'Nicely done', cheerStart: 'Good start. Read it once more',
+  scoreInCell: "Your score goes into {cell}'s average. Only you and your cell leader can see it.", scoreOnlyYou: 'Only you can see your score.',
+  practiceHint: "This is practice, so it doesn't count.", practiceClosed: "This quiz has closed, so this is practice and doesn't count.",
+  practiceDone: 'That was practice. Your first score, {n} out of 10, is the one that counts.',
+  seeCells: 'See how the cells are doing', practiceAgain: 'Try again for practice',
+  answerNotCounted: "That answer wasn't counted. The quiz may have closed.",
+  yourBest: 'Your best so far', notFinished: "You didn't finish this one", howCellsDid: 'How the cells did', howItWent: 'How it went', howManyAnswered: '{n} of {total} answered',
+  cellsLater: 'A cell shows here once three people in it have finished.', mostMissed: 'The one most people missed',
+  goOver: 'Go over my answers', tryPractice: 'Try it for practice',
+  yourCellScores: "Your cell's scores", yourCellScoresHint: 'Each person sees only their own.', notYet: 'Not yet',
+
+  // Writing a quiz
+  forQuizLeaders: 'For quiz leaders', writeQuiz: 'Write a quiz', draftCount: 'Draft, {n} of 10 questions', changeQuiz: 'Change this quiz', changeQuizHint: 'Questions and closing time',
+  bibleBook: 'Book of the Bible', chapter: 'Chapter', quizCloses: 'Quiz closes', startWriting: 'Start writing', closingPast: 'Choose a closing time that has not passed yet.',
+  state_draft: 'draft', state_open: 'open', state_closed: 'closed', questionOf: 'Question {n} of 10, {state}', readyOf: '{n} of 10 questions ready, {state}',
+  questionLabel: 'Question', questionLabelChinese: 'Question, In Chinese', whyLabelChinese: "Why it's right (optional), In Chinese", pickRight: 'Answers. Pick the right one.', isRight: 'Answer {n} is the right one', answerEnglish: 'Answer {n} in English', answerChinese: 'Answer {n} in Chinese',
+  whyLabel: "Why it's right (optional)", verseLabel: 'Verse', badVerse: 'Write a verse from this chapter as a number, such as 14 or 14-15.',
+  saveDraft: 'Save draft', finishWriting: 'Save and check', fillQuestion: 'Fill in every box, the verse and the right answer before you save.',
+  questionReady: 'Ready', questionGaps: 'Something is missing', questionEmpty: 'Not written yet',
+  openQuiz: 'Open the quiz', openQuizNeeds: 'Finish all ten questions to open it. Each needs both languages, a right answer and a verse.',
+  openQuizSure: "Everyone can answer until {date}. Once it's open it can't be turned back into a draft, but you can still fix mistakes.",
+  quizIsOpen: 'Open until {date}. Changes show straight away, and scores follow if you change a right answer.', quizIsClosed: "Closed on {date}. It can't be opened again, but you can still fix mistakes, and scores follow.",
+  deleteQuiz: 'Delete this quiz', deleteQuizSure: "Delete this quiz? Everyone's answers and scores for it go too. This can't be undone.",
 
   // Settings
   settings: 'Settings', changeName: 'Change name', changePicture: 'Change picture', picture: 'Picture {n}',
@@ -101,7 +131,7 @@ export default {
   // Parent page
   parentTitle: 'A parent or guardian needs to say yes', parentAsk: '{name} would like to join Glow Gen',
   parentAskCell: '{name} would like to join Glow Gen, in {cell}',
-  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and we keep attendance and the days they mark the daily verse as read. Only they see those days in the app. If you say no, the account stays closed.",
+  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and we keep attendance, their quiz answers and the days they mark the daily verse as read. In the app, only they see those days and which answers they picked, and only they and their cell leader see their quiz scores. If you say no, the account stays closed.",
   parentRemove: 'To have the details removed, contact the youth team.',
   parentSignedIn: "Someone is signed in to Glow Gen on this phone. Open the link on the parent's own phone, or sign out first.",
   parentName: 'Your name', parentYes: 'Yes, I approve', parentNo: "No, I don't approve",
@@ -160,11 +190,12 @@ export default {
   log_cell_made: 'Added {cell}', log_cell_changed: 'Changed the details of {cell}',
   log_meeting_made: 'Planned {cell}, {date}', log_meeting_changed: 'Changed {cell}, {date}', log_meeting_cancelled: 'Cancelled {cell}, {date}',
   log_questions_changed: 'Changed the questions for {cell}, {date}',
+  log_quiz_made: 'Started writing the {quiz} quiz', log_quiz_opened: 'Opened the {quiz} quiz', log_quiz_changed: 'Changed the {quiz} quiz', log_quiz_deleted: 'Deleted the {quiz} quiz',
   noParticularCell: 'no cell', byParent: 'Parent', linkFrom: 'Link from {name}', bySetup: 'Set-up',
 
   // Privacy
   privacyTitle: 'Privacy notice', privacyDraft: 'Draft. The youth team has not approved this wording yet.',
-  privacyKeepTitle: 'What we keep', privacyKeep: "Your name, email, year of birth, cell, whether you're coming to cell, and the days you mark the daily verse as read. If you're under 18, also your parent or guardian's phone number, name and answer.",
-  privacySeeTitle: 'Who can see it', privacySee: "People in your cell see your name and when you're coming. Your cell leader also sees \"Not this week\" and, while you wait for approval, your parent's phone. Only you see your verse days in the app. Developers who run the app can see everything else.",
+  privacyKeepTitle: 'What we keep', privacyKeep: "Your name, email, year of birth, cell, whether you're coming to cell, your quiz answers, and the days you mark the daily verse as read. If you're under 18, also your parent or guardian's phone number, name and answer.",
+  privacySeeTitle: 'Who can see it', privacySee: "People in your cell see your name and when you're coming. Your cell leader also sees \"Not this week\" and, while you wait for approval, your parent's phone. In the app, only you see your verse days and which quiz answers you picked, and only you and your cell leader see your quiz scores. Everyone else sees a cell's average, once three people in it have finished. Developers who run the app can see everything else.",
   privacyAskTitle: 'Your choices', privacyAsk: 'You or your parent can ask your cell leader to see, correct or remove what we keep.',
 }

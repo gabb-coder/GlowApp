@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from './app.jsx'
 import { inputDate } from './dates.js'
+import { books } from '../text/books.js'
 import { ask, supabase } from './supabase.js'
 import { useLoad } from './useLoad.js'
 
@@ -9,7 +10,7 @@ const DAY = 864e5
 // 2028 is a leap year, so every date has its own place in the list and keeps it.
 export const verseIndex = (day) => (Date.parse(`2028-${day.slice(5)}`) - Date.parse('2028-01-01')) / DAY
 
-export function verseFor(day, { books, verses }) {
+export function verseFor(day, { verses }) {
   const [book, place, en, zh] = verses[verseIndex(day)]
   return {
     en: { text: en, ref: `${books[book][0]} ${place}`, from: ', WEB', long: en.length > 95 },

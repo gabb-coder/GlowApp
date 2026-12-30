@@ -6,8 +6,10 @@ import sceneHome from './art/scene-home.svg'
 import sceneCell from './art/scene-cell.svg'
 import sceneForm from './art/scene-form.svg'
 import sceneVerse from './art/scene-verse.svg'
+import sceneQuiz from './art/scene-quiz.svg'
+import sceneResults from './art/scene-results.svg'
 
-const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse] }
+const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300] }
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
 export const faceCount = faces.length
 
@@ -28,6 +30,7 @@ const paths = {
   phone: 'M8.6 3.5 H15.4 A1.8 1.8 0 0 1 17.2 5.3 V18.7 A1.8 1.8 0 0 1 15.4 20.5 H8.6 A1.8 1.8 0 0 1 6.8 18.7 V5.3 A1.8 1.8 0 0 1 8.6 3.5 Z M11 17.4 H13',
   lock: 'M7 10.8 H17 A1.8 1.8 0 0 1 18.8 12.6 V18.2 A1.8 1.8 0 0 1 17 20 H7 A1.8 1.8 0 0 1 5.2 18.2 V12.6 A1.8 1.8 0 0 1 7 10.8 Z M8.2 10.8 V7.8 A3.8 3.8 0 0 1 15.8 7.8 V10.8',
   leave: 'M13.5 4.5 H7 A1.8 1.8 0 0 0 5.2 6.3 V17.7 A1.8 1.8 0 0 0 7 19.5 H13.5 M10.5 12 H20 M16.6 8.4 L20 12 L16.6 15.6',
+  quiz: 'M3.6 12 a8.4 8.4 0 1 0 16.8 0 a8.4 8.4 0 1 0 -16.8 0 M9.6 9.8 A2.5 2.5 0 1 1 12 12.6 V13.6 M12 16.6 V16.7',
   cross: 'M7 7 L17 17 M17 7 L7 17',
 }
 export const Icon = ({ name, size = 20, weight = 1.9 }) => (
@@ -46,6 +49,23 @@ export const Lantern = ({ lit, width }) => (
   </svg>
 )
 
+// How far along a quiz is, as a circle that fills up.
+export const Ring = ({ n, total }) => (
+  <svg aria-hidden="true" width="46" height="46" viewBox="0 0 46 46">
+    <circle cx="23" cy="23" r="19" fill="none" stroke="#fff" strokeWidth="6" />
+    <circle cx="23" cy="23" r="19" fill="none" stroke="#F0A33C" strokeWidth="6" strokeLinecap="round" transform="rotate(-90 23 23)" pathLength="100" strokeDasharray={`${Math.max(n / total * 100, .1)} 100`} />
+    <text x="23" y="28" textAnchor="middle" fontWeight="700" fontSize="14" fill="#1B2750">{n}/{total}</text>
+  </svg>
+)
+
+export const Bulb = ({ size = 48 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
+    <circle cx="24" cy="20" r="13" fill="#C9BDF1" /><path d="M24 7 A13 13 0 0 1 31 31 V34 H17 V31 A13 13 0 0 1 24 7 Z" fill="#8A73D1" />
+    <path d="M20 21 L24 25 L28 21 M24 25 V33" fill="none" stroke="#FFE9BF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="17.6" y="36" width="12.8" height="5" rx="2.5" fill="#57439B" />
+  </svg>
+)
+
 export function Screen({ scene, children }) {
   const [src, height] = scenes[scene]
   return (
@@ -59,11 +79,11 @@ export function Screen({ scene, children }) {
 export function Nav() {
   const { t, me } = useApp()
   const [path] = useLocation()
-  const items = [['/', 'home', t('home')], ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
+  const items = [['/', 'home', t('home')], ...(me.on('quiz') ? [['/quiz', 'quiz', t('quiz')]] : []), ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
   return (
     <nav className="nav" aria-label="Glow Gen">
       {items.map(([to, icon, label]) => (
-        <Link key={to} href={to} aria-current={path === to ? 'page' : undefined}><span><Icon name={icon} size={22} /></span>{label}</Link>
+        <Link key={to} href={to} aria-current={path === to || (to !== '/' && path.startsWith(`${to}/`)) ? 'page' : undefined}><span><Icon name={icon} size={22} /></span>{label}</Link>
       ))}
     </nav>
   )

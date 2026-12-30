@@ -3,9 +3,11 @@ import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, partOfDay, time, today, weekday } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
+import { finished, useQuizzes } from '../lib/quiz.js'
 import { useVerse } from '../lib/verse.js'
 import { Day, Face, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
+import { Draft, QuizTile } from './Quizzes.jsx'
 
 export default function Home() {
   const { t, language, me } = useApp()
@@ -23,6 +25,7 @@ export default function Home() {
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {showCell && <Week />}
+        {me.on('quiz') && <QuizNow />}
         {me.isDeveloper && (
           <Link href="/console" className="tile">
             <span className="day" style={{ width: 46, height: 46, background: '#fff', color: 'var(--violet-ink)' }}><Icon name="people" size={24} /></span>
@@ -48,6 +51,17 @@ function TodaysVerse() {
       </span>
     </Link>
   )
+}
+
+// The open quiz that closes first and is not finished, or else the last one finished. Whoever writes quizzes also sees drafts.
+function QuizNow() {
+  const { data } = useQuizzes()
+  const open = data?.filter((q) => q.state === 'open') ?? []
+  const quiz = open.filter((q) => !finished(q)).at(-1) ?? open[0]
+  return <>
+    {quiz && <QuizTile quiz={quiz} />}
+    {data?.filter((q) => q.state === 'draft').map((q) => <Draft key={q.id} quiz={q} />)}
+  </>
 }
 
 function Week() {
