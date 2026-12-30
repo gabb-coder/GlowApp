@@ -23,7 +23,7 @@ const run = (name, args) => ask(supabase.rpc(name, args))
 
 const lastDeveloper = (t) => (error) => (/last developer/.test(error.message) ? t('lastDeveloper') : '')
 const whyNotDeveloper = (t) => (error) => lastDeveloper(t)(error)
-  || (error.code === '22023' ? t('needsActive') : error.code === '23505' ? t('alreadyAsked') : '')
+  || (/cannot be made|not active/.test(error.message) ? t('needsActive') : error.code === '23505' ? t('alreadyAsked') : '')
 
 // Supabase returns at most 1,000 rows at a time, so ask again until there are no more.
 async function everyone() {
@@ -120,8 +120,8 @@ function People({ data, cellName, refresh, onOpen, children }) {
   const [search, setSearch] = useState('')
   const [size, setSize] = useState(PAGE)
   const answer = useAction(async (request, yes) => {
-    await run('answer_developer_request', { p_request: request.id, p_approve: yes })
-    await refresh()
+    // Refresh either way: if it was already answered or cancelled, it goes from the screen.
+    try { await run('answer_developer_request', { p_request: request.id, p_approve: yes }) } finally { await refresh() }
   }, whyNotDeveloper(t))
   const wanted = search.trim().toLowerCase()
   const found = data.people.filter((p) => `${p.name} ${p.person_details?.email}`.toLowerCase().includes(wanted))
@@ -265,16 +265,18 @@ function Level({ person, level, refresh, onClose }) {
 function Person({ person, cells, cellName, refresh, onClose }) {
   const { t, me, reloadMe } = useApp()
   const self = person.id === me.id
-  const [cell, setCell] = useState(person.cell_id ?? '')
+  const [picked, setPicked] = useState(null)
+  const cell = picked ?? person.cell_id ?? ''
   const act = useAction(async (name, args) => {
     await run(name, { p_person: person.id, ...args })
     await Promise.all([refresh(), self && reloadMe()])
+    if (name === 'move_to_cell') setPicked(null)
   }, lastDeveloper(t))
   const has = (area, cell = null) => person.leader_areas.some((a) => a.area === area && a.cell_id === cell)
   const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
   return (
     <Dialog title={person.name} onClose={onClose}>
-      <Field as="select" label={t('cell')} value={cell} onChange={(e) => setCell(e.target.value)}>
+      <Field as="select" label={t('cell')} value={cell} onChange={(e) => setPicked(e.target.value)}>
         <option value="">{t('noCellOption')}</option>
         {cells.map((c) => <option key={c.id} value={c.id}>{cellName(c.id)}</option>)}
       </Field>

@@ -156,6 +156,44 @@ describe('Joining', () => {
     expect(await page.evaluate(() => localStorage.getItem('glow.joining'))).toBeNull()
   })
 
+  test('reading the privacy notice keeps the tick, and the screen can be read in either language', async () => {
+    const page = await phone(null)
+    await page.getByRole('checkbox').check()
+    await page.getByRole('link', { name: 'Privacy notice' }).click()
+    await page.goBack()
+    expect(await page.getByRole('checkbox').isChecked()).toBe(true)
+    await press(page, 'Create account')
+    await see(page, 'Enter your invite code')
+    await press(page, '中文')
+    await page.getByLabel('邀请码').waitFor()
+    expect(await page.getByText('Enter your invite code').count()).toBe(0)
+    expect(await page.getByRole('alert').filter({ hasText: /\S/ }).count()).toBe(0)
+  })
+
+  test('leaving the code screen and coming back does not need another email', async () => {
+    const page = await phone(null)
+    let sent = 0
+    await page.route('**/auth/v1/otp*', (route) => { if (route.request().method() === 'POST') sent += 1; return route.fallback() })
+    await fillJoin(page, { year: 2000, name: 'Paul Seah', email: 'paul@example.com' })
+    await press(page, 'Create account')
+    await press(page, 'Use a different email')
+    await press(page, 'Create account')
+    await page.getByLabel('8-digit code').waitFor()
+    expect(sent).toBe(1)
+
+    // The connection drops after they have joined but before the app hears about them.
+    let joined = false
+    await page.route('**/rest/v1/rpc/join_with_invite*', (route) => { joined = true; return route.fallback() })
+    await page.route('**/rest/v1/profiles*', (route) => (joined ? route.abort() : route.fallback()))
+    await typeCode(page, 'paul@example.com')
+    await page.getByText('Check your connection').waitFor({ timeout: 20000 })
+    expect(await page.getByText("You haven't joined yet").count()).toBe(0)
+    await page.unroute('**/rest/v1/profiles*')
+    await press(page, 'Create account')
+    await see(page, 'Your week')
+    page.problems.length = 0
+  })
+
   test('someone turning 18 this year is not told they are under 18', async () => {
     const page = await phone(null)
     await page.getByLabel('Year of birth').fill(String(YEAR - 18))
@@ -329,6 +367,37 @@ describe('Bad connections', () => {
     page.problems.length = 0
   })
 
+  test('a slow load does not undo a language chosen meanwhile', async () => {
+    const page = await phone('ivy')
+    await see(page, 'Your week')
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    let asked
+    const started = new Promise((resolve) => { asked = resolve })
+    await page.route('**/rest/v1/feature_switches*', async (route) => { asked(); await held; await route.fallback() })
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await started
+    await page.waitForTimeout(300) // the old language has been read by now
+    await press(page, '中文')
+    await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'zh-Hans' }])
+    const loaded = page.waitForResponse('**/rest/v1/feature_switches*')
+    release()
+    await loaded
+    await page.waitForTimeout(300)
+    await see(page, '这一周')
+    await press(page, 'EN')
+    await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
+  })
+
+  test('looking again without a connection says so', async () => {
+    const page = await phone('sam')
+    await see(page, 'Waiting for your parent')
+    await page.route('**/rest/v1/**', (route) => route.abort())
+    await press(page, 'Check again')
+    await page.getByText('Check your connection').waitFor({ timeout: 20000 })
+    page.problems.length = 0
+  })
+
   test('someone whose sign-in cannot be renewed is asked to try again, not to join', async () => {
     const page = await phone(null, '/privacy')
     await page.route('**/auth/v1/token*', (route) => route.abort())
@@ -400,6 +469,19 @@ describe('Developer console', () => {
     await see(second, 'Take developer access from ivy?')
     await press(second, 'Yes, do it')
     await stored(stands, [id('ivy')], [{ level: 'member', status: 'active' }])
+  })
+
+  test('answering a request that has ended does not blame the account, and clears it', async () => {
+    const [request] = await sql(`insert into developer_requests (person_id, requested_by) values ($1, $2) returning id`, [id('joel'), id('mei')])
+    const page = await phone('gabriel', '/console', wide)
+    const yes = page.getByRole('button', { name: 'Approve' })
+    await yes.waitFor()
+    await sql('delete from developer_requests where id = $1', [request.id])
+    await yes.click()
+    await see(page, "That didn't work")
+    await yes.waitFor({ state: 'detached' })
+    expect(await page.getByText('Only someone whose account is active').count()).toBe(0)
+    page.problems.length = 0 // the browser notes the refusal
   })
 
   test('says plainly why someone cannot be made a developer', async () => {

@@ -5,18 +5,20 @@ import { ask, supabase } from '../lib/supabase.js'
 import { mayBeUnder18 } from '../lib/dates.js'
 import { CONSENT_VERSION } from '../lib/consent.js'
 import { useAction } from '../lib/useAction.js'
-import { Field, Icon, Loading, Problem, Screen } from '../ui.jsx'
+import { Field, Icon, Languages, Loading, Problem, Screen } from '../ui.jsx'
 
 // Kept on this phone until they have joined: opening the email app can close this one.
 const KEY = 'glow.joining'
 const HOUR = 36e5 // as long as the emailed code works
+const MINUTE = 6e4 // before another email can be sent
+let here = false // this screen has been open since the app was, so coming back from the privacy notice keeps the tick
 export const forgetForm = () => localStorage.removeItem(KEY)
-const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', phone: '', agreed: false }
+const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', phone: '', agreed: false, sentTo: '', sentAt: 0 }
 // On a shared phone the next person must not find someone else's details, or their tick.
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    if (saved && Date.now() - saved.at < HOUR) return { ...empty, ...saved, agreed: saved.step === 'code' && saved.agreed }
+    if (saved && Date.now() - saved.at < HOUR) return { ...empty, ...saved, agreed: (here || saved.step === 'code') && saved.agreed }
   } catch { /* unreadable, so start again */ }
   forgetForm()
   return empty
@@ -34,7 +36,9 @@ export default function Join() {
   const joining = signedIn || form.mode === 'join'
 
   useEffect(() => { if (form.at) localStorage.setItem(KEY, JSON.stringify(form)) }, [form])
-  const changeEmail = () => { setSaved(empty); forgetForm(); signOut() }
+  useEffect(() => { here = true }, [])
+  useEffect(() => setNotice(''), [language])
+  const changeEmail = () => { setNotice(''); submit.setProblem(''); setSaved(empty); forgetForm(); signOut() }
 
   const year = /^(19|20)\d\d$/.test(form.year) ? Number(form.year) : null
   const under18 = year !== null && mayBeUnder18(year)
@@ -61,7 +65,7 @@ export default function Join() {
       setForm((old) => ({ ...old, mode: 'join', step: 'form' }))
       return setNotice(t(answer === 'bad_code' ? 'badCode' : 'tooManyTries'))
     }
-    await reloadMe()
+    if (await reloadMe() === false) throw new Error('offline')
   }
 
   const explain = (error) => {
@@ -75,8 +79,11 @@ export default function Join() {
     const problem = missing()
     if (problem) return setNotice(problem)
     if (signedIn) return finish()
-    await ask(supabase.auth.signInWithOtp({ email: form.email.trim() }))
-    setForm((old) => ({ ...old, step: 'code' }))
+    // Back from the code screen with the same email: the code already sent still works.
+    const email = form.email.trim()
+    if (form.sentTo === email && Date.now() - form.sentAt < MINUTE) return setForm((old) => ({ ...old, step: 'code' }))
+    await ask(supabase.auth.signInWithOtp({ email }))
+    setForm((old) => ({ ...old, step: 'code', sentTo: email, sentAt: Date.now() }))
   }, explain)
 
   // Typing the emailed code signs them in, which opens this screen again with the form
@@ -92,19 +99,21 @@ export default function Join() {
   if (justSignedIn) return <Screen scene="join"><header className="sky low" /><main className="sheet"><Loading /></main></Screen>
 
   if (form.step === 'code') {
-    return <Code email={form.email.trim()} explain={explain} restart={() => setForm({ ...form, step: 'form' })} />
+    return <Code email={form.email.trim()} sentAt={form.sentAt} explain={explain}
+      resent={() => setForm((old) => ({ ...old, sentAt: Date.now() }))} restart={() => setForm({ ...form, step: 'form' })} />
   }
 
   const cta = submit.busy ? t('sending') : !joining ? t('sendCode') : under18 ? t('askParent') : t('createAccount')
   return (
     <Screen scene="join">
       <header className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24, gap: 6 }}>
+        <div className="corner"><Languages /></div>
         <h1 style={{ fontSize: 38, lineHeight: 1.08, maxWidth: 230 }}>{joining ? <>{t('joinTitle1')}<br />{t('joinTitle2')}</> : t('signInTitle')}</h1>
         <span className="sub" style={{ maxWidth: 170 }}>{t(joining ? 'joinHint' : 'signInHint')}</span>
       </header>
       <form className="sheet" style={{ paddingTop: 22 }} noValidate
         onSubmit={(e) => { e.preventDefault(); submit.run() }}>
-        {signedIn && !notice && <p className="note">{t('notJoined')}</p>}
+        {signedIn && !notice && !submit.problem && <p className="note">{t('notJoined')}</p>}
         {joining && <>
           <div className="two code">
             <Field label={t('inviteCode')} value={form.code} onChange={set('code')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck="false" maxLength={40} />
@@ -139,10 +148,10 @@ export default function Join() {
   )
 }
 
-function Code({ email, restart, explain }) {
+function Code({ email, sentAt, resent, restart, explain }) {
   const { t } = useApp()
   const [code, setCode] = useState('')
-  const [wait, setWait] = useState(60)
+  const [wait, setWait] = useState(() => Math.max(0, Math.ceil((sentAt + MINUTE - Date.now()) / 1000)))
   const waiting = wait > 0
   useEffect(() => {
     if (!waiting) return
@@ -158,11 +167,13 @@ function Code({ email, restart, explain }) {
     await ask(supabase.auth.signInWithOtp({ email }))
     setCode('')
     setWait(60)
+    resent()
   }, explain)
 
   return (
     <Screen scene="join">
       <header className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24 }}>
+        <div className="corner"><Languages /></div>
         <h1 style={{ maxWidth: 220 }}>{t('codeTitle')}</h1>
       </header>
       <form className="sheet" style={{ paddingTop: 26 }}

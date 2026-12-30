@@ -58,6 +58,7 @@ export default {
   codeUntil: 'Works until {date}, {left} uses left', copy: 'Copy', copied: 'Copied', noCode: 'No invite code is open. Ask a developer for one.',
   cantCome: 'Not this week: {names}',
   waitingPeople: 'Waiting for a parent', sendToParent: 'Send to parent', askAgain: 'Ask the parent again',
+  newLinkHint: 'Making a new link stops any link sent before.',
   parentSaidNo: 'The parent said no.', parentSaidNoLeader: 'The parent said no. A developer can ask again.',
   linkReady: "The link works once, for 7 days. {name} typed this number, so check it's really the parent's before you send it.", openWhatsApp: 'Open WhatsApp',
   changePhone: 'Change phone', badPhone: "That doesn't look like a phone number. Try 012-345 6789.",

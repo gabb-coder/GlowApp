@@ -52,6 +52,7 @@ export default {
   codeUntil: '有效期至 {date}，还可用 {left} 次', copy: '复制', copied: '已复制', noCode: '目前没有可用的邀请码。请向开发者索取。',
   cantCome: '这周来不了：{names}',
   waitingPeople: '等待家长同意', sendToParent: '发给家长', askAgain: '再问一次家长',
+  newLinkHint: '生成新链接后，之前发出的链接会失效。',
   parentSaidNo: '家长不同意。', parentSaidNoLeader: '家长不同意。开发者可以再问一次。',
   linkReady: '链接只能用一次，7 天内有效。这个号码是 {name} 填的，发送前请确认真的是家长的号码。', openWhatsApp: '打开 WhatsApp',
   changePhone: '更改电话', badPhone: '这不像是电话号码。请试试 012-345 6789 的格式。',

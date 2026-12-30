@@ -13,6 +13,7 @@ export function SendToParent({ person, approval, reload, plain }) {
     const token = await ask(supabase.rpc('create_parent_link', { p_person: person.id }))
     // After the # so the key in the link is never sent to the web host or its logs.
     setLink(`${location.origin}/parent#${token}`)
+    await reload()
   })
   const save = useAction(async () => {
     await ask(supabase.rpc('change_parent_phone', { p_person: person.id, p_phone: phone }))
@@ -35,7 +36,10 @@ export function SendToParent({ person, approval, reload, plain }) {
           <p className="muted small">{t('linkReady', { name: person.name })}</p>
           <a className="button green" target="_blank" rel="noreferrer"
             href={`https://wa.me/${approval.parent_phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('openWhatsApp')}</a>
-        </> : <button type="button" className="button yes" disabled={make.busy} onClick={make.run}>{t(saidNo ? 'askAgain' : 'sendToParent')}</button>}
+        </> : <>
+          <button type="button" className="button yes" disabled={make.busy} onClick={make.run}>{t(saidNo ? 'askAgain' : 'sendToParent')}</button>
+          <p className="muted small">{t('newLinkHint')}</p>
+        </>}
         <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setPhone(approval.parent_phone)}>{t('changePhone')}</button>
       </> : (
         <form className="rows" onSubmit={(e) => { e.preventDefault(); save.run() }}>

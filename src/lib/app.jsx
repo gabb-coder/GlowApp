@@ -34,8 +34,8 @@ export function AppProvider({ children }) {
   const [me, setMe] = useState(undefined)
   const [failed, setFailed] = useState(false)
   const userId = session?.user.id
-  // A language chosen but not stored yet, because the connection failed.
-  const unsaved = useRef(null)
+  // The language chosen since the app opened. It wins over what a slower load brings back.
+  const picked = useRef(null)
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -53,28 +53,29 @@ export function AppProvider({ children }) {
   }, [])
 
   const saveLanguage = useCallback(async (next) => {
-    unsaved.current = next
-    const { error } = await supabase.from('profiles').update({ language: next }).eq('id', userId)
-    if (!error && unsaved.current === next) unsaved.current = null
+    picked.current = next
+    // If this fails, or two quick taps arrive out of order, the next reload stores it again.
+    await supabase.from('profiles').update({ language: next }).eq('id', userId)
   }, [userId])
 
+  // Gives back false when the connection failed.
   const reloadMe = useCallback(async () => {
     if (!userId) return setMe(undefined)
-    const before = unsaved.current
     try {
       const next = await loadMe(userId)
-      const chosen = unsaved.current ?? before
+      const chosen = picked.current
       setMe(next && chosen ? { ...next, language: chosen } : next)
       setFailed(false)
       if (next && !chosen) setLanguageState(next.language)
-      if (next && unsaved.current) saveLanguage(unsaved.current)
+      if (next && chosen && next.language !== chosen) saveLanguage(chosen)
     } catch {
       setFailed(true)
+      return false
     }
   }, [userId, saveLanguage])
 
   useEffect(() => {
-    unsaved.current = null
+    picked.current = null
     setMe(undefined)
     reloadMe()
     const seen = () => document.visibilityState === 'visible' && reloadMe()

@@ -54,7 +54,7 @@ button { cursor: pointer; }
 .button.green { background: var(--green); color: var(--green-ink); }
 .button.coral { background: var(--coral); color: var(--coral-ink); }
 .button.white { background: #fff; }
-.button.slim { min-height: 44px; font-size: 15px; padding: 0 16px; }
+.button.slim { min-height: 44px; font-size: 15px; padding: 0 16px; flex: none; white-space: nowrap; }
 .answers .button { min-height: 48px; padding: 0 8px; }
 .week .button.yes { background: var(--glow); box-shadow: 0 12px 24px -10px rgba(232, 146, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .6); }
 .button:disabled { opacity: .6; cursor: default; }
@@ -92,6 +92,8 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 .who h1 { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
 .who h1, .sky > h1, .sky .sub > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sky > h1 { -webkit-line-clamp: 3; padding-bottom: .06em; }
+/* The join screens in the design have no switch, so it sits in the corner without moving the title. */
+.corner { position: absolute; top: calc(var(--top) + 14px); right: 20px; z-index: 1; }
 .languages { display: flex; flex: none; background: rgba(12, 20, 52, .42); border-radius: 23px; padding: 3px; font-size: 14px; }
 .languages button { min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 20px; background: none; color: #fff; font-weight: 600; }
 .languages button[aria-pressed='true'] { background: #fff; color: var(--ink); font-weight: 700; }
