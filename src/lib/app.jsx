@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { ask, supabase } from './supabase.js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { ask, hasSavedSession, supabase } from './supabase.js'
 import en from '../text/en.js'
 import zh from '../text/zh.js'
 
@@ -34,6 +34,8 @@ export function AppProvider({ children }) {
   const [me, setMe] = useState(undefined)
   const [failed, setFailed] = useState(false)
   const userId = session?.user.id
+  // A language chosen but not stored yet, because the connection failed.
+  const unsaved = useRef(null)
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -41,23 +43,38 @@ export function AppProvider({ children }) {
   }, [language])
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // With no connection, an old sign-in cannot be renewed and arrives here as nobody.
+      // It is still saved on the phone, so say the connection failed instead of asking them to join.
+      if (event === 'INITIAL_SESSION' && !next && hasSavedSession()) setFailed(true)
+      else setSession(next)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
+  const saveLanguage = useCallback(async (next) => {
+    unsaved.current = next
+    const { error } = await supabase.from('profiles').update({ language: next }).eq('id', userId)
+    if (!error && unsaved.current === next) unsaved.current = null
+  }, [userId])
+
   const reloadMe = useCallback(async () => {
     if (!userId) return setMe(undefined)
+    const before = unsaved.current
     try {
       const next = await loadMe(userId)
-      setMe(next)
+      const chosen = unsaved.current ?? before
+      setMe(next && chosen ? { ...next, language: chosen } : next)
       setFailed(false)
-      if (next) setLanguageState(next.language)
+      if (next && !chosen) setLanguageState(next.language)
+      if (next && unsaved.current) saveLanguage(unsaved.current)
     } catch {
       setFailed(true)
     }
-  }, [userId])
+  }, [userId, saveLanguage])
 
   useEffect(() => {
+    unsaved.current = null
     setMe(undefined)
     reloadMe()
     const seen = () => document.visibilityState === 'visible' && reloadMe()
@@ -69,9 +86,8 @@ export function AppProvider({ children }) {
     setLanguageState(next)
     if (!me) return
     setMe((old) => old && { ...old, language: next })
-    // If this fails the choice still holds on this phone, and the next tap tries again.
-    await supabase.from('profiles').update({ language: next }).eq('id', me.id)
-  }, [me])
+    await saveLanguage(next)
+  }, [me, saveLanguage])
 
   const value = useMemo(() => {
     const t = (key, vars) => {

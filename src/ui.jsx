@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
 import sceneJoin from './art/scene-join.svg'
@@ -96,7 +96,8 @@ export function Dialog({ title, onClose, children }) {
   const ref = useRef(null)
   const id = useId()
   const { t } = useApp()
-  useEffect(() => {
+  // Layout effect, so it closes while still on the page and the browser puts focus back where it was.
+  useLayoutEffect(() => {
     const box = ref.current
     if (!box.open) box.showModal()
     return () => box.close()
@@ -116,5 +117,7 @@ export function Dialog({ title, onClose, children }) {
 // The words to show for something the database refused.
 export function why(error, t) {
   if (error?.code === '42501') return t('notAllowed')
+  // The database answered, so it is not the connection.
+  if (error?.code) return t('refused')
   return t('failed')
 }

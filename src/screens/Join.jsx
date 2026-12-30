@@ -9,24 +9,36 @@ import { Field, Icon, Loading, Problem, Screen } from '../ui.jsx'
 
 // Kept on this phone until they have joined: opening the email app can close this one.
 const KEY = 'glow.joining'
+const HOUR = 36e5 // as long as the emailed code works
 export const forgetForm = () => localStorage.removeItem(KEY)
 const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', phone: '', agreed: false }
-const load = () => { try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY)) } } catch { return empty } }
+// On a shared phone the next person must not find someone else's details, or their tick.
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY))
+    if (saved && Date.now() - saved.at < HOUR) return { ...empty, ...saved, agreed: saved.step === 'code' && saved.agreed }
+  } catch { /* unreadable, so start again */ }
+  forgetForm()
+  return empty
+}
 const EMAIL = /^\S+@\S+\.\S+$/
 
 export default function Join() {
   const { t, language, session, reloadMe, signOut } = useApp()
-  const [form, setForm] = useState(load)
+  const [form, setSaved] = useState(load)
+  const setForm = (change) => setSaved((old) => ({ ...(typeof change === 'function' ? change(old) : change), at: Date.now() }))
   const [notice, setNotice] = useState('')
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   // Signed in, but this email has not joined yet.
   const signedIn = Boolean(session)
   const joining = signedIn || form.mode === 'join'
 
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(form)) }, [form])
+  useEffect(() => { if (form.at) localStorage.setItem(KEY, JSON.stringify(form)) }, [form])
+  const changeEmail = () => { setSaved(empty); forgetForm(); signOut() }
 
   const year = /^(19|20)\d\d$/.test(form.year) ? Number(form.year) : null
   const under18 = year !== null && mayBeUnder18(year)
+  const turnsEighteen = under18 && !mayBeUnder18(year - 1)
 
   const missing = () => {
     if (joining) {
@@ -101,11 +113,11 @@ export default function Join() {
           <Field label={t('name')} value={form.name} onChange={set('name')} autoComplete="name" maxLength={80} />
         </>}
         {signedIn
-          ? <p className="between small"><span className="muted">{session.user.email}</span><button type="button" className="link" onClick={signOut}>{t('otherEmail')}</button></p>
+          ? <p className="between small"><span className="muted">{session.user.email}</span><button type="button" className="link" onClick={changeEmail}>{t('otherEmail')}</button></p>
           : <Field label={t('email')} type="email" value={form.email} onChange={set('email')} placeholder="you@example.com" autoComplete="email" autoCapitalize="none" />}
         {joining && under18 && (
           <div className="note">
-            <span className="row"><Icon name="heart" size={24} /><span>{t('under18')}</span></span>
+            <span className="row"><Icon name="heart" size={24} /><span>{t(turnsEighteen ? 'under18Maybe' : 'under18')}</span></span>
             <Field label={t('parentPhone')} type="tel" value={form.phone} onChange={set('phone')} placeholder="01X-XXX XXXX" autoComplete="off" />
           </div>
         )}

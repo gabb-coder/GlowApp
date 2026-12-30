@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Component, lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Switch } from 'wouter'
 import { AppProvider, useApp } from './lib/app.jsx'
-import { LoadFailed, Screen } from './ui.jsx'
+import { Loading, LoadFailed, Screen } from './ui.jsx'
 import Join, { forgetForm } from './screens/Join.jsx'
 import Locked from './screens/Locked.jsx'
 import Home from './screens/Home.jsx'
@@ -13,6 +13,16 @@ import Privacy from './screens/Privacy.jsx'
 
 const Console = lazy(() => import('./screens/Console.jsx'))
 
+const Plain = ({ children }) => <Screen scene="join"><header className="sky low" /><main className="sheet">{children}</main></Screen>
+const reloadPage = () => location.reload()
+
+// Without this a screen that breaks, or a file that cannot load, leaves a blank page.
+class Safe extends Component {
+  state = { broken: false }
+  static getDerivedStateFromError() { return { broken: true } }
+  render() { return this.state.broken ? <Plain><LoadFailed again={reloadPage} /></Plain> : this.props.children }
+}
+
 // What shows here follows the account. What anyone can read or change is
 // decided by the database, so a screen shown by mistake would be empty.
 function Inside() {
@@ -21,8 +31,8 @@ function Inside() {
   useEffect(() => { if (joined) forgetForm() }, [joined])
   if (session === null) return <Join />
   if (session && me === null) return <Join />
-  if (failed && !me) return <Screen scene="join"><main className="sheet" style={{ marginTop: 236 }}><LoadFailed again={reloadMe} /></main></Screen>
-  if (!me) return <Screen scene="join" />
+  if (failed && !me) return <Plain><LoadFailed again={session ? reloadMe : reloadPage} /></Plain>
+  if (!me) return <Plain><Loading /></Plain>
   if (me.status !== 'active') return <Locked />
   return (
     <Switch>
@@ -39,11 +49,11 @@ function Inside() {
 export default function App() {
   return (
     <AppProvider>
-      <Switch>
+      <Safe><Switch>
         <Route path="/parent" component={Parent} />
         <Route path="/privacy" component={Privacy} />
         <Route component={Inside} />
-      </Switch>
+      </Switch></Safe>
     </AppProvider>
   )
 }

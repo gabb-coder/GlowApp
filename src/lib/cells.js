@@ -2,7 +2,8 @@ import { ask, supabase } from './supabase.js'
 import { useLoad } from './useLoad.js'
 
 export const ourName = (thing, lang) => (lang !== 'en' && thing?.name_zh) || thing?.name || ''
-export const inLang = (row, field, lang) => (lang !== 'en' && row?.[`${field}_zh`]) || row?.[field] || ''
+// Falls back to the other language: a new place written only in Chinese still beats showing the usual one.
+export const inLang = (row, field, lang) => (lang !== 'en' && row?.[`${field}_zh`]) || row?.[field] || row?.[`${field}_zh`] || ''
 
 // One cell, its next meeting and who is in it. The database decides what comes back.
 export function useCell(cellId) {

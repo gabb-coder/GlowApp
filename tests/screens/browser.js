@@ -29,7 +29,7 @@ export async function phone(who, path = '/', options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-GB', ...options })
   if (who) {
     await context.addInitScript((session) => {
-      if (!sessionStorage.getItem('placed')) localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
+      if (!sessionStorage.getItem('placed')) localStorage.setItem('glow.session', JSON.stringify(session))
       sessionStorage.setItem('placed', 'yes')
     }, world.people[who].session)
   }

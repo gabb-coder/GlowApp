@@ -39,7 +39,7 @@ function Form({ first, back }) {
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const save = useAction(async () => {
     const row = Object.fromEntries(KEYS.map((k) => [k, form[k].trim() || null]))
-    if (!row.name) return save.setProblem(t('needName'))
+    if (!row.name) return save.setProblem(t('needCellName'))
     // WhatsApp adds tracking after a "?", which the button does not need.
     row.whatsapp_url = row.whatsapp_url?.split('?')[0].replace(/\/$/, '') ?? null
     if (row.whatsapp_url && !WHATSAPP.test(row.whatsapp_url)) return save.setProblem(t('badWhatsApp'))
@@ -52,7 +52,7 @@ function Form({ first, back }) {
     <form className="sheet" style={{ paddingTop: 16 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <Field label={t('cellNameLabel')} hint={t('cellNameHint')} value={form.name} onChange={set('name')} maxLength={60} />
-        <Field {...zh(t('cellNameLabel'))} lang="zh-Hans" placeholder="灯笼" value={form.name_zh} onChange={set('name_zh')} maxLength={60} />
+        <Field label={t('inChinese')} aria-label={t('cellNameChinese')} hint={t('cellNameHintChinese')} lang="zh-Hans" placeholder="灯笼" value={form.name_zh} onChange={set('name_zh')} maxLength={60} />
       </section>
       <section className="card">
         <Field label={t('place')} value={form.place} onChange={set('place')} maxLength={120} />

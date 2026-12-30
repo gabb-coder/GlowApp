@@ -32,7 +32,7 @@ export function SendToParent({ person, approval, reload, plain }) {
       {saidNo && <p className="small" style={{ color: 'var(--coral-ink)', fontWeight: 600 }}>{t(locked ? 'parentSaidNoLeader' : 'parentSaidNo')}</p>}
       {phone === null ? !locked && <>
         {link ? <>
-          <p className="muted small">{t('linkReady')}</p>
+          <p className="muted small">{t('linkReady', { name: person.name })}</p>
           <a className="button green" target="_blank" rel="noreferrer"
             href={`https://wa.me/${approval.parent_phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('openWhatsApp')}</a>
         </> : <button type="button" className="button yes" disabled={make.busy} onClick={make.run}>{t(saidNo ? 'askAgain' : 'sendToParent')}</button>}

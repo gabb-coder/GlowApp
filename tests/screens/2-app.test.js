@@ -120,17 +120,48 @@ describe('Joining', () => {
     await see(teen, 'Mark 2:1-12')
   })
 
-  test("a parent can answer on a phone where their child is signed in, but the child's sign-in is not used", async () => {
+  test('nobody signed in to Glow Gen can answer for the parent, in the app either', async () => {
     const leader = await phone('rachel', '/cell')
     const row = leader.locator('.rows .rows', { hasText: 'sam' })
     await row.getByRole('button', { name: 'Send to parent' }).click()
     const href = await row.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href')
-    const page = await phone('sam', `/parent${decodeURIComponent(href).match(/#[0-9a-f]{64}/)[0]}`)
-    await page.getByLabel('Your name').fill('Mrs Wong')
-    await press(page, "No, I don't approve")
-    await see(page, 'account stays closed')
-    await page.goto(app)
-    await see(page, 'Waiting for your parent')
+    const path = `/parent${decodeURIComponent(href).match(/#[0-9a-f]{64}/)[0]}`
+    for (const who of ['rachel', 'sam']) {
+      const page = await phone(who, path)
+      await page.getByLabel('Your name').fill('Fake Parent')
+      await press(page, 'Yes, I approve')
+      await see(page, 'Someone is signed in to Glow Gen on this phone')
+      page.problems.length = 0 // the browser notes the refusal
+    }
+    await stored(`select status::text from profiles where id = $1`, [id('sam')], [{ status: 'waiting_for_parent' }])
+    const parent = await phone(null, path)
+    await parent.getByLabel('Your name').fill('Mrs Wong')
+    await press(parent, "No, I don't approve")
+    await see(parent, 'account stays closed')
+    await see(parent, 'contact the youth team')
+  })
+
+  test('details typed on a shared phone are forgotten after an hour, and the tick at once', async () => {
+    const page = await phone(null)
+    await fillJoin(page, { year: YEAR - 14, name: 'Someone Young', email: 'young@example.com' })
+    await page.reload()
+    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Someone Young')
+    expect(await page.getByRole('checkbox').isChecked()).toBe(false)
+    await page.evaluate(() => {
+      const form = JSON.parse(localStorage.getItem('glow.joining'))
+      localStorage.setItem('glow.joining', JSON.stringify({ ...form, at: Date.now() - 61 * 60e3 }))
+    })
+    await page.reload()
+    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('')
+    expect(await page.evaluate(() => localStorage.getItem('glow.joining'))).toBeNull()
+  })
+
+  test('someone turning 18 this year is not told they are under 18', async () => {
+    const page = await phone(null)
+    await page.getByLabel('Year of birth').fill(String(YEAR - 18))
+    await see(page, 'You may still be under 18 this year')
+    await page.getByLabel('Year of birth').fill(String(YEAR - 17))
+    await see(page, "You're under 18, so")
   })
 })
 
@@ -147,11 +178,24 @@ describe('Cell page', () => {
     await press(page, "I'm coming")
     await page.getByRole('button', { name: "You're coming" }).waitFor()
     await stored(mine, [meetings.Lantern, id('hannah')], [{ answer: 'coming' }])
+    await page.waitForTimeout(1100)
     await press(page, "You're coming") // again takes it back
     await page.getByRole('button', { name: "I'm coming" }).waitFor()
     await stored(mine, [meetings.Lantern, id('hannah')], [])
     await no.click()
     await stored(mine, [meetings.Lantern, id('hannah')], [{ answer: 'not_this_week' }])
+  })
+
+  test('a double tap does not take the answer back', async () => {
+    const page = await phone('joel', '/cell')
+    const no = page.getByRole('button', { name: 'Not this week' })
+    await no.click()
+    await page.locator('[aria-pressed=true]', { hasText: 'Not this week' }).waitFor()
+    await no.click()
+    await page.waitForTimeout(300)
+    await stored(mine, [meetings.Lantern, id('joel')], [{ answer: 'not_this_week' }])
+    // Someone using a keyboard keeps their place.
+    expect(await page.evaluate(() => document.activeElement.textContent)).toBe('Not this week')
   })
 
   test("another cell's page shows nothing, whatever is typed in the address", async () => {
@@ -204,8 +248,42 @@ describe('Cell page', () => {
     await page.getByLabel('Time').fill('19:30')
     await page.getByLabel('Bible passage', { exact: true }).fill('Luke 5')
     await press(page, 'Save')
-    await stored(`select to_char(starts_at at time zone 'Asia/Kuala_Lumpur', 'MM-DD HH24:MI') as at from cell_meetings where cell_id = $1 and passage = 'Luke 5'`,
-      [cells.Cedar], [{ at: '06-04 19:30' }])
+    const luke = `select to_char(starts_at at time zone 'Asia/Kuala_Lumpur', 'MM-DD HH24:MI') as at from cell_meetings where cell_id = $1 and passage = 'Luke 5' and cancelled_at is null`
+    await stored(luke, [cells.Cedar], [{ at: '06-04 19:30' }])
+
+    // A later meeting can be found again and cancelled, and its time used again.
+    await page.getByRole('link', { name: /Change \w+ 4 June/ }).click()
+    await press(page, 'Cancel this meeting')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel this meeting' }).click()
+    await stored(luke, [cells.Cedar], [])
+    await page.getByRole('link', { name: 'Plan the next meeting' }).click()
+    await page.getByLabel('Date').fill(`${YEAR + 1}-06-04`)
+    await page.getByLabel('Time').fill('19:30')
+    await page.getByLabel('Bible passage', { exact: true }).fill('Luke 5')
+    await page.getByLabel('Question 1', { exact: true }).fill('Who is this?')
+
+    // The connection drops after the meeting is stored but before the answer arrives.
+    await page.route('**/rest/v1/cell_meetings*', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      await route.fetch()
+      await route.abort()
+    }, { times: 1 })
+    await press(page, 'Save')
+    await see(page, 'Check your connection')
+    await press(page, 'Save')
+    await page.getByRole('link', { name: 'Plan the next meeting' }).waitFor()
+    await stored(luke, [cells.Cedar], [{ at: '06-04 19:30' }])
+    await stored(`select question from study_questions q join cell_meetings m on m.id = q.meeting_id where m.passage = 'Luke 5'`, [], [{ question: 'Who is this?' }])
+    page.problems.length = 0 // the browser notes the lost answer
+  })
+
+  test('a new place written only in Chinese is shown in English too', async () => {
+    const page = await phone('rachel', `/cell/meeting?cell=${cells.Lantern}&meeting=${meetings.Lantern}`)
+    await page.getByLabel('Place, In Chinese').fill('教会二楼')
+    await press(page, 'Save')
+    await see(page, 'For leaders')
+    await see(page, '教会二楼')
+    expect(await page.getByText('Lantern house').count()).toBe(0)
   })
 
   test('a leader changes the cell details, and a bad WhatsApp link is refused', async () => {
@@ -235,6 +313,47 @@ test('language is switched on the home screen and remembered for the person, not
   await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
 })
 
+describe('Bad connections', () => {
+  test('a language that could not be saved is kept, and saved later', async () => {
+    const page = await phone('ivy')
+    await see(page, 'Your week')
+    await page.route('**/rest/v1/profiles*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()))
+    await press(page, '中文')
+    await see(page, '这一周')
+    await page.unroute('**/rest/v1/profiles*')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'zh-Hans' }])
+    await see(page, '这一周')
+    await press(page, 'EN')
+    await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
+    page.problems.length = 0
+  })
+
+  test('someone whose sign-in cannot be renewed is asked to try again, not to join', async () => {
+    const page = await phone(null, '/privacy')
+    await page.route('**/auth/v1/token*', (route) => route.abort())
+    await page.clock.install()
+    await page.evaluate((session) => localStorage.setItem('glow.session', JSON.stringify({ ...session, expires_at: 1 })), world.people.hannah.session)
+    await page.goto(app)
+    await see(page, 'Loading')
+    await page.clock.runFor(60000)
+    await see(page, 'Check your connection')
+    expect(await page.getByLabel('Invite code').count()).toBe(0)
+    page.problems.length = 0
+  })
+
+  test('a screen that cannot load says so', async () => {
+    const page = await phone('gabriel')
+    await page.route('**/Console-*.js', (route) => route.abort())
+    await page.getByRole('link', { name: 'Developer console' }).click()
+    await see(page, 'Check your connection')
+    await page.unroute('**/Console-*.js')
+    await press(page, 'Try again')
+    await see(page, 'People and access')
+    page.problems.length = 0
+  })
+})
+
 describe('Developer console', () => {
   const wide = { viewport: { width: 1280, height: 900 } }
   const level = (page, name) => page.getByLabel(`Account level for ${name}`)
@@ -245,12 +364,15 @@ describe('Developer console', () => {
     await page.getByLabel('Find a person').fill('oliv')
     await page.getByText('Showing 1 of').waitFor()
     await level(page, 'olive').selectOption('leader')
+    await stored(stands, [id('olive')], [{ level: 'member', status: 'active' }]) // nothing until they say so
+    await press(page, 'Yes, do it')
     await see(page, 'Made olive a leader')
     await stored(stands, [id('olive')], [{ level: 'leader', status: 'active' }])
     await page.getByRole('button', { name: 'Change access for olive' }).click()
     await page.getByLabel('Quizzes').click()
     await stored(`select area::text from leader_areas where person_id = $1`, [id('olive')], [{ area: 'quizzes' }])
     await press(page, 'Close')
+    expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label'))).toBe('Change access for olive')
     await see(page, 'Gave olive access to quizzes')
   })
 
@@ -275,8 +397,47 @@ describe('Developer console', () => {
     await stored(stands, [id('ivy')], [{ level: 'developer', status: 'active' }])
 
     await level(second, 'ivy').selectOption('member')
+    await see(second, 'Take developer access from ivy?')
     await press(second, 'Yes, do it')
     await stored(stands, [id('ivy')], [{ level: 'member', status: 'active' }])
+  })
+
+  test('says plainly why someone cannot be made a developer', async () => {
+    const page = await phone('gabriel', '/console', wide)
+    await level(page, 'pat').selectOption('developer')
+    await press(page, 'Ask')
+    await see(page, 'Only someone whose account is active')
+    page.problems.length = 0 // the browser notes the refusal
+  })
+
+  test('moving yourself to another cell shows in the app at once', async () => {
+    const page = await phone('mei', '/console', wide)
+    for (const [to, now] of [['Lantern cell', 'Mark 2:1-12'], ['Cedar cell', 'Mark 2:1-12']]) {
+      await page.getByRole('button', { name: 'Change access for mei' }).click()
+      await page.getByLabel('Cell', { exact: true }).selectOption({ label: to })
+      await press(page, 'Save the new cell')
+      await page.getByRole('button', { name: 'Save the new cell' }).waitFor({ state: 'detached' })
+      await press(page, 'Close')
+      await page.getByRole('link', { name: 'Back to the app' }).click()
+      await see(page, to)
+      await page.getByRole('link', { name: to }).click()
+      await see(page, now)
+      await page.goto(`${app}/console`)
+    }
+  })
+
+  test('on a phone, status and the Change button are in view', async () => {
+    const page = await phone('gabriel', '/console')
+    const pat = page.getByRole('row', { name: /pat/ })
+    for (const part of [pat.getByText('Paused'), pat.getByRole('button', { name: 'Change access for pat' })]) {
+      const box = await part.boundingBox()
+      expect(box.x + box.width).toBeLessThanOrEqual(390)
+    }
+    // Touching the margin inside a box does not close it.
+    await page.getByRole('button', { name: 'Change access for joel' }).click()
+    const box = await page.getByRole('dialog').boundingBox()
+    await page.mouse.click(box.x + 8, box.y + 60)
+    expect(await page.getByRole('dialog').isVisible()).toBe(true)
   })
 
   test('switching cell groups off closes it for members but not developers', async () => {

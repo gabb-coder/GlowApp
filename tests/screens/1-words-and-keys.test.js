@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
-import { fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, today } from '../../src/lib/dates.js'
+import { fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -40,6 +40,13 @@ describe('Secret keys', () => {
     expect(extra.status).not.toBe(0)
     expect(extra.stderr).toContain('VITE_MAIL_PASSWORD')
   })
+  test("Vercel's own values do not stop the build", () => {
+    const out = spawnSync('npx', ['vite', 'build', '--outDir', 'dist-refused'], {
+      encoding: 'utf8',
+      env: { ...process.env, VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc', VITE_VERCEL_ENV: 'production', VITE_VERCEL_URL: 'x.vercel.app' },
+    })
+    expect(out.status, out.stderr).toBe(0)
+  })
 })
 
 describe('Dates are Malaysian, whatever the phone is set to', () => {
@@ -53,6 +60,7 @@ describe('Dates are Malaysian, whatever the phone is set to', () => {
     expect(meetingTime('2027-01-02T12:00:00Z', 'en')).toBe('8:00 pm this Saturday')
     expect(meetingTime('2027-01-08T12:00:00Z', 'en')).toBe('8:00 pm, Fri 8 January')
     expect(meetingTime('2027-01-02T12:00:00Z', 'zh-Hans')).toBe('星期六晚上 8:00')
+    expect(shortDate('2027-01-08T12:00:00Z', 'zh-Hans')).toBe('1 月 8 日，周五')
   })
   test('what a leader types is what is stored', () => {
     const at = fromInputs('2027-01-01', '20:00')

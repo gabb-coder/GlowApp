@@ -65,7 +65,7 @@ function Meeting({ cell, meeting, people, reload }) {
     {meeting && (
       <section className="card sun">
         <div className="heading"><h2>{inLang(meeting, 'passage', language) || t('toTalkAbout')}</h2>
-          {meeting.passage && <span className="muted small" style={{ flex: 'none' }}>{t('toTalkAbout')}</span>}</div>
+          {inLang(meeting, 'passage', language) && <span className="muted small" style={{ flex: 'none' }}>{t('toTalkAbout')}</span>}</div>
         {meeting.study_questions.length
           ? <ol>{meeting.study_questions.map((q) => <li key={q.id}>{inLang(q, 'question', language)}</li>)}</ol>
           : <p className="muted">{t('noQuestions')}</p>}
@@ -79,12 +79,14 @@ function ForLeaders({ cell, meeting, people, reload }) {
   const { t, language } = useApp()
   const waiting = people.filter((p) => p.status === 'waiting_for_parent')
   const more = useLoad(async () => {
-    const [codes, approvals] = await Promise.all([
+    const [codes, approvals, planned] = await Promise.all([
       ask(supabase.from('invite_codes').select('*').eq('cell_id', cell.id).is('stopped_at', null)
         .gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false })),
       ask(supabase.from('parent_approvals').select('*').neq('answer', 'approved')),
+      ask(supabase.from('cell_meetings').select('id, starts_at').eq('cell_id', cell.id).is('cancelled_at', null)
+        .gt('starts_at', new Date().toISOString()).order('starts_at')),
     ])
-    return { code: codes.find((c) => c.uses < c.max_uses), approvals }
+    return { code: codes.find((c) => c.uses < c.max_uses), approvals, planned }
   }, [cell.id])
   const refresh = () => Promise.all([more.reload(), reload()])
   const cantCome = meeting ? people.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'not_this_week')) : []
@@ -93,6 +95,9 @@ function ForLeaders({ cell, meeting, people, reload }) {
       <h2 id="leaders">{t('forLeaders')}</h2>
       {cantCome.length > 0 && <p className="muted">{t('cantCome', { names: cantCome.map((p) => p.name).join(language === 'en' ? ', ' : '、') })}</p>}
       {meeting && <Row to={`/cell/meeting?cell=${cell.id}&meeting=${meeting.id}`} title={t('editMeeting')} hint={t('editMeetingHint')} />}
+      {more.data?.planned.filter((m) => m.id !== meeting?.id).map((m) => (
+        <Row key={m.id} to={`/cell/meeting?cell=${cell.id}&meeting=${m.id}`} title={t('laterMeeting', { date: shortDate(m.starts_at, language) })} hint={t('editMeetingHint')} />
+      ))}
       <Row to={`/cell/meeting?cell=${cell.id}`} title={t('planMeeting')} hint={t('planMeetingHint')} />
       <Row to={`/cell/details?cell=${cell.id}`} title={t('cellDetails')} hint={t('cellDetailsHint')} />
       {more.error && !more.data ? <LoadFailed again={more.reload} /> : more.data && <>

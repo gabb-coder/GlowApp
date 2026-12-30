@@ -60,7 +60,7 @@ function Week() {
   }
   const place = inLang(meeting, 'place', language) || inLang(cell, 'place', language)
   return (
-    <section className="card">
+    <section className="card week">
       <Link href="/cell" className="when">
         <Day sun weekday={weekday(meeting.starts_at, language)} number={dayNumber(meeting.starts_at)} />
         <span><strong>{name}</strong><span className="muted">{[time(meeting.starts_at, language), place].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span>

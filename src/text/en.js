@@ -4,6 +4,7 @@ export default {
   save: 'Save', saving: 'Saving…', cancel: 'Cancel', close: 'Close', back: 'Back', change: 'Change',
   tryAgain: 'Try again', signOut: 'Sign out', optional: 'optional',
   failed: "That didn't work. Check your connection and try again.",
+  refused: "That didn't work. Close this and try again.",
   notAllowed: "You don't have access to do that any more. Close the app and open it again.",
   someone: 'Someone who left', inChinese: 'In Chinese',
   home: 'Home', cell: 'Cell', cellName: '{name} cell', language: 'Language',
@@ -12,6 +13,7 @@ export default {
   joinTitle1: 'Join', joinTitle2: 'Glow Gen', joinHint: 'Your leader has the invite code.',
   inviteCode: 'Invite code', yearOfBirth: 'Year of birth', name: 'Name', email: 'Email',
   under18: "You're under 18, so a parent or guardian needs to say yes first.",
+  under18Maybe: 'You may still be under 18 this year, so a parent or guardian needs to say yes first.',
   parentPhone: "Parent or guardian's phone",
   consent: 'Glow Gen may keep my name, contact, cell and attendance.', privacyNotice: 'Privacy notice',
   askParent: 'Ask my parent to approve', createAccount: 'Create account',
@@ -31,14 +33,16 @@ export default {
   // Locked accounts
   waitingTitle: 'Nearly there, {name}', waitingLead: 'Waiting for your parent',
   waitingText: 'Your cell leader will send your parent or guardian a message. Once they say yes, Glow Gen opens for you.',
-  waitingStuck: "If it's been a few days, ask your leader to send it again.", checkAgain: 'Check again',
+  waitingStuck: "If it's been a few days, ask your leader to send it again.",
+  waitingTextTeam: 'The youth team will send your parent or guardian a message. Once they say yes, Glow Gen opens for you.',
+  waitingStuckTeam: "If it's been a few days, ask the youth team to send it again.", checkAgain: 'Check again',
   pausedTitle: 'Your account is paused', pausedText: 'Talk to your cell leader if you think this is a mistake.',
 
   // Home
   morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening',
   verse: 'For where two or three are gathered together in my name, there I am in the middle of them.', verseRef: 'Matthew 18:20',
   yourWeek: 'Your week', noMeeting: 'No meeting planned yet', noMeetingHint: "Your leader hasn't added the next one.",
-  noCell: "You're not in a cell yet", noCellHint: 'Ask a leader to add you to one.',
+  noCell: "You're not in a cell yet", noCellHint: 'Ask a leader to get you added to one.',
   console: 'Developer console', consoleHint: 'People and features', account: 'Your account',
 
   // Cell
@@ -48,15 +52,16 @@ export default {
 
   // Leaders
   forLeaders: 'For leaders', editMeeting: 'Change this meeting', editMeetingHint: 'Time, place and questions',
+  laterMeeting: 'Change {date}',
   planMeeting: 'Plan the next meeting', planMeetingHint: 'Time, place and questions',
   cellDetails: 'Cell details', cellDetailsHint: 'Name, place and WhatsApp link',
   codeUntil: 'Works until {date}, {left} uses left', copy: 'Copy', copied: 'Copied', noCode: 'No invite code is open. Ask a developer for one.',
   cantCome: 'Not this week: {names}',
   waitingPeople: 'Waiting for a parent', sendToParent: 'Send to parent', askAgain: 'Ask the parent again',
   parentSaidNo: 'The parent said no.', parentSaidNoLeader: 'The parent said no. A developer can ask again.',
-  linkReady: 'The link works once, for 7 days. Send it only to the parent.', openWhatsApp: 'Open WhatsApp',
+  linkReady: "The link works once, for 7 days. {name} typed this number, so check it's really the parent's before you send it.", openWhatsApp: 'Open WhatsApp',
   changePhone: 'Change phone', badPhone: "That doesn't look like a phone number. Try 012-345 6789.",
-  parentMessage: "Hello, this is Glow Gen. {name} has asked to join, and is under 18, so we need a parent or guardian to say yes first. Please open this link to answer:\n您好，这里是 Glow Gen。{name} 申请加入。因为未满 18 岁，需要家长或监护人先同意。请打开链接回复：\n{link}",
+  parentMessage: "Hello, this is Glow Gen. {name} has asked to join, and we need a parent or guardian to say yes first. Please open this link to answer:\n您好，这里是 Glow Gen。{name} 申请加入。我们需要家长或监护人先同意。请打开链接回复：\n{link}",
 
   // Meeting form
   newMeeting: 'Next meeting', changeMeeting: 'Change meeting', date: 'Date', at: 'Time',
@@ -67,13 +72,16 @@ export default {
 
   // Cell form
   newCell: 'New cell', cellNameLabel: 'Cell name', cellNameHint: 'Without the word "cell", such as Lantern',
+  cellNameChinese: 'Cell name, In Chinese', cellNameHintChinese: 'Without the word 小组, such as 灯笼', needCellName: "Enter the cell's name.",
   whatsappLink: 'WhatsApp group link', badWhatsApp: 'Use a group invite link that starts with https://chat.whatsapp.com/',
   nameTaken: 'Another cell already has that name.',
 
   // Parent page
   parentTitle: 'A parent or guardian needs to say yes', parentAsk: '{name} would like to join Glow Gen',
   parentAskCell: '{name} would like to join Glow Gen, in {cell}',
-  parentKeeps: 'If you say yes, Glow Gen may keep their name, contact, cell and attendance. People in their cell will see their name.',
+  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and we keep attendance. If you say no, the account stays closed.",
+  parentRemove: 'To have the details removed, contact the youth team.',
+  parentSignedIn: "Someone is signed in to Glow Gen on this phone. Open the link on the parent's own phone, or sign out first.",
   parentName: 'Your name', parentYes: 'Yes, I approve', parentNo: "No, I don't approve",
   parentNeedName: 'Enter your name first.',
   parentThanksYes: "Thank you. {name}'s account is open.", parentThanksNo: "Thank you. {name}'s account stays closed.",
@@ -91,17 +99,22 @@ export default {
   worship: 'Worship roster', quizzes: 'Quizzes', camp: 'Camp sign-ups',
   recentChanges: 'Recent changes', showMore: 'Show more', noChanges: 'Nothing yet.',
   whatPeopleCanUse: 'What people can use', switchHint: 'Switch a part off and only developers see it.', on: 'On', off: 'Off', notBuilt: 'Later',
+  cellsOffHint: 'While Cell groups is off, only developers can send parent links.',
   quiz: 'Quiz', worship_schedule: 'Worship schedule', cell_groups: 'Cell groups', attendance_and_follow_up: 'Attendance and follow-up',
   events_and_camp: 'Events and camp', prayer_wall: 'Prayer wall', todays_verse: "Today's verse",
   requestFor: '{by} asked to make {name} a developer.', requestMine: 'You asked to make {name} a developer. A second developer has to approve it.',
   approve: 'Approve', decline: 'No', ask: 'Ask', askDeveloperTitle: 'Make {name} a developer?',
   askDeveloper: 'Developers can see and change everything. A second developer has to approve this.',
   stepDownTitle: 'Take developer access from {name}?', stepDown: 'It stops at once. Giving it back needs two developers.', confirm: 'Yes, do it',
+  makeLeaderTitle: 'Make {name} a leader?', makeLeader: 'After this, choose what they lead with the Change button.',
+  makeMemberTitle: 'Make {name} a member?', makeMember: 'Everything they lead is taken away.',
+  needsActive: 'Only someone whose account is active can be made a developer.', alreadyAsked: 'Someone has already asked for this.',
   lastDeveloper: 'This is the last developer, so they have to stay one.',
-  edit: 'Change', editPerson: 'Change access for {name}', noCellOption: 'No cell', leadsAreas: 'Leads',
+  edit: 'Change', saveCell: 'Save the new cell', editPerson: 'Change access for {name}', noCellOption: 'No cell', leadsAreas: 'Leads',
   leadsOnlyLeaders: 'Make this person a leader first, then choose what they lead.',
   pause: 'Pause account', unpause: 'Open account again', pauseHint: 'They are locked out at once. Invite codes for their cell stop working too.',
   markUnder18: 'This person is under 18', markUnder18Hint: 'For someone who joined with the wrong year. They are locked until a parent says yes.',
+  needUnder18Year: 'Enter the real year of birth, {year} or later.',
   markUnder18Go: 'Lock until a parent says yes',
   codeCell: 'For which cell?', codeMake: 'Make a code', codeReady: 'Give this to people joining. It works for 30 days, up to 20 times.',
   openCodes: 'Open codes', stopCode: 'Stop', stopCodeFor: 'Stop code {code}',
@@ -116,6 +129,7 @@ export default {
   log_moved_cell: 'Moved {person} to {cell}', log_moved_cell_none: 'Took {person} out of their cell',
   log_paused: 'Paused {person}', log_unpaused: "Opened {person}'s account again", log_marked_under_18: 'Marked {person} as under 18',
   log_code_made: 'Made an invite code for {cell}', log_code_stopped: 'Stopped an invite code for {cell}',
+  log_code_made_none: 'Made an invite code with no cell', log_code_stopped_none: 'Stopped an invite code with no cell',
   log_feature_switched_on: 'Switched on {feature}', log_feature_switched_off: 'Switched off {feature}',
   log_cell_made: 'Added {cell}', log_cell_changed: 'Changed the details of {cell}',
   log_meeting_made: 'Planned {cell}, {date}', log_meeting_changed: 'Changed {cell}, {date}', log_meeting_cancelled: 'Cancelled {cell}, {date}',

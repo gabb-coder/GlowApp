@@ -30,17 +30,30 @@ describe('your own profile', () => {
         await expectNoChange(as(who).from('profiles').update(change).eq('id', id(who)), () => person(who))
       }
     })
-  test.each(['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'developer_requests', 'activity_log'])(
-    'nobody can add to or delete from %s directly, not even a developer', async (table) => {
+  test.each([
+    ['profiles', { name: 'x' }], ['person_details', { birth_year: 1990 }], ['leader_areas', { area: 'camp' }],
+    ['parent_approvals', { answer: 'approved' }], ['invite_codes', { max_uses: 200 }],
+    ['developer_requests', { answer: 'approved' }], ['activity_log', { action: 'x' }],
+  ])(
+    'nobody can add to, change or delete from %s directly, not even a developer', async (table, change) => {
       const key = ['person_details', 'parent_approvals'].includes(table) ? 'person_id' : 'id'
-      const count = async () => (await sql(`select count(*)::int as n from ${table}`))[0].n
-      const before = await count()
+      const all = () => sql(`select * from ${table} order by ${key}`)
+      const before = await all()
+      expect(before.length).toBeGreaterThan(0)
       for (const who of ['nobody', 'joel', 'rachel', 'gabriel']) {
         await expectRefused(as(who).from(table).insert({}))
+        await expectRefused(as(who).from(table).update(change).not(key, 'is', null))
         await expectRefused(as(who).from(table).delete().not(key, 'is', null))
       }
-      expect(await count()).toBe(before)
+      expect(await all()).toEqual(before)
     })
+  test('nobody can delete a cell, or add or delete a feature switch', async () => {
+    for (const who of ['nobody', 'joel', 'rachel', 'gabriel']) {
+      await expectRefused(as(who).from('cells').delete().eq('id', cells.Lantern))
+      await expectRefused(as(who).from('feature_switches').insert({ key: 'extra', is_on: true }))
+      await expectRefused(as(who).from('feature_switches').delete().eq('key', 'quiz'))
+    }
+  })
 })
 
 describe('feature switches', () => {
@@ -63,6 +76,10 @@ describe('feature switches', () => {
       await expectRefused(as(who).from('meeting_replies').insert({ meeting_id: meetings.Lantern, answer: 'coming' }))
     }
     await expectRefused(as('rachel').from('cell_meetings').insert({ cell_id: cells.Lantern, starts_at: '2099-01-01' }))
+    await expectNoChange(as('rachel').from('cells').update({ place: 'Elsewhere' }).eq('id', cells.Lantern),
+      () => sql('select * from cells where id = $1', [cells.Lantern]))
+    await expectNoChange(as('rachel').from('study_questions').update({ question: 'x' }).eq('meeting_id', meetings.Lantern),
+      () => sql('select * from study_questions where meeting_id = $1', [meetings.Lantern]))
     expect(await ok(as('gabriel').from('cells').select())).toHaveLength(2)
     await ok(flip('gabriel', true))
     expect(await ok(as('joel').from('cells').select())).toHaveLength(1)
@@ -98,6 +115,14 @@ describe('cells and meetings', () => {
       () => sql('select * from cell_meetings where id = $1', [meetings.Cedar]))
     await ok(as('rachel').from('cell_meetings').update({ passage_zh: '马可福音 2:1-12' }).eq('id', meetings.Lantern))
     expect((await meeting()).passage_zh).toBe('马可福音 2:1-12')
+  })
+  test('a cancelled meeting gives its time back, and a planned one keeps it', async () => {
+    const plan = () => as('rachel').from('cell_meetings').insert({ cell_id: cells.Lantern, starts_at: '2098-01-01T12:00:00Z' })
+    await ok(plan())
+    expect((await plan()).error.code).toBe('23505')
+    await ok(as('rachel').from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('cell_id', cells.Lantern).eq('starts_at', '2098-01-01T12:00:00Z'))
+    await ok(plan())
+    await sql(`delete from cell_meetings where starts_at > '2098-01-01'`)
   })
   test('a meeting cannot be moved to another cell or deleted', async () => {
     await expectNoChange(as('rachel').from('cell_meetings').update({ cell_id: cells.Cedar }).eq('id', meetings.Lantern), meeting)

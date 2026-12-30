@@ -96,10 +96,10 @@ create policy "see your own areas" on public.leader_areas for select to authenti
 create policy "developers see areas" on public.leader_areas for select to authenticated
   using ((select private.is_developer()));
 
--- parent_approvals: the leader of that person's cell, and developers.
+-- parent_approvals: the leader of that person's cell until the parent says yes, and developers.
 grant select on public.parent_approvals to authenticated;
 create policy "leaders see their cell's approvals" on public.parent_approvals for select to authenticated
-  using (private.leads_person(person_id));
+  using (answer <> 'approved' and private.leads_person(person_id));
 create policy "developers see approvals" on public.parent_approvals for select to authenticated
   using ((select private.is_developer()));
 
@@ -144,8 +144,9 @@ create policy "developers update cells" on public.cells for update to authentica
   using ((select private.is_developer())) with check ((select private.is_developer()));
 
 -- cell_meetings: read by the cell, written by its leader. Cancelled, never deleted.
+-- The app picks the id, so saving again after a lost connection cannot add a second one.
 grant select on public.cell_meetings to authenticated;
-grant insert (cell_id, starts_at, place, place_zh, passage, passage_zh) on public.cell_meetings to authenticated;
+grant insert (id, cell_id, starts_at, place, place_zh, passage, passage_zh) on public.cell_meetings to authenticated;
 grant update (starts_at, place, place_zh, passage, passage_zh, cancelled_at) on public.cell_meetings to authenticated;
 create policy "see your cell's meetings" on public.cell_meetings for select to authenticated
   using ((select private.is_developer()) or ((select private.feature_on('cell_groups'))

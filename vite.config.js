@@ -6,7 +6,8 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   if (command === 'build') {
     // Everything named VITE_ ends up in the browser, so nothing else may use that name.
-    const extra = Object.keys(env).filter((k) => !['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'].includes(k))
+    // Vercel adds its own VITE_VERCEL_ names (address, branch), which the app does not use.
+    const extra = Object.keys(env).filter((k) => !k.startsWith('VITE_VERCEL_') && !['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'].includes(k))
     if (extra.length) throw new Error(`These would be visible to everyone: ${extra.join(', ')}`)
     if (!env.VITE_SUPABASE_URL) throw new Error('VITE_SUPABASE_URL is missing')
     if (!isPublicKey(env.VITE_SUPABASE_PUBLISHABLE_KEY)) {

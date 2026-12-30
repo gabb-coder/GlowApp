@@ -127,9 +127,10 @@ create table public.cell_meetings (
   passage text check (length(passage) <= 120),
   passage_zh text check (length(passage_zh) <= 120),
   cancelled_at timestamptz,
-  created_at timestamptz not null default now(),
-  unique (cell_id, starts_at)
+  created_at timestamptz not null default now()
 );
+-- A cancelled meeting does not hold its time, so the same evening can be planned again.
+create unique index one_meeting_at_a_time on public.cell_meetings (cell_id, starts_at) where cancelled_at is null;
 
 create table public.study_questions (
   id uuid primary key default gen_random_uuid(),

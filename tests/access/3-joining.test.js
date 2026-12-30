@@ -150,6 +150,9 @@ describe('under-18s', () => {
     expect(await ok(approve(token))).toBe(true)
     expect(await status('sam')).toBe('active')
     expect(await rows('sam', 'cells')).toHaveLength(1)
+    // The leader needed the phone only to send the link, so it closes to them now.
+    expect((await rows('rachel', 'parent_approvals')).map((a) => a.person_id)).not.toContain(id('sam'))
+    expect((await rows('gabriel', 'parent_approvals')).map((a) => a.person_id)).toContain(id('sam'))
     expect(await ok(approve(token, false))).toBe(false)
     expect(await status('sam')).toBe('active')
     // The parent's yes is on record and nobody can reset it.

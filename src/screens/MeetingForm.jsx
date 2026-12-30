@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Redirect, useLocation, useSearchParams } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { fromInputs, inputDate, inputTime, nextFriday, nextWeek } from '../lib/dates.js'
@@ -48,8 +48,9 @@ function Page({ cellId, meetingId }) {
 function Form({ cellId, first, back }) {
   const { t } = useApp()
   const [, go] = useLocation()
-  // Set once a new meeting is stored, so trying again after a failure changes it instead of adding another.
-  const [id, setId] = useState(first.id)
+  // A new meeting gets its id here, so saving again after a lost connection finds the one already stored.
+  const [id] = useState(() => first.id ?? crypto.randomUUID())
+  const stored = useRef(Boolean(first.id))
   const [asking, setAsking] = useState(false)
   const [form, setForm] = useState({
     date: inputDate(first.starts_at), time: inputTime(first.starts_at),
@@ -66,20 +67,20 @@ function Form({ cellId, first, back }) {
     const moved = !first.id || new Date(starts_at).getTime() !== new Date(first.starts_at).getTime()
     if (!starts_at || (moved && new Date(starts_at) <= new Date())) return save.setProblem(t('meetingPast'))
     const row = { starts_at, place: orNull(form.place), place_zh: orNull(form.place_zh), passage: orNull(form.passage), passage_zh: orNull(form.passage_zh) }
-    let meetingId = id
-    if (meetingId) await changed(supabase.from('cell_meetings').update(row).eq('id', meetingId).select('id'))
-    else {
-      const [made] = await ask(supabase.from('cell_meetings').insert({ ...row, cell_id: cellId }).select('id'))
-      meetingId = made.id
-      setId(meetingId)
-    }
+    if (!stored.current) {
+      const { error } = await supabase.from('cell_meetings').insert({ ...row, id, cell_id: cellId })
+      const alreadyStored = error?.code === '23505' && error.message.includes('cell_meetings_pkey')
+      if (error && !alreadyStored) throw error
+      stored.current = true
+      if (alreadyStored) await changed(supabase.from('cell_meetings').update(row).eq('id', id).select('id'))
+    } else await changed(supabase.from('cell_meetings').update(row).eq('id', id).select('id'))
     const kept = questions.filter((q) => q.question.trim() || q.question_zh.trim())
     if (kept.length) {
       await ask(supabase.from('study_questions').upsert(kept.map((q, i) => ({
-        meeting_id: meetingId, position: i + 1, question: q.question.trim() || q.question_zh.trim(), question_zh: orNull(q.question_zh),
+        meeting_id: id, position: i + 1, question: q.question.trim() || q.question_zh.trim(), question_zh: orNull(q.question_zh),
       })), { onConflict: 'meeting_id,position' }))
     }
-    await ask(supabase.from('study_questions').delete().eq('meeting_id', meetingId).gt('position', kept.length))
+    await ask(supabase.from('study_questions').delete().eq('meeting_id', id).gt('position', kept.length))
     go(back)
   }, (error) => (error.code === '23505' ? t('meetingTaken') : ''))
 

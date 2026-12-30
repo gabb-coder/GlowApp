@@ -50,7 +50,7 @@ export function logTime(date, lang) {
   return lang === 'en' ? `${day}, ${time(date, lang)}` : `${day}${time(date, lang)}`
 }
 
-export const shortDate = (date, lang) => `${weekday(date, lang)}${lang === 'en' ? ' ' : ''}${longDay(date, lang)}`
+export const shortDate = (date, lang) => (lang === 'en' ? `${weekday(date, lang)} ${longDay(date, lang)}` : `${longDay(date, lang)}，${weekday(date, lang)}`)
 
 export function partOfDay() {
   const h = Number(inputTime(Date.now()).slice(0, 2))
