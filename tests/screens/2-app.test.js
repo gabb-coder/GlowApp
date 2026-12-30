@@ -176,11 +176,25 @@ describe('Joining', () => {
     await page.getByLabel('Password', { exact: true }).fill('not-the-password')
     await press(page, 'Create account')
     await see(page, 'This email already has an account')
+    await page.getByLabel('Email', { exact: true }).fill('mei@@gmail.com')
+    await press(page, 'Create account')
+    await see(page, 'Enter your email address')
     const typed = page.getByLabel('Password', { exact: true })
     expect(await typed.getAttribute('type')).toBe('password')
     await press(page, 'Show Password')
     expect(await typed.getAttribute('type')).toBe('text')
     page.problems.length = 0 // the browser notes the refusals
+  })
+
+  test('a long email does not push the way out off a small phone', async () => {
+    const page = await phone(null, '/', { viewport: { width: 320, height: 640 } })
+    await fillJoin(page, { code: 'NOPE', year: 2000, name: 'Chris', email: 'christopher_tanweiming279@student.monash-example.com' })
+    await press(page, 'Create account')
+    const out = page.getByRole('button', { name: 'Use a different email' })
+    const box = await out.boundingBox()
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    await out.click()
+    await page.getByLabel('Email', { exact: true }).waitFor()
   })
 
   test('someone turning 18 this year is not told they are under 18', async () => {
@@ -481,14 +495,70 @@ describe('Developer console', () => {
     await see(mine, 'daniel')
     expect(mine.url()).not.toContain('#')
 
+    await page.reload()
+    await see(page, 'daniel has a new password')
+    await see(page, 'Link from mei')
+
     const again = await phone(null, path)
     await see(again, "This link doesn't work any more")
-    await again.goto(app)
-    await press(again, 'Already joined? Sign in')
+    await press(again, 'Sign in')
     await again.getByLabel('Email', { exact: true }).fill('daniel@example.com')
     await again.getByLabel('Password', { exact: true }).fill('daniel-new-pass-1')
     await press(again, 'Sign in')
     await see(again, 'Your week')
+  })
+
+  test('a new password saved while the connection drops still gets them in', async () => {
+    const linkFor = async (who) => (await sql('select private.make_password_link_for($1) as token', [`${who}@example.com`]))[0].token
+    // The answer is lost on the way back. Trying again must not say the link is dead.
+    const page = await phone(null, `/password#${await linkFor('olive')}`)
+    await page.route('**/rpc/use_password_link*', async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
+    await page.getByLabel('New password').fill('olive-new-pass-1')
+    await press(page, 'Save and sign in')
+    await see(page, 'Check your connection')
+    await press(page, 'Save and sign in')
+    await see(page, 'olive')
+    await see(page, 'Your week')
+
+    // Saved, but signing in fails: they land on Sign in, not on Join.
+    const other = await phone(null, `/password#${await linkFor('olive')}`)
+    await other.route('**/auth/v1/token*', (route) => route.abort(), { times: 1 })
+    await other.getByLabel('New password').fill('olive-new-pass-2')
+    await press(other, 'Save and sign in')
+    await see(other, 'Your new password is saved')
+    expect(await other.getByLabel('Email', { exact: true }).inputValue()).toBe('olive@example.com')
+    await other.getByLabel('Password', { exact: true }).fill('olive-new-pass-2')
+    await press(other, 'Sign in')
+    await see(other, 'Your week')
+    for (const p of [page, other]) p.problems.length = 0 // the browser notes the lost connections
+  })
+
+  test('a new link opened over an old one works', async () => {
+    const page = await phone(null, '/password#old')
+    await see(page, "This link doesn't work any more")
+    const [{ token }] = await sql(`select private.make_password_link_for('ivy@example.com') as token`)
+    await page.evaluate((next) => { location.hash = next }, token)
+    await see(page, 'Choose a new password for ivy')
+  })
+
+  test('a slow load for the last person does not land on the next one', async () => {
+    const page = await phone('mei')
+    await see(page, 'Your week')
+    let release
+    const held = new Promise((r) => { release = r })
+    await page.route(`**/rest/v1/profiles?*id=eq.${id('mei')}*`, async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }) })
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.getByRole('button', { name: 'Your account' }).click()
+    await press(page, 'Sign out')
+    await press(page, 'Already joined? Sign in')
+    await page.getByLabel('Email', { exact: true }).fill('joel@example.com')
+    await page.getByLabel('Password', { exact: true }).fill(world.password)
+    await press(page, 'Sign in')
+    await see(page, 'joel')
+    release()
+    await page.waitForTimeout(500)
+    expect(await page.getByText('Developer console').count()).toBe(0)
+    await see(page, 'joel')
   })
 
   test('says plainly why someone cannot be made a developer', async () => {

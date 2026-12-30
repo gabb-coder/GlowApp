@@ -444,7 +444,12 @@ create function public.move_to_cell(p_person uuid, p_cell uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare before uuid;
 begin
-  perform private.require_developer();
+  -- A developer may move themselves. Another developer is the owner's to change.
+  if p_person = auth.uid() then
+    perform private.require_developer();
+  else
+    perform private.require_can_change(p_person);
+  end if;
   select cell_id into before from public.profiles where id = p_person for update;
   if not found then
     raise exception 'No such person' using errcode = '22023';
@@ -454,13 +459,30 @@ begin
   perform private.log('moved_cell', p_person, p_cell, jsonb_build_object('from', before));
 end $$;
 
--- Pausing also stops the invite codes that person could know,
--- or they could walk back in with another email.
-create function public.set_paused(p_person uuid, p_paused boolean) returns void
+-- Every code this person could have seen: for any cell they were ever in or led, and all of them
+-- if they were ever a developer. The log remembers this even after they are stepped down or moved.
+create function private.stop_codes_known_to(p_person uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  who public.profiles;
+  saw_all boolean;
   c public.invite_codes;
+begin
+  select level = 'developer' or exists (select 1 from public.activity_log
+      where person_id = p_person and action = 'level_changed' and details ->> 'from' = 'developer')
+    into saw_all from public.profiles where id = p_person;
+  for c in update public.invite_codes i set stopped_at = now()
+      where i.stopped_at is null and i.expires_at > now() and i.uses < i.max_uses and not i.for_owner
+        and (saw_all or exists (select 1 from public.activity_log l where l.person_id = p_person
+          and l.action in ('joined', 'moved_cell', 'area_given') and l.cell_id is not distinct from i.cell_id))
+      returning * loop
+    perform private.log('code_stopped', null, c.cell_id);
+  end loop;
+end $$;
+
+-- Pausing also stops those codes, or they could walk back in with another email.
+create function public.set_paused(p_person uuid, p_paused boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare who public.profiles;
 begin
   select * into who from public.profiles where id = p_person for update;
   perform private.require_can_change(p_person);
@@ -475,12 +497,7 @@ begin
     where id = p_person;
   perform private.log(case when p_paused then 'paused' else 'unpaused' end, p_person);
   if p_paused then
-    for c in update public.invite_codes set stopped_at = now()
-        where stopped_at is null and expires_at > now() and (cell_id = who.cell_id or cell_id in
-          (select cell_id from public.leader_areas where person_id = p_person and area = 'cell'))
-        returning * loop
-      perform private.log('code_stopped', null, c.cell_id);
-    end loop;
+    perform private.stop_codes_known_to(p_person);
   end if;
 end $$;
 

@@ -5,12 +5,13 @@ import { ourName } from '../lib/cells.js'
 import { CONSENT_VERSION } from '../lib/consent.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
+import { useLinkToken } from '../lib/useLinkToken.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Field, Icon, Languages, Loading, LoadFailed, Problem, Screen } from '../ui.jsx'
 
 export default function Parent() {
   const { t, language } = useApp()
-  const [token] = useState(() => location.hash.slice(1))
+  const token = useLinkToken()
   const [name, setName] = useState('')
   const [answer, setAnswer] = useState(null)
   const link = useLoad(async () => (token ? (await ask(supabase.rpc('read_parent_link', { p_token: token })))[0] ?? null : null), [token])

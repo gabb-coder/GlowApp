@@ -247,6 +247,7 @@ describe('console actions', () => {
     const lock = { p_person: id('olive'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }
     await expectRefused(pause('mei', true))
     await expectRefused(as('mei').rpc('mark_under_18', lock))
+    await expectRefused(as('mei').rpc('move_to_cell', { p_person: id('olive'), p_cell: cells.Lantern }))
     expect(await person('olive')).toMatchObject({ level: 'developer', status: 'active' })
     await ok(pause('gabriel', true))
     await expectRefused(pause('mei', false))
@@ -268,6 +269,7 @@ describe('console actions', () => {
     await expectRefused(as('mei').rpc('set_paused', { p_person: owner, p_paused: true }))
     await expectRefused(as('mei').rpc('mark_under_18', { p_person: owner, p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }))
     await expectRefused(as('mei').rpc('create_password_link', { p_person: owner }))
+    await expectRefused(as('mei').rpc('move_to_cell', { p_person: owner, p_cell: cells.Cedar }))
     await expect(sql(`update profiles set level = 'member' where id = $1`, [owner])).rejects.toThrow('owner')
     await expect(sql(`update profiles set status = 'paused' where id = $1`, [owner])).rejects.toThrow('owner')
     await expect(sql('delete from auth.users where id = $1', [owner])).rejects.toThrow('owner')
@@ -293,9 +295,37 @@ describe('console actions', () => {
     await pause('mei', false)
   })
   test('pausing someone stops the invite codes they could know', async () => {
-    // Rachel was just paused and unpaused: Lantern's code is stopped, Cedar's went with Mei.
+    // Rachel and Mei were just paused and unpaused, and Mei is a developer, so every code is stopped.
     expect(await sql('select code from invite_codes where stopped_at is null and not for_owner')).toEqual([])
     await sql('update invite_codes set stopped_at = null where not for_owner')
+  })
+  test('a paused person cannot come back with any code they ever saw, even after being stepped down or moved first', async () => {
+    const dev = as('gabriel')
+    const open = async () => (await sql('select code from invite_codes where stopped_at is null and not for_owner order by code')).map((c) => c.code)
+    const [{ code: noCell }] = await sql('select private.make_code(null, 200, 90) as code')
+    const { Lantern, Cedar } = world.codes
+    const pause = async (who) => {
+      await ok(dev.rpc('set_paused', { p_person: id(who), p_paused: true }))
+      const left = await open()
+      await ok(dev.rpc('set_paused', { p_person: id(who), p_paused: false }))
+      await sql('update invite_codes set stopped_at = null where code = any($1)', [[Lantern, Cedar, noCell]])
+      return left
+    }
+    await sql('update invite_codes set stopped_at = now() where not for_owner and code <> all($1)', [[Lantern, Cedar, noCell]])
+    const all = [Cedar, noCell, Lantern].sort()
+    expect(await open()).toEqual(all)
+    // Mei saw every code as a developer. Stepping her down first does not change that.
+    await ok(dev.rpc('set_level', { p_person: id('mei'), p_level: 'member' }))
+    expect(await pause('mei')).toEqual([])
+    await ok(dev.rpc('set_level', { p_person: id('mei'), p_level: 'developer' }))
+    // A member's own cell only.
+    expect(await pause('ivy')).toEqual(all.filter((c) => c !== Cedar))
+    // Moved out of the cell first, they still know its code, and now the ones with no cell.
+    await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: null }))
+    expect(await pause('hannah')).toEqual([Cedar])
+    await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Lantern }))
+    await sql(`insert into meeting_replies values ($1, $2, 'not_this_week'), ($3, $4, 'not_this_week')`, [meetings.Lantern, id('hannah'), meetings.Cedar, id('ivy')])
+    await sql('update invite_codes set stopped_at = now() where code = $1', [noCell])
   })
   test('each action does what it says', async () => {
     const dev = as('gabriel')
@@ -333,6 +363,8 @@ describe('console actions', () => {
     expect(await ok(as('olive').from('cells').select())).toEqual([])
     expect(await sql('select 1 from meeting_replies where person_id = $1', [id('olive')])).toEqual([])
     await ok(as('gabriel').rpc('set_paused', { p_person: id('olive'), p_paused: false }))
+    // Olive was a developer for a moment above, so every code stopped.
+    await sql('update invite_codes set stopped_at = null where code = any($1)', [Object.values(world.codes)])
     expect(await ok(as('olive').from('cells').select())).toHaveLength(1)
   })
 })

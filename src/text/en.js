@@ -31,7 +31,8 @@ export default {
   emailTaken: 'This email already has an account with a different password. Sign in instead, or ask your leader for help.',
   tooManySignIns: 'Too many tries. Wait a few minutes, then try again.',
   newPasswordTitle: 'New password', newPasswordFor: 'Choose a new password for {name}, {email}.', newPassword: 'New password', savePassword: 'Save and sign in',
-  passwordDeadTitle: "This link doesn't work any more", passwordDead: 'It may have been used already, or be more than a day old. Ask for a new one.',
+  passwordDeadTitle: "This link doesn't work any more", passwordDead: 'It may have been used already, or be more than a day old. If you chose a new password, sign in with it. If not, ask for a new link.',
+  passwordSaved: 'Your new password is saved. Sign in with it.',
   notJoined: "You haven't joined yet. Enter your invite code to finish.",
   otherEmail: 'Use a different email',
 
@@ -116,8 +117,9 @@ export default {
   needsActive: 'Only someone whose account is active can be made a developer.',
   edit: 'Change', saveCell: 'Save the new cell', editPerson: 'Change access for {name}', noCellOption: 'No cell', leadsAreas: 'Leads',
   leadsOnlyLeaders: 'Make this person a leader first, then choose what they lead.',
-  pause: 'Pause account', unpause: 'Open account again', pauseHint: 'They are locked out at once. Invite codes for their cell stop working too.',
-  ownerOnly: 'Only the owner can change a developer.',
+  pause: 'Pause account', unpause: 'Open account again', pauseHint: 'They are locked out at once. Invite codes they could have seen stop working too.',
+  pauseHintDeveloper: 'They are locked out at once. Every invite code stops working too, because developers can see them all.',
+  ownerOnly: 'Only the owner can change a developer. Nobody else can change the owner.',
   forgotPassword: 'Forgot their password', makePasswordLink: 'Make a password link',
   passwordLinkHint: "Makes a link for {name} to choose a new password. Check it's really them who asked.",
   passwordLinkReady: 'Send this only to {name}. Anyone who opens it can use their account. It works once, for 1 day.',
@@ -143,7 +145,7 @@ export default {
   log_cell_made: 'Added {cell}', log_cell_changed: 'Changed the details of {cell}',
   log_meeting_made: 'Planned {cell}, {date}', log_meeting_changed: 'Changed {cell}, {date}', log_meeting_cancelled: 'Cancelled {cell}, {date}',
   log_questions_changed: 'Changed the questions for {cell}, {date}',
-  noParticularCell: 'no cell', byParent: 'Parent', bySetup: 'Set-up',
+  noParticularCell: 'no cell', byParent: 'Parent', linkFrom: 'Link from {name}', bySetup: 'Set-up',
 
   // Privacy
   privacyTitle: 'Privacy notice', privacyDraft: 'Draft. The youth team has not approved this wording yet.',

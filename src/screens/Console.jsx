@@ -187,7 +187,9 @@ function Change({ entry, people, cellName }) {
   const d = entry.details
   const actor = find(entry.actor_id)
   const byParent = entry.action === 'parent_approved' || entry.action === 'parent_declined'
-  const who = actor?.name ?? (byParent ? t('byParent') : entry.actor_id ? t('someone') : t('bySetup'))
+  // Whoever opened the link was not signed in, so name the developer who made it.
+  const maker = entry.action === 'password_changed' && d.link_made_by
+  const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.actor_id ? t('someone') : t('bySetup'))
   let key = entry.action
   if (key === 'feature_switched') key += d.on ? '_on' : '_off'
   if (['moved_cell', 'code_made', 'code_stopped'].includes(key) && !entry.cell_id) key += '_none'
@@ -264,7 +266,7 @@ function Person({ person, owner, cells, cellName, refresh, onClose }) {
   const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
   return (
     <Dialog title={person.name} onClose={onClose}>
-      <Field as="select" label={t('cell')} value={cell} onChange={(e) => setPicked(e.target.value)}>
+      <Field as="select" label={t('cell')} value={cell} disabled={locked && !self} onChange={(e) => setPicked(e.target.value)}>
         <option value="">{t('noCellOption')}</option>
         {cells.map((c) => <option key={c.id} value={c.id}>{cellName(c.id)}</option>)}
       </Field>
@@ -289,7 +291,7 @@ function Person({ person, owner, cells, cellName, refresh, onClose }) {
       {!self && locked && <p className="divided muted small">{t('ownerOnly')}</p>}
       {!locked && (
         <div className="divided">
-          {person.status !== 'paused' && <span className="muted small">{t('pauseHint')}</span>}
+          {person.status !== 'paused' && <span className="muted small">{t(person.level === 'developer' ? 'pauseHintDeveloper' : 'pauseHint')}</span>}
           <button type="button" className={`button ${person.status === 'paused' ? 'yes' : 'coral'}`} disabled={act.busy} onClick={() => act.run('set_paused', { p_paused: person.status !== 'paused' })}>
             {t(person.status === 'paused' ? 'unpause' : 'pause')}</button>
         </div>

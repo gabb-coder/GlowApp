@@ -47,14 +47,14 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 
 **The owner and developers**
 - There is one owner. Only the owner can make someone a developer, or take it away.
-- Only the owner can pause a developer, lock one as under 18, or make one a password link.
-- Nobody can change the owner in the app. The database also refuses to pause them, step them down or delete them.
+- Only the owner can pause a developer, move one to another cell, lock one as under 18, or make one a password link.
+- Nobody else can change the owner in the app. The database also refuses to pause them, step them down or delete them.
 - Whoever joins with the owner code becomes the owner. The code is made in the Supabase dashboard, works once and lasts 7 days.
 - To hand over, make the new person a developer, then change `person_id` in the `owner` table in Supabase.
 
 **Codes and sign-in**
 - Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess.
-- Pausing someone also stops their cell's invite codes, so they cannot return with another email. A developer then makes a new one.
+- Pausing someone also stops every invite code they could have seen, so they cannot return with another email. That is the codes for any cell they were ever in or led, and every code if they were ever a developer. A developer then makes new ones.
 - Sign-in is an email and a password of at least 8 characters. Glow Gen sends no emails.
 - A developer can make a link that lets someone choose a new password. It works once, for a day, and signs them out everywhere else.
 - Nobody can change a password or email just because a phone was left signed in.

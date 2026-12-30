@@ -8,11 +8,13 @@ import { passwordFits } from '../lib/password.js'
 import { useAction } from '../lib/useAction.js'
 import { Field, Icon, Languages, Loading, Password, Problem, Screen } from '../ui.jsx'
 
-const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', password: '', phone: '', agreed: false }
+const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', password: '', phone: '', agreed: false, saved: false }
 // Kept while the app is open, so reading the privacy notice or being signed in part way loses nothing.
 // Never written to the phone: it holds a password, and phones are shared.
 let draft = empty
 export const forgetForm = () => { draft = empty }
+// For someone who already has an account. saved: they have just chosen a new password.
+export const startAtSignIn = (email = '', saved = false) => { draft = { ...empty, mode: 'signIn', email, saved } }
 const EMAIL = /^\S+@\S+\.\S+$/
 
 async function signIn(who) {
@@ -83,7 +85,7 @@ export default function Join() {
     if (error.status === 429) return t('tooManySignIns')
     if (error.code === 'invalid_credentials') return t(joining ? 'emailTaken' : 'wrongPassword')
     if (error.code === 'weak_password') return t('needPassword')
-    if (error.code === 'email_address_invalid') return t('needEmail')
+    if (error.code === 'email_address_invalid' || (error.code === 'validation_failed' && /email/i.test(error.message))) return t('needEmail')
     if (error.code === '22023' && /phone/.test(error.message)) return t('needPhone')
     if (error.code === '22023') return t('needYear')
     return ''
@@ -125,6 +127,7 @@ export default function Join() {
       <form className="sheet" style={{ paddingTop: 22 }} noValidate
         onSubmit={(e) => { e.preventDefault(); submit.run() }}>
         {signedIn && !notice && !submit.problem && <p className="note">{t('notJoined')}</p>}
+        {!joining && form.saved && !notice && !submit.problem && <p className="note">{t('passwordSaved')}</p>}
         {joining && <>
           <div className="two code">
             <Field label={t('inviteCode')} value={form.code} onChange={set('code')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck="false" maxLength={40} />
@@ -133,7 +136,7 @@ export default function Join() {
           <Field label={t('name')} value={form.name} onChange={set('name')} autoComplete="name" maxLength={80} />
         </>}
         {signedIn
-          ? <p className="between small"><span className="muted">{session.user.email}</span><button type="button" className="link" onClick={changeEmail}>{t('otherEmail')}</button></p>
+          ? <p className="between small"><span className="muted" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{session.user.email}</span><button type="button" className="link" style={{ flex: 'none' }} onClick={changeEmail}>{t('otherEmail')}</button></p>
           : <Field label={t('email')} type="email" value={form.email} onChange={set('email')} placeholder="you@example.com" autoComplete="username" autoCapitalize="none" />}
         {!signedIn && <Password key={form.mode} label={t('password')} hint={joining ? t('passwordHint') : undefined} value={form.password} onChange={set('password')}
           autoComplete={joining ? 'new-password' : 'current-password'} />}

@@ -35,9 +35,9 @@ This **empties the database on your computer** and fills it with test people. It
 ## Put it live
 
 1. **Database.** Create a Supabase project in Singapore, then run `npx supabase link` and `npx supabase db push`.
-2. **Sign-in.** Glow Gen sends no emails. In Supabase, under Authentication, Sign In / Providers, Email:
-   - Switch "Confirm email" off. While it is on, nobody can join.
-   - Set the minimum password length to 8.
+2. **Sign-in.** Glow Gen sends no emails. In Supabase, under Authentication, Sign In / Providers:
+   - In "User Signups", switch "Confirm email" off and save. While it is on, nobody can join.
+   - Open "Email", set the minimum password length to 8 and save.
 3. **Website.** Import this repository into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
    Only the publishable key goes here. The build stops if it is given a secret one.
 4. **The owner.** In the Supabase SQL editor:
