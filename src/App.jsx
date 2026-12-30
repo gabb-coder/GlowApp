@@ -18,6 +18,11 @@ import { NewQuiz, WriteQuestion, WriteQuiz } from './screens/WriteQuiz.jsx'
 import Worship from './screens/Worship.jsx'
 import Service, { Chords } from './screens/Service.jsx'
 import { Roster, ServiceTime, Songs, Team } from './screens/PlanWorship.jsx'
+import Events from './screens/Events.jsx'
+import Event from './screens/Event.jsx'
+import EventForm from './screens/EventForm.jsx'
+import EventPeople from './screens/EventPeople.jsx'
+import EventParent from './screens/EventParent.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -66,6 +71,11 @@ function Inside() {
       {me.writesWorship && <Route path="/worship/:id/songs">{({ id }) => <Songs id={id} />}</Route>}
       {me.on('worship_schedule') && <Route path="/worship/:id/chords">{({ id }) => <Chords id={id} />}</Route>}
       {me.on('worship_schedule') && <Route path="/worship/:id">{({ id }) => <Service id={id} />}</Route>}
+      {me.on('events_and_camp') && <Route path="/events" component={Events} />}
+      {me.leadsCamp && <Route path="/events/new"><EventForm /></Route>}
+      {me.leadsCamp && <Route path="/events/:id/edit">{({ id }) => <EventForm id={id} />}</Route>}
+      {me.leadsCamp && <Route path="/events/:id/people">{({ id }) => <EventPeople id={id} />}</Route>}
+      {me.on('events_and_camp') && <Route path="/events/:id">{({ id }) => <Event id={id} />}</Route>}
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>
@@ -77,6 +87,7 @@ export default function App() {
     <AppProvider>
       <Safe><Switch>
         <Route path="/parent" component={Parent} />
+        <Route path="/parent/event" component={EventParent} />
         <Route path="/password" component={NewPassword} />
         <Route path="/privacy" component={Privacy} />
         <Route component={Inside} />

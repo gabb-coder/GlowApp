@@ -6,6 +6,7 @@ import { firstName } from '../lib/names.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
+import { badFile, FILES } from '../lib/files.js'
 import { PARTS, placesOf, started, useService } from '../lib/worship.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
@@ -224,7 +225,6 @@ function Part({ part, person, pick, onPick, options, note, look }) {
 // ---------------------------------------------------------------- Songs
 
 const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
-const FILES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const blank = () => ({ title: '', title_zh: '', song_key: '', chords: null, id: crypto.randomUUID() })
 const asStored = ({ title, title_zh, song_key, chords }) => ({ title, title_zh, song_key, chords })
 const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -299,8 +299,7 @@ function Sheet({ song, onChange }) {
   const { t } = useApp()
   const input = useRef(null)
   const upload = useAction(async (file) => {
-    if (!FILES[file.type]) return upload.setProblem(t('wrongFile'))
-    if (file.size > 10 * 1024 * 1024) return upload.setProblem(t('bigFile'))
+    if (badFile(file)) return upload.setProblem(t(badFile(file)))
     const name = `${crypto.randomUUID()}.${FILES[file.type]}`
     onChange({ uploading: true })
     try {

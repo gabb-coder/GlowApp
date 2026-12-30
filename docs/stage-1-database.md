@@ -40,11 +40,15 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `worship_away` | Days someone cannot serve. No reason is asked. | Yourself. Worship leaders and developers see the days still to come. | You, for yourself |
 | `worship_roster` | Who does each part, and whether they are coming | Your own places, worship leaders and developers. Everyone else gets names from `worship_schedule`, without "I can't". | Worship leaders and developers choose people. You answer for yourself, before it starts. |
 | `worship_songs` | Titles in English and Chinese, key, and which chord sheet | Same as its service | Worship leaders and developers |
+| `events` | Camps and events: dates, place, cost, bank account, what to bring | Active people once it opens. A cancelled one: whoever signed up. Drafts: camp leaders and developers. | Camp leaders and developers. Cancelled, never deleted. |
+| `event_signups` | Who signed up, dietary needs, the parent's answer, the receipt and whether it is paid | Yourself, camp leaders and developers. Not your cell, and not its leader. | You, for yourself: signing up, dietary needs, taking it back. A parent's answer and the payment have their own actions below. |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
-Four more tables hold the fingerprints of parent links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
+Five more tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
 
-There is one private file store, `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
+There are two private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
+
+The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, ten at most. A receipt in use cannot be replaced or deleted.
 
 ## Rules worth knowing
 
@@ -76,7 +80,8 @@ There is one private file store, `chord-sheets`, for PDFs and pictures up to 10 
 - Switching off "Today's verse" closes the reading days the same way, and nothing is lost. Members then see one fixed verse.
 - Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
 - Switching off "Worship schedule" closes services, rosters, songs and chord sheets to everyone but developers, worship leaders included. Nothing is lost.
-- The quiz, Today's verse, the worship schedule and the three parts that are not built yet start switched off.
+- Switching off "Events and camp" closes events, sign-ups and receipts to everyone but developers, camp leaders included. Parent links a camp leader made stop working until it is on again. Nothing is lost.
+- The quiz, Today's verse, the worship schedule, events and camp, and the two parts that are not built yet start switched off.
 
 **Today's verse**
 - The day is the Malaysian one, by the database's clock. Only today can be marked or taken back, so nobody can fill in days they missed.
@@ -103,6 +108,18 @@ There is one private file store, `chord-sheets`, for PDFs and pictures up to 10 
 - When two people change the songs at once, the second is told to open them again, so nothing is lost.
 - The app sends no messages. The roster shows on Home, and a worship leader can share it on WhatsApp.
 
+**Events and camp**
+- A camp leader is a leader with the "Camp sign-ups" area. A developer gives it in the console.
+- A camp always needs a parent's yes for anyone under 18. For other events the camp leader chooses. This is separate from the yes that opened the account, and is asked for each event.
+- Only the parent's link can answer. It lasts 7 days, works once, and stops if the event is cancelled or starts, or the leader who made it loses that area. After a no, only a developer can ask again, and the no cannot be cleared by signing up again.
+- Changing the dates asks parents again. Changing the place, time or cost does not.
+- Camp leaders see the parent's phone from the sign-up until the event is over, so they can ask, and reach a parent during a camp. Cell leaders stop seeing it once the account opens.
+- Nobody can mark themselves as paid. A camp leader confirms the receipt they are looking at. If it was swapped meanwhile, the database refuses.
+- A receipt can be sent only once a parent has said yes, if one is needed.
+- People can take back their own sign-up until they have sent a receipt or paid. After that a camp leader does it, which is logged.
+- An open event cannot go back to a draft, and a cancelled one stays cancelled. A changed cost or bank account is logged on its own.
+- The app sends no messages and moves no money.
+
 ## What the app may ask the database to do
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
@@ -113,9 +130,11 @@ A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
 A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_roster`, `save_songs`.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
+A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`.
 
-Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
+
+Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`.
 
 Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`.
 
@@ -136,6 +155,12 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **One person for each part of a service**, as in the design. Two singers need two parts, which the app does not have.
 - **Chord sheets that are taken out stay stored.** They have to be removed by hand in Supabase.
 - **A link to a chord sheet works for an hour**, for anyone who is given it.
+- **An event has no limit on places.** To stop at a number, change the closing time.
+- **The event form asks only about food.** There is no medical form or emergency contact beyond the parent's phone.
+- **A parent's phone cannot be corrected once the account is open.** A camp leader can copy the message and send it another way.
+- **A camp leader could answer an event link themselves**, for the same reason as a parent link. The log records who made each link.
+- **Sign-ups and receipts from past events stay stored** until someone removes them by hand in Supabase.
+- **A link to a receipt works for an hour**, for anyone who is given it.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -166,4 +191,5 @@ npm run test:access
 - **Today's verse.** One new table, `verse_reads`, for the days people read it.
 - **The quiz.** Four new tables: `quizzes`, `quiz_questions`, `quiz_keys` and `quiz_answers`.
 - **The worship schedule.** Five new tables: `worship_services`, `worship_parts`, `worship_away`, `worship_roster` and `worship_songs`. One hidden table for swaps, and one file store for chord sheets.
+- **Events and camp.** Two new tables: `events` and `event_signups`. One hidden table for event links, and one file store for receipts. Camp leaders see a parent's phone until the event is over.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

@@ -296,6 +296,43 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .not-serving > span > span { font-size: 14px; color: var(--muted-blue); }
 .bulb.sun { background: var(--sun); }
 
+/* Events and camp */
+.sky.event-sky { padding: calc(var(--top) + 20px) 20px 28px; min-height: calc(var(--top) + 332px); gap: 14px; }
+.event-sky .round { background: rgba(255, 255, 255, .18); }
+.event-sky > div { padding-left: 4px; display: flex; flex-direction: column; gap: 3px; max-width: 100%; }
+.event-sky h1 { font-size: 32px; overflow-wrap: anywhere; }
+/* Clear of the big lantern. */
+.event-sky.town h1 { max-width: 296px; }
+.event-sky p { font-weight: 600; overflow-wrap: anywhere; }
+.event-sheet { padding-top: 22px; gap: 13px; }
+.sheet .steps { list-style: none; padding: 18px 16px; gap: 0; }
+.steps li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding-bottom: 14px; }
+.steps li:last-child { padding-bottom: 0; }
+.steps li:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 40px; bottom: -8px; width: 2px; background: var(--line); }
+.steps .done:not(:last-child)::before { background: #bfe3d4; }
+.steps li > span:first-child { position: relative; width: 34px; height: 34px; border-radius: 50%; background: #e5e9f6; color: var(--muted); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.steps .done > span:first-child { background: var(--green); color: var(--green-ink); }
+.steps .now > span:first-child { background: var(--glow); color: var(--ink); box-shadow: 0 0 0 5px var(--sun); }
+.steps li > span:last-child { display: flex; flex-direction: column; gap: 0; line-height: 1.33; overflow-wrap: anywhere; }
+.steps strong { font-size: 16px; }
+.steps li > span:last-child > span { font-size: 14px; }
+.steps li > span:last-child > span:not(.alert) { color: var(--muted); }
+.quiet { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.quiet .button { padding: 6px 10px; overflow-wrap: anywhere; line-height: 1.25; }
+.event-sheet > .link { align-self: center; }
+.facts { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.facts div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+.facts dt { color: var(--muted); overflow-wrap: anywhere; }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.written, .pay-to { white-space: pre-line; overflow-wrap: anywhere; }
+.pay-to { padding: 14px; border-radius: 16px; background: #fff; font-size: 17px; font-weight: 600; user-select: all; }
+.bring { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.tile.event, .bulb.green { background: var(--green); }
+.tile > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.event-line > span:nth-child(2) > span { display: block; }
+.tiles > .across { grid-column: 1 / -1; }
+.mark { width: 46px; display: flex; justify-content: center; flex: none; color: var(--green-ink); }
+
 @media (max-width: 359px) {
   .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .part { gap: 9px; }
@@ -375,6 +412,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .log.across { flex-flow: row wrap; gap: 14px 20px; }
 .log.across li { flex: 1 1 170px; }
 .log li { display: flex; align-items: center; gap: 12px; line-height: 1.35; }
+.log li > span { min-width: 0; overflow-wrap: anywhere; }
 .log small { display: block; font-size: 13px; color: var(--muted); }
 .switch { width: 100%; min-height: 46px; padding: 0; border: 0; background: none; font-weight: 600; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .switch > span:last-child { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 500; color: var(--muted); flex: none; }

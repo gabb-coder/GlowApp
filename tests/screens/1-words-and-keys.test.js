@@ -5,7 +5,7 @@ import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
-import { dayAfter, dayMonth, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
+import { dateRange, dayAfter, dayMonth, weekdayNamed, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -131,6 +131,17 @@ test('worship days are named as in the designs', () => {
   expect([serviceTitle('2027-01-02', 'en'), dayMonth('2027-01-16', 'en'), monthTitle('2027-01-02', 'en')]).toEqual(['Saturday 2 January', '16 January', 'January 2027'])
   expect([dayMonth('2027-01-16', 'zh-Hans'), monthTitle('2027-01-02', 'zh-Hans')]).toEqual(['1 月 16 日', '2027 年 1 月'])
   expect([isSaturday('2027-01-02'), isSaturday('2027-01-03'), dayAfter('2026-12-30', 3)]).toEqual([true, false, '2027-01-02'])
+})
+
+test('event dates are said the short way, with the year only when it is far off', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-30T10:00:00Z') })
+  const say = (from, to) => [dateRange(from, to, 'en'), dateRange(from, to, 'zh-Hans')]
+  expect(say('2027-06-04T07:00:00Z', '2027-06-06T06:00:00Z')).toEqual(['4 to 6 June', '6 月 4 日至 6 日'])
+  expect(say('2027-06-30T07:00:00Z', '2027-07-02T06:00:00Z')).toEqual(['30 June to 2 July', '6 月 30 日至 7 月 2 日'])
+  expect(say('2027-01-08T12:00:00Z', '2027-01-08T14:00:00Z')).toEqual(['Fri 8 January, 8:00 pm', '1 月 8 日，周五晚上 8:00'])
+  expect(say('2027-12-04T07:00:00Z', '2027-12-06T06:00:00Z')).toEqual(['4 to 6 December 2027', '2027 年 12 月 4 日至 6 日'])
+  expect([weekdayNamed(0, 'en'), weekdayNamed(6, 'zh-Hans')]).toEqual(['Sunday', '星期六'])
+  vi.useRealTimers()
 })
 
 test('greetings use a first name only when it is clear', () => {

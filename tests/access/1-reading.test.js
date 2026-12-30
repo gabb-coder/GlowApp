@@ -6,7 +6,8 @@ import { as, expectRefused, id, rows, sql, world } from './world.js'
 const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'owner',
   'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads',
   'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers',
-  'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs']
+  'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs',
+  'events', 'event_signups']
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -87,7 +88,7 @@ describe('cells', () => {
 
 describe('outside the tables', () => {
   test('the hidden tables cannot be reached through the API', async () => {
-    for (const table of ['parent_links', 'password_links', 'guesses', 'worship_swaps']) {
+    for (const table of ['parent_links', 'password_links', 'guesses', 'worship_swaps', 'event_links']) {
       const { error } = await as('gabriel').schema('private').from(table).select()
       expect(error).not.toBeNull()
     }
@@ -100,10 +101,10 @@ describe('outside the tables', () => {
   test('only these functions can be called, and only the link ones and the clean-up without signing in', async () => {
       const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
       where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
-    expect(await callable('anon')).toEqual(['answer_parent_link', 'free_unjoined_email', 'read_parent_link', 'read_password_link', 'use_password_link'])
-    expect(await callable('authenticated')).toEqual(['answer_parent_link', 'answer_swap', 'ask_to_swap', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone',
-      'create_invite_code', 'create_parent_link', 'create_password_link', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
-      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'open_quiz', 'quiz_results', 'read_parent_link', 'read_password_link', 'save_quiz_question', 'save_roster', 'save_songs', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code',
+    expect(await callable('anon')).toEqual(['answer_event_link', 'answer_parent_link', 'free_unjoined_email', 'read_event_link', 'read_parent_link', 'read_password_link', 'use_password_link'])
+    expect(await callable('authenticated')).toEqual(['answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone', 'check_payment',
+      'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link', 'event_people', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
+      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'open_quiz', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code',
       'take_leader_area', 'use_password_link', 'who_could_swap', 'worship_people', 'worship_schedule'])
   })
   test('set-up helpers cannot be called from the app', async () => {

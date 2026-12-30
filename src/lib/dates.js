@@ -60,6 +60,18 @@ export function dayTitle(day, lang) {
   return lang === 'en' ? `${name}, ${longDay(noon(day), lang)}` : `${longDay(noon(day), lang)}，${name}`
 }
 
+// "4 to 6 June", "30 June to 2 July", or "Fri 4 June, 8:00 pm" for something over in a day.
+export function dateRange(start, end, lang) {
+  const [from, to] = [inputDate(start), inputDate(end)]
+  // The year is said only when it is far enough away to wonder.
+  const year = Math.abs(daysFromNow(start)) < 300 ? '' : lang === 'en' ? ` ${from.slice(0, 4)}` : `${from.slice(0, 4)} 年 `
+  if (from === to) return lang === 'en' ? `${shortDate(start, lang)}${year}, ${time(start, lang)}` : `${year}${shortDate(start, lang)}${time(start, lang)}`
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7)
+  if (lang === 'en') return `${sameMonth ? dayNumber(start) : longDay(start, lang)} to ${longDay(end, lang)}${year}`
+  return `${year}${longDay(start, lang)}至 ${sameMonth ? `${dayNumber(end)} 日` : longDay(end, lang)}`
+}
+export const weekdayNamed = (n, lang) => fmt(lang, { weekday: 'long' })(noon(`2027-01-0${3 + n}`))
+
 // The day something ends or ended, to follow "Ends" or "Ended".
 export function endDay(date, lang) {
   const days = daysFromNow(date)

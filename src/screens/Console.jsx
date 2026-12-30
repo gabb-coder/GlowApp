@@ -16,7 +16,7 @@ import scene from '../art/scene-console.svg'
 const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
 // The switches with something behind them so far. The rest come with later stages.
-const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'todays_verse']
+const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'events_and_camp', 'todays_verse']
 const PAGE = 20
 const LOG_PAGE = 8
 
@@ -187,7 +187,7 @@ function Change({ entry, people, cellName }) {
   const find = (id) => people.find((p) => p.id === id)
   const d = entry.details
   const actor = find(entry.actor_id)
-  const byParent = entry.action === 'parent_approved' || entry.action === 'parent_declined'
+  const byParent = ['parent_approved', 'parent_declined', 'event_parent_approved', 'event_parent_declined'].includes(entry.action)
   // Whoever opened the link was not signed in, so name the developer who made it.
   const maker = entry.action === 'password_changed' && d.link_made_by
   const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.actor_id ? t('someone') : t('bySetup'))
@@ -201,6 +201,7 @@ function Change({ entry, people, cellName }) {
       <span>{t(`log_${key}`, {
         person: find(entry.person_id)?.name ?? t('someone'), cell: cellName(entry.cell_id), area,
         to: language === 'en' ? t(d.to).toLowerCase() : t(d.to), feature: t(d.feature), quiz: d.book && quizName(d, language), date: d.day ? shortDay(d.day, language) : d.starts_at && shortDate(d.starts_at, language), part: d.part && t(`part_${d.part}`),
+        event: d.event && ourName({ name: d.event, name_zh: d.event_zh }, language),
       })}<small>{logTime(entry.at, language)}{language === 'en' ? ', ' : '，'}{who}</small></span>
     </li>
   )

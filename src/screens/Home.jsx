@@ -9,6 +9,7 @@ import { useWorship } from '../lib/worship.js'
 import { Day, Face, House, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
 import { Draft, QuizTile } from './Quizzes.jsx'
+import { EventTiles } from './Events.jsx'
 import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
 export default function Home() {
@@ -28,7 +29,7 @@ export default function Home() {
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
           {showCell && <Week />}
-          {me.on('quiz') && <QuizNow />}
+          <Tiles />
         </>}
         {me.isDeveloper && (
           <Link href="/console" className="tile">
@@ -67,7 +68,7 @@ function WeekWithWorship({ showCell }) {
   return <>
     <WorshipNow worship={worship} />
     {showCell && !serving && <Week />}
-    {me.on('quiz') ? <QuizNow>{showCell && serving && <CellTile />}</QuizNow> : showCell && serving && <CellTile />}
+    <Tiles>{showCell && serving && <CellTile />}</Tiles>
     <WorshipLater data={worship.data} />
   </>
 }
@@ -83,13 +84,20 @@ function CellTile() {
   )
 }
 
+// Side by side, in the order of the design: cell, quiz, events.
+function Tiles({ children }) {
+  const { me } = useApp()
+  const more = me.on('events_and_camp') && <EventTiles />
+  return me.on('quiz') ? <QuizNow after={more}>{children}</QuizNow> : <div className="tiles">{children}{more}</div>
+}
+
 // The open quiz that closes first and is not finished, or else the last one finished. Whoever writes quizzes also sees drafts.
-function QuizNow({ children }) {
+function QuizNow({ children, after }) {
   const { data } = useQuizzes()
   const open = data?.filter((q) => q.state === 'open') ?? []
   const quiz = open.filter((q) => !finished(q)).at(-1) ?? open[0]
   return <>
-    <div className="tiles">{children}{quiz && <QuizTile quiz={quiz} />}</div>
+    <div className="tiles">{children}{quiz && <QuizTile quiz={quiz} />}{after}</div>
     {data?.filter((q) => q.state === 'draft').map((q) => <Draft key={q.id} quiz={q} />)}
   </>
 }

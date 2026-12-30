@@ -1,0 +1,66 @@
+import { Link } from 'wouter'
+import { useApp } from '../lib/app.jsx'
+import { ourName } from '../lib/cells.js'
+import { dateRange } from '../lib/dates.js'
+import { over, signUp, steps, toCheck, useEvents } from '../lib/events.js'
+import { Icon, Loading, LoadFailed, Tent } from '../ui.jsx'
+import { signUpHint } from './Event.jsx'
+import { FormPage } from './FormPage.jsx'
+
+export const eventName = (event, language) => ourName({ name: event.title, name_zh: event.title_zh }, language)
+const soon = (event) => !over(event) && !(event.cancelled_at && !event.mine)
+
+// Where you are with it, in a few words. Nothing when there is no sign-up.
+function standing(event, t) {
+  const state = signUp(event)
+  if (state === 'cancelled') return t('cancelled')
+  if (state === 'draft') return t('eventDraft')
+  if (!event.mine) return state === 'none' ? '' : t(state === 'open' ? 'signUpOpen' : 'signUpClosed')
+  const list = steps(event)
+  const done = list.filter((s) => s.done).length
+  return done === list.length ? t('placeConfirmed') : t('stepsDone', { n: done, total: list.length })
+}
+
+const Mark = ({ event }) => (event.is_camp ? <Tent /> : <span className="mark"><Icon name="calendar" size={26} /></span>)
+
+export default function Events() {
+  const { t, language, me } = useApp()
+  const { data, error, reload } = useEvents(me)
+  const coming = data?.filter((e) => !over(e) && !e.cancelled_at) ?? []
+  const rest = data?.filter((e) => !coming.includes(e) && (e.mine || me.leadsCamp)).reverse() ?? []
+  const line = (e) => (
+    <Link key={e.id} href={`/events/${e.id}`} className="line draft event-line"><span className="bulb green"><Mark event={e} /></span>
+      <span><strong>{eventName(e, language)}</strong><span className="muted small">{dateRange(e.starts_at, e.ends_at, language)}</span>
+        <span className={me.leadsCamp && toCheck(e) ? 'alert small' : 'muted small'}>{me.leadsCamp && e.opened_at && e.signup_until ? signUpHint(e, t) : standing(e, t) || t('justCome')}</span></span><Icon name="next" /></Link>
+  )
+  return (
+    <FormPage title={t('events_and_camp')} back="/">
+      <main className="sheet" style={{ paddingTop: 22 }}>
+        {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
+          {coming.length ? <div className="rows">{coming.map(line)}</div> : <section className="card"><strong>{t('noEvents')}</strong><span className="muted">{t('noEventsHint')}</span></section>}
+          {me.leadsCamp && <Link href="/events/new" className="button"><Icon name="plus" weight={2.3} />{t('planEvent')}</Link>}
+          {rest.length > 0 && <section className="rows" style={{ marginTop: 8 }} aria-labelledby="earlier"><h2 id="earlier">{t('earlierEvents')}</h2>{rest.map(line)}</section>}
+        </>}
+      </main>
+    </FormPage>
+  )
+}
+
+// On Home: a tile for each of the next two, and the way to the rest.
+export function EventTiles() {
+  const { t, language, me } = useApp()
+  const { data } = useEvents(me)
+  const open = data?.filter((e) => e.opened_at && soon(e)) ?? []
+  if (!data) return null
+  const receipts = me.leadsCamp ? data.reduce((n, e) => n + (e.cancelled_at ? 0 : toCheck(e)), 0) : 0
+  return <>
+    {open.slice(0, 2).map((e) => (
+      <Link key={e.id} href={`/events/${e.id}`} className="tile event"><Mark event={e} />
+        <span><strong>{eventName(e, language)}</strong><span>{standing(e, t) || dateRange(e.starts_at, e.ends_at, language)}</span></span></Link>
+    ))}
+    {(me.leadsCamp || open.length > 2) && (
+      <Link href="/events" className="line draft across"><span className="bulb green"><Icon name="calendar" size={26} /></span>
+        <span><strong>{t('events_and_camp')}</strong><span className={receipts ? 'alert small' : 'muted small'}>{receipts ? t(receipts === 1 ? 'receiptToCheck' : 'receiptsToCheck', { n: receipts }) : t(me.leadsCamp ? 'eventsHintLeader' : 'eventsHint', { n: open.length })}</span></span><Icon name="next" /></Link>
+    )}
+  </>
+}

@@ -9,8 +9,9 @@ import sceneVerse from './art/scene-verse.svg'
 import sceneQuiz from './art/scene-quiz.svg'
 import sceneResults from './art/scene-results.svg'
 import sceneWorship from './art/scene-worship.svg'
+import sceneCamp from './art/scene-camp.svg'
 
-const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300], worship: [sceneWorship, 230] }
+const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300], worship: [sceneWorship, 230], camp: [sceneCamp, 380] }
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
 export const faceCount = faces.length
 
@@ -35,6 +36,7 @@ const paths = {
   music: 'M9 17.6 V6.4 L18.6 4.4 V15.6 M4.2 17.6 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0 M13.8 15.6 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0',
   calendar: 'M7 5.6 H17 A3 3 0 0 1 20 8.6 V17 A3 3 0 0 1 17 20 H7 A3 3 0 0 1 4 17 V8.6 A3 3 0 0 1 7 5.6 Z M4 10.2 H20 M8.4 3.6 V7 M15.6 3.6 V7',
   up: 'M6 14.5 L12 8.5 L18 14.5',
+  upload: 'M12 18.5 V6 M6.5 11.2 L12 5.6 L17.5 11.2',
   cross: 'M7 7 L17 17 M17 7 L7 17',
 }
 export const Icon = ({ name, size = 20, weight = 1.9 }) => (
@@ -74,6 +76,13 @@ export const Music = ({ size = 34 }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
     <path d="M18 34 V11 L39 7 V30" fill="none" stroke="#855000" strokeWidth="3.6" strokeLinejoin="round" /><path d="M18 11 L39 7 V14 L18 18 Z" fill="#855000" />
     <ellipse cx="13.4" cy="34.6" rx="6" ry="5" fill="#FF9F45" /><ellipse cx="34.4" cy="30.6" rx="6" ry="5" fill="#FF9F45" />
+  </svg>
+)
+
+export const Tent = () => (
+  <svg aria-hidden="true" width="46" height="46" viewBox="0 0 48 48">
+    <path d="M4 40 L24 10 L44 40 Z" fill="#3F8F74" /><path d="M24 10 L15.4 40 H32.6 Z" fill="#BFE3D4" /><path d="M24 20 L18.6 40 H29.4 Z" fill="#1F6650" />
+    <path d="M24 11 V4 L31 6.6 L24 9" fill="#FF9F45" stroke="#1F6650" strokeWidth="1.6" strokeLinejoin="round" />
   </svg>
 )
 

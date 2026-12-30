@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
 import { joinWith } from './guess.js'
 import { putQuiz } from './mark2.js'
+import { putEvent, putSignup } from './events.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const YEAR = new Date().getFullYear()
@@ -106,6 +107,10 @@ export default async function setup({ provide }) {
   await must(dev.rpc('save_roster', { p_service: service.id, p_changes: { leader: people.gabriel.id }, p_send: true }))
   await must(dev.rpc('save_songs', { p_service: service.id, p_before: [], p_songs: [{ title: 'Amazing Grace', title_zh: '奇异恩典', song_key: 'G', chords: null }] }))
   await db.query(`insert into worship_away (person_id, day) select $1, private.today() + 40`, [people.pat.id])
+
+  // An event over long ago, so it changes nothing on any screen, with one person who went.
+  const query = async (text, args) => (await db.query(text, args)).rows
+  await putSignup(query, await putEvent(query, { title: 'Last camp', days: -400, signup_until: -410 }), people.gabriel.id)
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

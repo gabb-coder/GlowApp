@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { asked, putAnswers, putQuiz, RIGHT } from '../access/mark2.js'
+import { makeAdult, makeTeen, putEvent, putSignup } from '../access/events.js'
 import { giveParts, putService } from '../access/worship.js'
 import { as, id, ok, sql, world } from '../access/world.js'
 import { books } from '../../src/text/books.js'
@@ -1492,6 +1493,244 @@ describe('Worship', () => {
     await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
       for (const path of ['/', '/worship', `/worship/${service.id}`, `/worship/${service.id}/roster`, `/worship/${service.id}/songs`, `/worship/${service.id}/time`, '/worship/team', '/worship/new']) {
         const page = await phone('esther', path, { viewport: { width: 320, height: 568 }, locale })
+        await page.waitForLoadState('networkidle')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
+      }
+    }))
+  })
+})
+
+describe('Events and camp', () => {
+  const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'events_and_camp'`, [on])
+  const mine = (event, who) => sql('select food, parent_answer, parent_name, receipt is not null as receipt, receipt_refused, paid_at is not null as paid from event_signups where event_id = $1 and person_id = $2', [event, id(who)])
+  const picture = { name: 'receipt.png', mimeType: 'image/png', buffer: readFileSync('public/apple-touch-icon.png') }
+  const clear = async () => sql(`delete from events where title <> 'Last camp'`)
+  const done = (page, n) => page.getByText(n, { exact: true }).waitFor()
+  let camp
+  beforeAll(async () => { await switched(true); await makeTeen(sql, id('ivy')) })
+  beforeEach(async () => { await clear(); camp = await putEvent(sql) })
+  afterAll(async () => { await clear(); await makeAdult(sql, id('ivy')); await switched(false) })
+
+  test('a teen signs up from Home, a parent says yes, and the payment is confirmed', async () => {
+    const teen = await phone('ivy')
+    await teen.getByRole('link', { name: /Glow Generation 2027 Sign-up open/ }).click()
+    await done(teen, '0 of 4 done')
+    await press(teen, 'Sign up')
+    await teen.getByLabel("Any food you can't eat?").fill('No peanuts')
+    await teen.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click()
+    await done(teen, '1 of 4 done')
+    await see(teen, 'No peanuts')
+    expect(await teen.getByRole('button', { name: 'Upload receipt' }).count()).toBe(0)
+
+    const leader = await phone('esther', `/events/${camp}/people`)
+    await see(leader, 'Waiting for a parent')
+    await leader.getByRole('button', { name: /ivy/ }).click()
+    await press(leader, 'Send to parent')
+    const whatsapp = new URL(await leader.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href'))
+    expect(whatsapp.origin + whatsapp.pathname).toBe('https://wa.me/60129990000')
+    const link = whatsapp.searchParams.get('text').match(/http\S+/)[0]
+    expect(link).toMatch(/\/parent\/event#[0-9a-f]{64}$/)
+
+    // The teen cannot answer from their own phone.
+    await teen.goto(link)
+    await teen.getByLabel('Your name').fill('Mum')
+    await press(teen, 'Yes, they can go')
+    await see(teen, 'Someone is signed in to Glow Gen on this phone')
+    teen.problems.length = 0
+    const parent = await phone(null, link.replace(app, ''))
+    await see(parent, 'ivy would like to go to Glow Generation 2027')
+    await see(parent, 'RM 180')
+    await see(parent, 'Torch')
+    await press(parent, 'Yes, they can go')
+    await see(parent, 'Enter your name first')
+    await parent.getByLabel('Your name').fill('Mrs Tan')
+    await press(parent, 'Yes, they can go')
+    await see(parent, 'Thank you. ivy can go to Glow Generation 2027.')
+    await parent.reload()
+    await see(parent, "This link doesn't work any more")
+
+    await teen.goto(`${app}/events/${camp}`)
+    await done(teen, '2 of 4 done')
+    await see(teen, 'Mrs Tan')
+    await press(teen, 'Upload receipt')
+    await see(teen, 'Example Bank 1234 5678')
+    await teen.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no') })
+    await see(teen, 'Choose a PDF or a picture')
+    await teen.locator('input[type=file]').setInputFiles(picture)
+    await done(teen, '3 of 4 done')
+    await see(teen, 'Esther checks receipts every Sunday')
+
+    await leader.reload()
+    await see(leader, 'Receipts to check')
+    await leader.getByRole('button', { name: /ivy/ }).click()
+    const receipt = leader.getByRole('img', { name: 'Receipt from ivy' })
+    await receipt.waitFor()
+    await expect.poll(() => receipt.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
+    await press(leader, 'RM 180 has arrived')
+    await leader.getByRole('button', { name: 'Not paid after all' }).waitFor()
+    expect(await mine(camp, 'ivy')).toEqual([{ food: 'No peanuts', parent_answer: true, parent_name: 'Mrs Tan', receipt: true, receipt_refused: false, paid: true }])
+    await teen.reload()
+    await done(teen, '4 of 4 done')
+    await see(teen, 'See you there')
+  })
+
+  test('an adult has no parent step, changes the form, and takes it back', async () => {
+    const page = await phone('joel', `/events/${camp}`)
+    await done(page, '0 of 3 done')
+    await see(page, 'Pay RM 180')
+    expect(await page.getByText('Your parent approves').count()).toBe(0)
+    await press(page, 'Sign up')
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click()
+    await done(page, '1 of 3 done')
+    await see(page, 'no dietary needs')
+    await press(page, 'Change my form')
+    await page.getByLabel("Any food you can't eat?").fill('Vegetarian')
+    await press(page, 'Save')
+    await see(page, 'Vegetarian')
+    await press(page, 'What to bring')
+    await page.getByRole('listitem').getByText('Torch').waitFor()
+    await press(page, 'Close')
+    expect(await page.getByRole('link', { name: 'Ask Esther' }).getAttribute('href')).toBe('https://wa.me/60127771234')
+    expect(await page.getByText('For camp leaders').count()).toBe(0)
+    await press(page, 'Change my form')
+    await press(page, 'Take back my sign-up')
+    await page.getByRole('dialog').getByRole('button', { name: 'Take back my sign-up' }).click()
+    await done(page, '0 of 3 done')
+    expect(await mine(camp, 'joel')).toEqual([])
+  })
+
+  test('a leader asks for another receipt, and never accepts one they have not seen', async () => {
+    const file = async () => {
+      const name = `${id('joel')}/${crypto.randomUUID()}.png`
+      await ok(as('joel').storage.from('receipts').upload(name, new Blob([picture.buffer], { type: 'image/png' }), { contentType: 'image/png' }))
+      await ok(as('joel').rpc('send_receipt', { p_event: camp, p_file: name }))
+    }
+    await putSignup(sql, camp, id('joel'))
+    await file()
+    const leader = await phone('esther')
+    await leader.getByRole('link', { name: /Events and camp 1 receipt to check/ }).click()
+    await leader.getByRole('link', { name: /Glow Generation 2027/ }).click()
+    await leader.getByRole('link', { name: /Sign-ups 1 receipt to check/ }).click()
+    await leader.getByRole('button', { name: /joel/ }).click()
+    await leader.getByRole('img', { name: 'Receipt from joel' }).waitFor()
+    await file()
+    await press(leader, 'RM 180 has arrived')
+    await see(leader, 'They have just sent a different receipt')
+    leader.problems.length = 0
+    expect((await mine(camp, 'joel'))[0].paid).toBe(false)
+    await press(leader, 'Ask for another receipt')
+    await see(leader, 'You asked for another receipt')
+    const page = await phone('joel', `/events/${camp}`)
+    await see(page, 'Please send another one')
+    await page.getByRole('button', { name: 'Upload receipt' }).waitFor()
+    await press(leader, 'Paid another way')
+    await leader.getByRole('button', { name: 'Not paid after all' }).waitFor()
+    await press(leader, 'Take off the list')
+    await leader.getByRole('dialog').getByRole('button', { name: 'Take off the list' }).click()
+    await see(leader, 'Nobody has signed up yet')
+    expect(await mine(camp, 'joel')).toEqual([])
+  })
+
+  test('a camp leader plans a camp, opens it, changes it and cancels it', async () => {
+    const page = await phone('esther', '/events/new')
+    await page.getByLabel('What is it?').selectOption('A camp')
+    await page.getByLabel('Name', { exact: true }).fill('Beach camp')
+    await page.getByLabel('Name, In Chinese').fill('海边营')
+    await press(page, 'Save')
+    await see(page, 'Fill in the name and the place')
+    await page.getByLabel('Place', { exact: true }).fill('Port Dickson')
+    await page.getByLabel('Cost in RM').fill('RM 1,250.50')
+    await press(page, 'Save')
+    await see(page, 'Fill in where to transfer to')
+    await page.getByLabel('Where to transfer to').fill('Example Bank 99')
+    expect(await page.getByLabel("Under-18s need a parent's yes").isDisabled()).toBe(true)
+    await press(page, 'Save')
+    await see(page, 'A draft. Only camp leaders can see it.')
+    const [made] = await sql(`select id, is_camp, needs_parent, fee_sen, title_zh, opened_at from events where title = 'Beach camp'`)
+    expect(made).toMatchObject({ is_camp: true, needs_parent: true, fee_sen: 125050, title_zh: '海边营', opened_at: null })
+    const member = await phone('joel', `/events/${made.id}`)
+    await see(member, 'Your week')
+    expect(await member.getByText('Beach camp').count()).toBe(0)
+
+    await press(page, 'Open it to everyone')
+    await page.getByRole('dialog').getByRole('button', { name: 'Open it to everyone' }).click()
+    await page.getByRole('link', { name: /Sign-ups 0 people signed up/ }).waitFor()
+    await member.goto(`${app}/events/${made.id}`)
+    await see(member, 'Pay RM 1,250.50')
+    await page.getByRole('link', { name: /Change this event/ }).click()
+    await page.getByLabel('Place', { exact: true }).fill('Melaka')
+    // Another leader changes something else meanwhile.
+    await sql(`update events set about = 'Bring a friend' where id = $1`, [made.id])
+    await press(page, 'Save')
+    await page.getByRole('link', { name: /Change this event/ }).waitFor()
+    await stored('select venue, about from events where id = $1', [made.id], [{ venue: 'Melaka', about: 'Bring a friend' }])
+
+    await putSignup(sql, made.id, id('joel'))
+    await page.getByRole('link', { name: /Change this event/ }).click()
+    await press(page, 'Cancel this event')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel this event' }).click()
+    await page.getByRole('heading', { name: 'Earlier' }).waitFor()
+    await member.goto(app)
+    await member.getByRole('link', { name: /Beach camp Cancelled/ }).click()
+    await see(member, 'This has been cancelled.')
+  })
+
+  test('new dates warn the leader and ask the parent again', async () => {
+    await putSignup(sql, camp, id('ivy'), { parent_answer: true })
+    const page = await phone('esther', `/events/${camp}/edit`)
+    const later = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10)
+    await page.getByLabel('Starts', { exact: true }).fill(later)
+    await see(page, 'Parents said yes to the old dates')
+    expect(await page.getByLabel('Ends', { exact: true }).inputValue()).toBe(new Date(Date.parse(later) + 3 * 864e5).toISOString().slice(0, 10))
+    await press(page, 'Save')
+    await stored('select parent_answer from event_signups where event_id = $1', [camp], [{ parent_answer: null }])
+  })
+
+  test('an event with nothing to sign up for, and one whose sign-up has closed', async () => {
+    const games = await putEvent(sql, { is_camp: false, title: 'Games night', days: 3, length: .1, signup_until: null, fee_sen: null })
+    const closed = await putEvent(sql, { title: 'Full camp', signup_until: -1 })
+    const page = await phone('hannah', `/events/${games}`)
+    await see(page, 'No sign-up needed. Just come.')
+    await page.goto(`${app}/events/${closed}`)
+    await see(page, 'Sign-up closed')
+    expect(await page.getByRole('button', { name: 'Sign up' }).count()).toBe(0)
+    // Three coming up, so Home has the way to all of them.
+    await page.goto(app)
+    await page.getByRole('link', { name: /Events and camp 3 coming up/ }).click()
+    await page.getByRole('link', { name: /Full camp/ }).waitFor()
+  })
+
+  test('members cannot reach the planning pages', async () => {
+    const page = await phone('rachel')
+    for (const path of ['/events/new', `/events/${camp}/edit`, `/events/${camp}/people`]) {
+      await page.goto(app + path)
+      await see(page, 'Your week')
+    }
+    await page.goto(`${app}/events`)
+    await page.getByRole('link', { name: /Glow Generation 2027/ }).waitFor()
+    expect(await page.getByText('Plan an event').count()).toBe(0)
+  })
+
+  test('switched off, members have no events and developers do', async () => {
+    await switched(false)
+    try {
+      const page = await phone('joel', `/events/${camp}`)
+      await see(page, 'Your week')
+      expect(await page.getByText('Glow Generation 2027').count()).toBe(0)
+      const dev = await phone('gabriel', `/events/${camp}`)
+      await see(dev, 'Sign-ups')
+    } finally { await switched(true) }
+  })
+
+  test('it fits a small phone, with long words, in either language', async () => {
+    const long = 'Verylongwordwithoutanyspacesinit'
+    await sql('update events set title = $1, title_zh = $1, venue = $2, venue_zh = $2, pay_to = $2, contact_name = $3 where id = $4', [long.repeat(2), long.repeat(3), long, camp])
+    await putSignup(sql, camp, id('ivy'), { food: long.repeat(5) })
+    await putSignup(sql, camp, id('esther'), { food: long })
+    const token = await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('ivy') }))
+    await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
+      for (const [who, path] of [['ivy', '/'], ['ivy', `/events/${camp}`], ...['/', '/events', '/events/new', `/events/${camp}`, `/events/${camp}/people`, `/events/${camp}/edit`].map((p) => ['esther', p]), [null, `/parent/event#${token}`]]) {
+        const page = await phone(who, path, { viewport: { width: 320, height: 568 }, locale })
         await page.waitForLoadState('networkidle')
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
       }
