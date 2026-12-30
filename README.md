@@ -2,11 +2,12 @@
 
 The Glow Gen youth app. A phone-first web app in English and Simplified Chinese that people add to their home screen.
 Stage 1 has joining and sign-in, parent approval for under-18s, the cell page, and the developer console.
+Today's verse came next: a verse for every date in both languages, and a lantern for each day it is read.
 
 The database, not the screens, decides what each person can see and change.
 [docs/stage-1-database.md](docs/stage-1-database.md) lists every table and rule.
 
-The quiz, worship schedule, events and camp, prayer wall, daily verse, attendance, and "Privacy and backup" come in later stages.
+The quiz, worship schedule, events and camp, prayer wall, attendance, and "Privacy and backup" come in later stages.
 
 ## Run it on a computer
 
@@ -68,7 +69,7 @@ and change the version in `src/lib/consent.js`.
 | Folder | What is in it |
 | --- | --- |
 | `src/screens` | One file for each screen |
-| `src/text` | Every word in the app, in both languages |
+| `src/text` | Every word in the app, in both languages, and the 366 daily verses |
 | `src/lib` | Sign-in, dates and loading |
 | `src/art` | Drawings taken from the designs |
 | `supabase/migrations` | Tables, access rules and actions |

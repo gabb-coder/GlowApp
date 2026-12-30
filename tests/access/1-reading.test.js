@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { as, expectRefused, id, rows, sql, world } from './world.js'
 
 const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'owner',
-  'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log']
+  'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads']
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -101,7 +101,7 @@ describe('outside the tables', () => {
     expect(await callable('anon')).toEqual(['answer_parent_link', 'free_unjoined_email', 'read_parent_link', 'read_password_link', 'use_password_link'])
     expect(await callable('authenticated')).toEqual(['answer_parent_link', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone',
       'create_invite_code', 'create_parent_link', 'create_password_link', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
-      'mark_under_18', 'move_to_cell', 'note_guess', 'read_parent_link', 'read_password_link', 'set_level', 'set_paused', 'stop_invite_code',
+      'mark_under_18', 'move_to_cell', 'my_verse_days', 'note_guess', 'read_parent_link', 'read_password_link', 'set_level', 'set_paused', 'stop_invite_code',
       'take_leader_area', 'use_password_link'])
   })
   test('set-up helpers cannot be called from the app', async () => {

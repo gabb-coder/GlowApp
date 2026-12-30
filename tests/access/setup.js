@@ -89,6 +89,12 @@ export default async function setup({ provide }) {
   await must(people.olive.client.from('meeting_replies').insert({ meeting_id: meetings.Cedar, answer: 'coming' }))
   await must(people.ivy.client.from('meeting_replies').insert({ meeting_id: meetings.Cedar, answer: 'not_this_week' }))
 
+  // Days on which people read the verse. Only today can be marked in the app, so earlier ones are put in here.
+  for (const name of ['gabriel', 'mei', 'rachel', 'joel', 'hannah', 'pat', 'sam']) {
+    await db.query(`insert into verse_reads (person_id, read_on) select $1, private.today() - ago from unnest($2::int[]) as ago`,
+      [people[name].id, name === 'joel' ? [1, 2, 3, 5] : [1]])
+  }
+
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))
   await db.end()

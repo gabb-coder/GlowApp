@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
-import { fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today } from '../../src/lib/dates.js'
+import { books, verses } from '../../src/text/verses.js'
+import { dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -70,6 +71,38 @@ describe('Dates are Malaysian, whatever the phone is set to', () => {
   })
   test('under 18 matches the database rule', () => {
     expect([mayBeUnder18(2008), mayBeUnder18(2007)]).toEqual([true, false])
+  })
+})
+
+describe("Today's verse", () => {
+  // The same sum as in src/lib/verse.js, which needs a browser to load.
+  const at = (day) => verses[(Date.parse(`2028-${day.slice(5)}`) - Date.parse('2028-01-01')) / 864e5]
+  test('there is a different one for every date, in both languages', () => {
+    expect(verses.length).toBe(366)
+    expect(new Set(verses.map(([book, place]) => `${book} ${place}`)).size).toBe(366)
+    for (const [book, place, en, zh] of verses) {
+      expect(books[book], book).toHaveLength(2)
+      expect(place).toMatch(/^\d+:\d+(-\d+)?$/)
+      // Whole sentences, and short enough for the Home screen.
+      expect(en, place).toMatch(/^[“‘]?[A-Z].*[.!?][”’]*$/)
+      expect(zh, place).toMatch(/^[“‘]?[\u4e00-\u9fff].*[。！？][”’]*$/)
+      expect(en.length, place).toBeLessThanOrEqual(140)
+      expect(zh.length, place).toBeLessThanOrEqual(60)
+      expect(en + zh, place).not.toMatch(/[[\]]/)
+    }
+  })
+  test('a date keeps its verse from year to year, leap years too', () => {
+    expect(at('2026-12-30').slice(0, 2)).toEqual(['MAT', '18:20']) // as in the design
+    expect(at('2028-12-25').slice(0, 2)).toEqual(['LUK', '2:11'])
+    expect(at('2027-12-25')).toBe(at('2028-12-25'))
+    expect(at('2027-03-01')).toBe(at('2028-03-01'))
+    expect(at('2028-02-29')).not.toBe(at('2028-03-01'))
+  })
+  test('days are named and counted back across a new year', () => {
+    expect(dayTitle('2026-12-30', 'en')).toBe('Wednesday, 30 December')
+    expect(dayTitle('2026-12-30', 'zh-Hans')).toBe('12 月 30 日，星期三')
+    expect(dayBefore('2027-01-02', 6)).toBe('2026-12-27')
+    expect(weekdayOf('2026-12-27', 'en')).toBe('Sun')
   })
 })
 

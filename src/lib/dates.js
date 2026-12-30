@@ -42,6 +42,15 @@ export function today(lang) {
   return lang === 'en' ? `${weekday(now, lang)}, ${longDay(now, lang)}` : `${longDay(now, lang)}，${weekday(now, lang)}`
 }
 
+// For a day written 2027-01-01, taken at noon so it stays the same day everywhere.
+const noon = (day) => fromInputs(day, '12:00')
+export const weekdayOf = (day, lang) => weekday(noon(day), lang)
+export const dayBefore = (day, ago) => inputDate(Date.parse(noon(day)) - ago * DAY)
+export function dayTitle(day, lang) {
+  const name = fmt(lang, { weekday: 'long' })(noon(day))
+  return lang === 'en' ? `${name}, ${longDay(noon(day), lang)}` : `${longDay(noon(day), lang)}，${name}`
+}
+
 export function logTime(date, lang) {
   const days = daysFromNow(date)
   const day = lang === 'en'

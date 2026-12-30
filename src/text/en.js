@@ -15,7 +15,7 @@ export default {
   under18: "You're under 18, so a parent or guardian needs to say yes first.",
   under18Maybe: 'You may still be under 18 this year, so a parent or guardian needs to say yes first.',
   parentPhone: "Parent or guardian's phone",
-  consent: 'Glow Gen may keep my name, contact, cell and attendance.', privacyNotice: 'Privacy notice',
+  consent: 'Glow Gen may keep my name, contact, cell, attendance and the days I read the daily verse.', privacyNotice: 'Privacy notice',
   askParent: 'Ask my parent to approve', createAccount: 'Create account',
   alreadyJoined: 'Already joined? Sign in', newHere: 'New here? Join with a code',
   signInTitle: 'Welcome back', signInHint: 'Forgot your password? Ask your leader for help.',
@@ -47,9 +47,16 @@ export default {
   // Home
   morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening',
   verse: 'For where two or three are gathered together in my name, there I am in the middle of them.', verseRef: 'Matthew 18:20',
+  daysNone: 'Light today', daysOne: '1 day', daysMany: '{n} days',
   yourWeek: 'Your week', noMeeting: 'No meeting planned yet', noMeetingHint: "Your leader hasn't added the next one.",
   noCell: "You're not in a cell yet", noCellHint: 'Ask a leader to get you added to one.',
   console: 'Developer console', consoleHint: 'People and features',
+
+  // Today's verse. The verses are in verses.js.
+  lightFirst: 'Light your lantern for today', lightDays: 'Light today to make it {n} days',
+  litToday: 'You lit today', litDays: 'You lit today. {n} days in a row',
+  verseRead: "I've read it", verseUndo: 'Read today. Undo', todayShort: 'Today', lanternLit: 'lit', lanternUnlit: 'not lit',
+  verseNotSaved: "That wasn't saved. A new day may have started, so check the verse and try again.",
 
   // Settings
   settings: 'Settings', changeName: 'Change name', changePicture: 'Change picture', picture: 'Picture {n}',
@@ -94,7 +101,7 @@ export default {
   // Parent page
   parentTitle: 'A parent or guardian needs to say yes', parentAsk: '{name} would like to join Glow Gen',
   parentAskCell: '{name} would like to join Glow Gen, in {cell}',
-  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and we keep attendance. If you say no, the account stays closed.",
+  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and we keep attendance and the days they mark the daily verse as read. Only they see those days in the app. If you say no, the account stays closed.",
   parentRemove: 'To have the details removed, contact the youth team.',
   parentSignedIn: "Someone is signed in to Glow Gen on this phone. Open the link on the parent's own phone, or sign out first.",
   parentName: 'Your name', parentYes: 'Yes, I approve', parentNo: "No, I don't approve",
@@ -157,7 +164,7 @@ export default {
 
   // Privacy
   privacyTitle: 'Privacy notice', privacyDraft: 'Draft. The youth team has not approved this wording yet.',
-  privacyKeepTitle: 'What we keep', privacyKeep: "Your name, email, year of birth, cell and whether you're coming to cell. If you're under 18, also your parent or guardian's phone number, name and answer.",
-  privacySeeTitle: 'Who can see it', privacySee: "People in your cell see your name and when you're coming. Your cell leader also sees \"Not this week\" and, while you wait for approval, your parent's phone. Developers who run the app can see all of it.",
+  privacyKeepTitle: 'What we keep', privacyKeep: "Your name, email, year of birth, cell, whether you're coming to cell, and the days you mark the daily verse as read. If you're under 18, also your parent or guardian's phone number, name and answer.",
+  privacySeeTitle: 'Who can see it', privacySee: "People in your cell see your name and when you're coming. Your cell leader also sees \"Not this week\" and, while you wait for approval, your parent's phone. Only you see your verse days in the app. Developers who run the app can see everything else.",
   privacyAskTitle: 'Your choices', privacyAsk: 'You or your parent can ask your cell leader to see, correct or remove what we keep.',
 }

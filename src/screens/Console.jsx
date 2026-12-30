@@ -14,8 +14,8 @@ import scene from '../art/scene-console.svg'
 
 const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
-// The only switch with something behind it so far. The rest come with later stages.
-const BUILT = ['cell_groups']
+// The switches with something behind them so far. The rest come with later stages.
+const BUILT = ['cell_groups', 'todays_verse']
 const PAGE = 20
 const LOG_PAGE = 8
 

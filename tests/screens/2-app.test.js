@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { id, sql, world } from '../access/world.js'
+import { books, verses } from '../../src/text/verses.js'
 import { app, closePhones, phone, press, see, stored } from './browser.js'
 
 const { cells, codes, meetings } = world
@@ -510,6 +511,142 @@ describe('Settings', () => {
   })
 })
 
+describe("Today's verse", () => {
+  const marked = `select read_on = private.today() as today from verse_reads where person_id = $1 and read_on >= private.today()`
+  const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'todays_verse'`, [on])
+  const clear = () => sql('delete from verse_reads where read_on >= private.today()')
+  beforeAll(() => switched(true))
+  afterAll(async () => { await switched(false); await clear() })
+  // What the list says for today, in English.
+  const expected = async () => {
+    const [{ day }] = await sql('select private.today()::text as day')
+    const [book, place, en] = verses[(Date.parse(`2028-${day.slice(5)}`) - Date.parse('2028-01-01')) / 864e5]
+    return { en, ref: `${books[book][0]} ${place}` }
+  }
+
+  test('Home shows it, and reading it lights today', async () => {
+    const page = await phone('joel')
+    const { en, ref } = await expected()
+    await see(page, en)
+    await see(page, '3 days')
+    await page.getByText(en).click()
+    await see(page, `${ref}, WEB`)
+    await see(page, '和合本')
+    await see(page, 'Light today to make it 4 days')
+    expect(await page.getByText('not lit', { exact: true }).count()).toBe(3) // four and six days ago, and today
+    await press(page, "I've read it")
+    await see(page, 'You lit today. 4 days in a row')
+    await stored(marked, [id('joel')], [{ today: true }])
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, '4 days')
+    await page.getByText(en).click()
+    await page.waitForTimeout(1100)
+    await press(page, 'Read today. Undo')
+    await see(page, 'Light today to make it 4 days')
+    await stored(marked, [id('joel')], [])
+  })
+
+  test('a double tap does not take it back', async () => {
+    const page = await phone('olive', '/verse')
+    await see(page, 'Light your lantern for today')
+    await press(page, "I've read it")
+    await press(page, 'Read today. Undo')
+    await page.waitForTimeout(300)
+    await see(page, 'You lit today')
+    await stored(marked, [id('olive')], [{ today: true }])
+  })
+
+  test('in Chinese, the Chinese comes first', async () => {
+    const page = await phone('ivy', '/settings')
+    await page.getByRole('button', { name: '中文' }).click()
+    await stored('select language from profiles where id = $1', [id('ivy')], [{ language: 'zh-Hans' }])
+    await page.goto(`${app}/verse`)
+    await page.locator('.first').waitFor()
+    expect(await page.locator('.first').textContent()).toMatch(/[\u4e00-\u9fff]/)
+    expect(await page.locator('.second').textContent()).toBe((await expected()).en)
+    await see(page, '我读了')
+    await page.goto(`${app}/settings`)
+    await page.getByRole('button', { name: 'EN', exact: true }).click()
+    await stored('select language from profiles where id = $1', [id('ivy')], [{ language: 'en' }])
+  })
+
+  test('a day that ended while the page was open is not marked', async () => {
+    const page = await phone('hannah', '/verse')
+    await see(page, 'Light today to make it 2 days')
+    // As if the page had been open since yesterday.
+    await page.route('**/rest/v1/verse_reads*', async (route) => {
+      const [{ day }] = await sql('select (private.today() - 2)::text as day')
+      await route.continue({ postData: JSON.stringify({ read_on: day }) })
+    })
+    await press(page, "I've read it")
+    await see(page, "That wasn't saved")
+    await stored('select count(*)::int as n from verse_reads where person_id = $1', [id('hannah')], [{ n: 1 }])
+    expect(page.problems.length).toBeGreaterThan(0)
+    page.problems.length = 0
+  })
+
+  test('without a connection the verse still shows, and the lanterns can be tried again', async () => {
+    const page = await phone('joel')
+    await see(page, '3 days')
+    await page.route('**/rest/v1/rpc/my_verse_days', (route) => route.abort())
+    const { en } = await expected()
+    await page.getByText(en).click()
+    await see(page, en)
+    await press(page, 'Try again')
+    expect(await page.getByRole('button', { name: "I've read it" }).count()).toBe(0)
+    await page.unroute('**/rest/v1/rpc/my_verse_days')
+    await press(page, 'Try again')
+    await see(page, 'Light today to make it 4 days')
+    page.problems.length = 0
+  })
+
+  test('if the verses cannot load, Home shows the one from the design', async () => {
+    const page = await phone('joel', '/settings')
+    await see(page, 'Sign out everywhere else')
+    await page.route('**/assets/verses-*', (route) => route.abort())
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, 'Matthew 18:20')
+    await page.getByText('Matthew 18:20').click()
+    await press(page, 'Try again')
+    page.problems.length = 0
+  })
+
+  test('switched off, members keep the usual verse and cannot open the page, and developers can', async () => {
+    const dev = await phone('gabriel', '/console', { viewport: { width: 1200, height: 900 } })
+    await dev.getByRole('switch', { name: "Today's verse" }).click()
+    await see(dev, "Switched off Today's verse")
+    try {
+      const page = await phone('joel', '/verse')
+      await see(page, 'Matthew 18:20')
+      await see(page, 'Your week')
+      expect(await page.getByText('3 days').count()).toBe(0)
+      await dev.goto(`${app}/verse`)
+      await see(dev, "I've read it")
+    } finally {
+      await switched(true)
+    }
+  })
+
+  test('every verse fits the small phone and the usual one, in both languages', async () => {
+    const page = await phone('gabriel', '/verse', { viewport: { width: 320, height: 568 } })
+    await see(page, "I've read it")
+    const longest = [2, 3].map((part) => verses.reduce((a, b) => (b[part].length > a[part].length ? b : a)))
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      for (const [,, en, zh] of longest) {
+        const off = await page.evaluate(([one, two]) => {
+          document.querySelector('.first').textContent = one
+          document.querySelector('.second').textContent = two
+          const box = (s) => document.querySelector(s).getBoundingClientRect()
+          return { side: document.documentElement.scrollWidth - innerWidth, clear: box('.lit').top - box('.ref.small').bottom }
+        }, [en, zh])
+        expect(off.side).toBeLessThanOrEqual(0)
+        expect(off.clear).toBeGreaterThan(10)
+      }
+    }
+  })
+})
+
 describe('Bad connections', () => {
   test('a language that could not be saved is kept, and saved later', async () => {
     const page = await phone('ivy', '/settings')
@@ -833,7 +970,7 @@ describe('Developer console', () => {
 test('nothing runs off the side of a small phone, in either language', async () => {
   const small = { viewport: { width: 320, height: 640 } }
   await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
-    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
+    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['gabriel', '/'], ['gabriel', '/verse'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
       const page = await phone(who, path, { ...small, locale })
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)

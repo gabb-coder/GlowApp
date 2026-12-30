@@ -10,6 +10,7 @@ import MeetingForm from './screens/MeetingForm.jsx'
 import CellForm from './screens/CellForm.jsx'
 import Parent from './screens/Parent.jsx'
 import Settings from './screens/Settings.jsx'
+import Verse from './screens/Verse.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -43,6 +44,7 @@ function Inside() {
       <Route path="/cell/meeting" component={MeetingForm} />
       <Route path="/cell/details" component={CellForm} />
       <Route path="/settings" component={Settings} />
+      <Route path="/verse">{me.on('todays_verse') ? <Verse /> : <Redirect to="/" replace />}</Route>
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>

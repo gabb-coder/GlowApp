@@ -5,8 +5,9 @@ import sceneJoin from './art/scene-join.svg'
 import sceneHome from './art/scene-home.svg'
 import sceneCell from './art/scene-cell.svg'
 import sceneForm from './art/scene-form.svg'
+import sceneVerse from './art/scene-verse.svg'
 
-const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172] }
+const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse] }
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
 export const faceCount = faces.length
 
@@ -38,11 +39,18 @@ export const Face = ({ person, size = 36, label = false }) => (
   <img className="face" src={faces[((person?.avatar ?? 1) - 1) % faces.length]} width={size} height={size} alt={label ? person?.name ?? '' : ''} />
 )
 
+export const Lantern = ({ lit, width }) => (
+  <svg aria-hidden="true" width={width} viewBox="0 0 24 30">
+    <path d="M2 5 Q3 1 12 .8 Q21 1 22 5 L19.4 26 Q12 29.6 4.6 26 Z" fill={lit ? '#FFB94A' : 'none'} stroke={lit ? 'none' : '#8D9AC6'} strokeWidth="1.8" />
+    {lit && <ellipse cx="12" cy="25.6" rx="7" ry="2.2" fill="#FFF3CC" />}
+  </svg>
+)
+
 export function Screen({ scene, children }) {
   const [src, height] = scenes[scene]
   return (
-    <div className="screen">
-      <div className="scene" style={{ height: `calc(var(--top) + ${height}px)` }}><img src={src} alt="" /></div>
+    <div className={`screen ${scene === 'verse' ? 'verse-screen' : ''}`}>
+      <div className="scene" style={{ height: height ? `calc(var(--top) + ${height}px)` : '100%' }}><img src={src} alt="" /></div>
       {children}
     </div>
   )

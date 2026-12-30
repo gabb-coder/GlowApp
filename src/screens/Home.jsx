@@ -3,7 +3,8 @@ import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, partOfDay, time, today, weekday } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
-import { Day, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { useVerse } from '../lib/verse.js'
+import { Day, Face, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
 
 export default function Home() {
@@ -18,7 +19,7 @@ export default function Home() {
         </div>
         <Link href="/settings" className="round" aria-label={t('settings')}><Icon name="gear" size={24} /></Link>
       </header>
-      <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>
+      {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {showCell && <Week />}
@@ -31,6 +32,21 @@ export default function Home() {
       </main>
       <Nav />
     </Screen>
+  )
+}
+
+function TodaysVerse() {
+  const { t, language } = useApp()
+  const { verse, noList, days } = useVerse()
+  const shown = verse?.[language] ?? (noList ? { text: t('verse'), ref: t('verseRef') } : null)
+  return (
+    <Link href="/verse" className="verse">
+      <span className={shown?.long ? 'long' : undefined}>{shown?.text}</span>
+      <span>
+        {shown?.ref}
+        {days && <span className="days"><Lantern lit={days.total > 0} width={13} />{t(days.total > 1 ? 'daysMany' : days.total ? 'daysOne' : 'daysNone', { n: days.total })}</span>}
+      </span>
+    </Link>
   )
 }
 
