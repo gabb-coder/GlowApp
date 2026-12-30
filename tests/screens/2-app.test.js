@@ -1,22 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, test } from 'vitest'
 import { id, sql, world } from '../access/world.js'
-import { app, closePhones, emailedCode, phone, press, see, stored } from './browser.js'
+import { app, closePhones, phone, press, see, stored } from './browser.js'
 
 const { cells, codes, meetings } = world
 const YEAR = new Date().getFullYear()
 afterEach(closePhones)
 
-async function fillJoin(page, { code = codes.Lantern, year, name, email }) {
+async function fillJoin(page, { code = codes.Lantern, year, name, email, password = 'their-own-pass-1' }) {
   await page.getByLabel('Invite code').fill(code)
   await page.getByLabel('Year of birth').fill(String(year))
   await page.getByLabel('Name', { exact: true }).fill(name)
   if (email) await page.getByLabel('Email', { exact: true }).fill(email)
+  if (email) await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('checkbox').check()
-}
-async function typeCode(page, email) {
-  await page.getByLabel('8-digit code').fill(await emailedCode(email))
-  await press(page, 'Continue')
 }
 
 test('no secret key is in the built files', () => {
@@ -48,36 +45,19 @@ describe('Joining', () => {
     expect(await page.getByLabel("Parent or guardian's phone").count()).toBe(0)
     await fillJoin(page, { year: 2000, name: 'Ruth Lau', email: 'ruth@example.com' })
     await press(page, 'Create account')
-    // Opening the email app can close this one. Nothing typed is lost.
-    await see(page, 'ruth@example.com')
-    await page.reload()
-    await typeCode(page, 'ruth@example.com')
     await see(page, 'Your week')
     await see(page, 'Lantern cell')
-    expect(await page.evaluate(() => localStorage.getItem('glow.joining'))).toBeNull()
   })
 
   test('a wrong invite code lets nobody in, and can be put right', async () => {
     const page = await phone(null)
     await fillJoin(page, { code: 'LANTERN-WRONG1', year: 2000, name: 'Nathan', email: 'nathan@example.com' })
     await press(page, 'Create account')
-    await typeCode(page, 'nathan@example.com')
     await see(page, "That invite code doesn't work")
     expect(await sql(`select 1 from profiles p join auth.users u using (id) where u.email = 'nathan@example.com'`)).toEqual([])
     await page.getByLabel('Invite code').fill(codes.Lantern.toLowerCase())
     await press(page, 'Create account')
     await see(page, 'Your week')
-  })
-
-  test('a wrong emailed code is refused', async () => {
-    const page = await phone(null)
-    await press(page, 'Already joined? Sign in')
-    await page.getByLabel('Email', { exact: true }).fill('hannah@example.com')
-    await press(page, 'Email me a code')
-    await page.getByLabel('8-digit code').fill('00000000')
-    await press(page, 'Continue')
-    await see(page, 'That code is wrong or too old')
-    page.problems.length = 0 // the browser notes the refusal
   })
 
   test('under 18 stays locked on every page until the parent approves', async () => {
@@ -88,7 +68,6 @@ describe('Joining', () => {
     await see(teen, 'Enter your parent or guardian')
     await teen.getByLabel("Parent or guardian's phone").fill('012-999 8888')
     await press(teen, 'Ask my parent to approve')
-    await typeCode(teen, 'micah@example.com')
     await see(teen, 'Waiting for your parent')
     for (const path of ['/cell', '/console', '/cell/meeting']) {
       await teen.goto(app + path)
@@ -141,19 +120,14 @@ describe('Joining', () => {
     await see(parent, 'contact the youth team')
   })
 
-  test('details typed on a shared phone are forgotten after an hour, and the tick at once', async () => {
+  test('nothing typed is left on a shared phone, least of all a password', async () => {
     const page = await phone(null)
     await fillJoin(page, { year: YEAR - 14, name: 'Someone Young', email: 'young@example.com' })
-    await page.reload()
-    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Someone Young')
-    expect(await page.getByRole('checkbox').isChecked()).toBe(false)
-    await page.evaluate(() => {
-      const form = JSON.parse(localStorage.getItem('glow.joining'))
-      localStorage.setItem('glow.joining', JSON.stringify({ ...form, at: Date.now() - 61 * 60e3 }))
-    })
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/Young|young|pass/)
     await page.reload()
     expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('')
-    expect(await page.evaluate(() => localStorage.getItem('glow.joining'))).toBeNull()
+    expect(await page.getByLabel('Password', { exact: true }).inputValue()).toBe('')
+    expect(await page.getByRole('checkbox').isChecked()).toBe(false)
   })
 
   test('reading the privacy notice keeps the tick, and the screen can be read in either language', async () => {
@@ -170,28 +144,43 @@ describe('Joining', () => {
     expect(await page.getByRole('alert').filter({ hasText: /\S/ }).count()).toBe(0)
   })
 
-  test('leaving the code screen and coming back does not need another email', async () => {
+  test('a connection lost just after joining is not mistaken for not having joined', async () => {
     const page = await phone(null)
-    let sent = 0
-    await page.route('**/auth/v1/otp*', (route) => { if (route.request().method() === 'POST') sent += 1; return route.fallback() })
     await fillJoin(page, { year: 2000, name: 'Paul Seah', email: 'paul@example.com' })
-    await press(page, 'Create account')
-    await press(page, 'Use a different email')
-    await press(page, 'Create account')
-    await page.getByLabel('8-digit code').waitFor()
-    expect(sent).toBe(1)
-
-    // The connection drops after they have joined but before the app hears about them.
     let joined = false
     await page.route('**/rest/v1/rpc/join_with_invite*', (route) => { joined = true; return route.fallback() })
     await page.route('**/rest/v1/profiles*', (route) => (joined ? route.abort() : route.fallback()))
-    await typeCode(page, 'paul@example.com')
+    await press(page, 'Create account')
     await page.getByText('Check your connection').waitFor({ timeout: 20000 })
     expect(await page.getByText("You haven't joined yet").count()).toBe(0)
     await page.unroute('**/rest/v1/profiles*')
     await press(page, 'Create account')
     await see(page, 'Your week')
     page.problems.length = 0
+  })
+
+  test('a wrong password, a short one and an email in use are each explained', async () => {
+    const page = await phone(null)
+    await press(page, 'Already joined? Sign in')
+    await page.getByLabel('Email', { exact: true }).fill('joel@example.com')
+    await press(page, 'Sign in')
+    await see(page, 'Enter your password')
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password')
+    await press(page, 'Sign in')
+    await see(page, "That email and password don't match")
+    await press(page, 'New here? Join with a code')
+    expect(await page.getByText("don't match").count()).toBe(0)
+    await fillJoin(page, { year: 2000, name: 'Not Joel', email: 'joel@example.com', password: 'short' })
+    await press(page, 'Create account')
+    await see(page, 'Choose a password with 8 characters')
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password')
+    await press(page, 'Create account')
+    await see(page, 'This email already has an account')
+    const typed = page.getByLabel('Password', { exact: true })
+    expect(await typed.getAttribute('type')).toBe('password')
+    await press(page, 'Show Password')
+    expect(await typed.getAttribute('type')).toBe('text')
+    page.problems.length = 0 // the browser notes the refusals
   })
 
   test('someone turning 18 this year is not told they are under 18', async () => {
@@ -451,43 +440,61 @@ describe('Developer console', () => {
     expect(await level(page, 'gabriel').isDisabled()).toBe(true)
   })
 
-  test('making a developer takes a second developer', async () => {
-    const first = await phone('gabriel', '/console', wide)
-    await level(first, 'ivy').selectOption('developer')
-    await press(first, 'Ask')
-    await see(first, 'You asked to make ivy a developer')
-    const mine = first.locator('.asks', { hasText: 'ivy' })
-    expect(await mine.getByRole('button', { name: 'Approve' }).count()).toBe(0)
+  test('the owner makes a developer, and other developers cannot', async () => {
+    const mei = await phone('mei', '/console', wide)
+    await level(mei, 'ivy').waitFor()
+    expect(await level(mei, 'ivy').locator('option').allTextContents()).toEqual(['Member', 'Leader'])
+    expect(await level(mei, 'gabriel').isDisabled()).toBe(true)
+    expect(await level(mei, 'gabriel').locator('option:checked').textContent()).toBe('Owner')
+    await mei.getByRole('button', { name: 'Change access for gabriel' }).click()
+    await see(mei, 'Only the owner can change a developer.')
+    for (const name of ['Pause account', 'Make a password link']) expect(await mei.getByRole('button', { name }).count()).toBe(0)
+
+    const owner = await phone('gabriel', '/console', wide)
+    await level(owner, 'ivy').selectOption('developer')
     await stored(stands, [id('ivy')], [{ level: 'member', status: 'active' }])
-
-    const second = await phone('mei', '/console', wide)
-    await second.locator('.asks', { hasText: 'ivy' }).getByRole('button', { name: 'Approve' }).click()
-    await see(second, 'Approved ivy as a developer')
+    await press(owner, 'Yes, do it')
+    await see(owner, 'Made ivy a developer')
     await stored(stands, [id('ivy')], [{ level: 'developer', status: 'active' }])
-
-    await level(second, 'ivy').selectOption('member')
-    await see(second, 'Take developer access from ivy?')
-    await press(second, 'Yes, do it')
+    await level(owner, 'ivy').selectOption('member')
+    await see(owner, 'Take developer access from ivy?')
+    await see(owner, 'They become a member')
+    await press(owner, 'Yes, do it')
     await stored(stands, [id('ivy')], [{ level: 'member', status: 'active' }])
   })
 
-  test('answering a request that has ended does not blame the account, and clears it', async () => {
-    const [request] = await sql(`insert into developer_requests (person_id, requested_by) values ($1, $2) returning id`, [id('joel'), id('mei')])
-    const page = await phone('gabriel', '/console', wide)
-    const yes = page.getByRole('button', { name: 'Approve' })
-    await yes.waitFor()
-    await sql('delete from developer_requests where id = $1', [request.id])
-    await yes.click()
-    await see(page, "That didn't work")
-    await yes.waitFor({ state: 'detached' })
-    expect(await page.getByText('Only someone whose account is active').count()).toBe(0)
-    page.problems.length = 0 // the browser notes the refusal
+  test('a developer sends a password link, and the person signs in with the new password', async () => {
+    const page = await phone('mei', '/console', wide)
+    await page.getByRole('button', { name: 'Change access for daniel' }).click()
+    await press(page, 'Make a password link')
+    const href = decodeURIComponent(await page.getByRole('link', { name: 'WhatsApp' }).getAttribute('href'))
+    const path = `/password${href.match(/#[0-9a-f]{64}/)[0]}`
+    // Opened where someone else is signed in: it must end with Daniel, not with them.
+    const mine = await phone('hannah', path)
+    await see(mine, 'daniel@example.com')
+    await mine.getByLabel('New password').fill('short')
+    await press(mine, 'Save and sign in')
+    await see(mine, 'Choose a password with 8 characters')
+    await mine.getByLabel('New password').fill('daniel-new-pass-1')
+    await press(mine, 'Save and sign in')
+    await see(mine, 'Your week')
+    await see(mine, 'daniel')
+    expect(mine.url()).not.toContain('#')
+
+    const again = await phone(null, path)
+    await see(again, "This link doesn't work any more")
+    await again.goto(app)
+    await press(again, 'Already joined? Sign in')
+    await again.getByLabel('Email', { exact: true }).fill('daniel@example.com')
+    await again.getByLabel('Password', { exact: true }).fill('daniel-new-pass-1')
+    await press(again, 'Sign in')
+    await see(again, 'Your week')
   })
 
   test('says plainly why someone cannot be made a developer', async () => {
     const page = await phone('gabriel', '/console', wide)
     await level(page, 'pat').selectOption('developer')
-    await press(page, 'Ask')
+    await press(page, 'Yes, do it')
     await see(page, 'Only someone whose account is active')
     page.problems.length = 0 // the browser notes the refusal
   })
@@ -576,7 +583,7 @@ describe('Developer console', () => {
 test('nothing runs off the side of a small phone, in either language', async () => {
   const small = { viewport: { width: 320, height: 640 } }
   await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
-    for (const [who, path] of [[null, '/'], [null, '/privacy'], ['hannah', '/'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
+    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
       const page = await phone(who, path, { ...small, locale })
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)

@@ -33,10 +33,10 @@ describe('your own profile', () => {
   test.each([
     ['profiles', { name: 'x' }], ['person_details', { birth_year: 1990 }], ['leader_areas', { area: 'camp' }],
     ['parent_approvals', { answer: 'approved' }], ['invite_codes', { max_uses: 200 }],
-    ['developer_requests', { answer: 'approved' }], ['activity_log', { action: 'x' }],
+    ['owner', { person_id: '00000000-0000-0000-0000-000000000000' }], ['activity_log', { action: 'x' }],
   ])(
     'nobody can add to, change or delete from %s directly, not even a developer', async (table, change) => {
-      const key = ['person_details', 'parent_approvals'].includes(table) ? 'person_id' : 'id'
+      const key = ['person_details', 'parent_approvals', 'owner'].includes(table) ? 'person_id' : 'id'
       const all = () => sql(`select * from ${table} order by ${key}`)
       const before = await all()
       expect(before.length).toBeGreaterThan(0)
@@ -207,7 +207,7 @@ describe('"I\'m coming" replies', () => {
 describe('console actions', () => {
   const calls = {
     set_level: { p_person: id('hannah'), p_level: 'leader' },
-    request_developer: { p_person: id('hannah') },
+    create_password_link: { p_person: id('hannah') },
     give_leader_area: { p_person: id('esther'), p_area: 'worship' },
     take_leader_area: { p_person: id('esther'), p_area: 'camp' },
     move_to_cell: { p_person: id('hannah'), p_cell: cells.Cedar },
@@ -217,52 +217,66 @@ describe('console actions', () => {
     stop_invite_code: { p_code_id: '00000000-0000-0000-0000-000000000000' },
   }
   const everything = async () => [await sql('select * from profiles order by id'), await sql('select * from leader_areas order by id'),
-    await sql('select * from invite_codes order by id'), await sql('select * from developer_requests order by id')]
+    await sql('select * from invite_codes order by id'), await sql('select * from private.password_links order by person_id')]
   test.each(Object.entries(calls))('%s is refused for everyone but developers', async (fn, args) => {
     const before = await everything()
     for (const who of NOT_ALLOWED) await expectRefused(as(who).rpc(fn, args))
     expect(await everything()).toEqual(before)
   })
-  test('answering a developer request is refused for everyone but developers', async () => {
-    const [{ id: request }] = await sql(`select id from developer_requests where answer = 'waiting'`)
-    for (const who of NOT_ALLOWED) await expectRefused(as(who).rpc('answer_developer_request', { p_request: request, p_approve: true }))
-  })
-  test('making a developer takes a second developer', async () => {
-    const [{ id: request }] = await sql(`select id from developer_requests where answer = 'waiting'`)
-    await expectRefused(as('gabriel').rpc('set_level', { p_person: id('esther'), p_level: 'developer' }))
-    await expectRefused(as('gabriel').rpc('answer_developer_request', { p_request: request, p_approve: true }))
+  test('only the owner can make a developer, or take it away', async () => {
+    const set = (who, target, level) => as(who).rpc('set_level', { p_person: id(target), p_level: level })
+    for (const who of [...NOT_ALLOWED, 'mei']) await expectRefused(set(who, 'esther', 'developer'))
     expect((await person('esther')).level).toBe('leader')
-    await ok(as('mei').rpc('answer_developer_request', { p_request: request, p_approve: true }))
+    await ok(set('gabriel', 'esther', 'developer'))
     expect((await person('esther')).level).toBe('developer')
-  })
-  test('a request ends for good when the developer who made it is stepped down', async () => {
-    const request = await ok(as('esther').rpc('request_developer', { p_person: id('olive') }))
-    await ok(as('gabriel').rpc('set_level', { p_person: id('esther'), p_level: 'leader' }))
-    expect((await as('mei').rpc('answer_developer_request', { p_request: request, p_approve: true })).error).not.toBeNull()
-    expect((await person('olive')).level).toBe('member')
-    // Old areas do not come back by themselves.
+    // A developer sees everything, so the areas they led are dropped and do not come back by themselves.
     expect(await sql('select 1 from leader_areas where person_id = $1', [id('esther')])).toEqual([])
+    for (const level of ['member', 'leader']) await expectRefused(set('mei', 'esther', level))
+    expect((await person('esther')).level).toBe('developer')
+    await ok(set('gabriel', 'esther', 'leader'))
     await ok(as('gabriel').rpc('give_leader_area', { p_person: id('esther'), p_area: 'camp' }))
   })
-  test('one developer cannot get around the second by pausing and unpausing them', async () => {
-    const request = await ok(as('mei').rpc('request_developer', { p_person: id('olive') }))
-    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: true }))
-    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: false }))
-    expect((await as('gabriel').rpc('answer_developer_request', { p_request: request, p_approve: true })).error).not.toBeNull()
-    expect((await person('olive')).level).toBe('member')
+  test('another developer can still make leaders and members', async () => {
+    await ok(as('mei').rpc('set_level', { p_person: id('olive'), p_level: 'leader' }))
+    expect((await person('olive')).level).toBe('leader')
+    await ok(as('mei').rpc('set_level', { p_person: id('olive'), p_level: 'member' }))
   })
-  test('the set-up step stops at two developers, but still works if one is paused', async () => {
-    await expect(sql(`select private.appoint_first_developer('olive@example.com')`)).rejects.toThrow('already two')
-    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: true }))
-    await sql(`select private.appoint_first_developer('olive@example.com')`)
-    expect((await person('olive')).level).toBe('developer')
+  test('only the owner can pause, unpause or lock a developer', async () => {
+    await ok(as('gabriel').rpc('set_level', { p_person: id('olive'), p_level: 'developer' }))
+    const pause = (who, on) => as(who).rpc('set_paused', { p_person: id('olive'), p_paused: on })
+    const lock = { p_person: id('olive'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }
+    await expectRefused(pause('mei', true))
+    await expectRefused(as('mei').rpc('mark_under_18', lock))
+    expect(await person('olive')).toMatchObject({ level: 'developer', status: 'active' })
+    await ok(pause('gabriel', true))
+    await expectRefused(pause('mei', false))
+    expect((await person('olive')).status).toBe('paused')
+    await ok(pause('gabriel', false))
     await ok(as('gabriel').rpc('set_level', { p_person: id('olive'), p_level: 'member' }))
-    await ok(as('gabriel').rpc('set_paused', { p_person: id('mei'), p_paused: false }))
+    await sql(`update invite_codes set stopped_at = null where not for_owner`)
+    await sql(`insert into meeting_replies values ($1, $2, 'coming')`, [meetings.Cedar, id('olive')])
   })
-  test('the last developer cannot be removed', async () => {
-    await ok(as('gabriel').rpc('set_level', { p_person: id('mei'), p_level: 'member' }))
-    await expect(sql(`select private.require_another_developer($1)`, [id('gabriel')])).rejects.toThrow('last developer')
-    await sql(`select private.appoint_first_developer('mei@example.com')`)
+  test('someone who is not active cannot be made a developer', async () => {
+    for (const who of ['sam', 'pat']) {
+      expect((await as('gabriel').rpc('set_level', { p_person: id(who), p_level: 'developer' })).error.message).toContain('not active')
+    }
+  })
+  test('nobody can change the owner, not another developer and not the database itself', async () => {
+    const owner = id('gabriel')
+    const before = await everything()
+    for (const level of ['member', 'leader', 'developer']) await expectRefused(as('mei').rpc('set_level', { p_person: owner, p_level: level }))
+    await expectRefused(as('mei').rpc('set_paused', { p_person: owner, p_paused: true }))
+    await expectRefused(as('mei').rpc('mark_under_18', { p_person: owner, p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }))
+    await expectRefused(as('mei').rpc('create_password_link', { p_person: owner }))
+    await expect(sql(`update profiles set level = 'member' where id = $1`, [owner])).rejects.toThrow('owner')
+    await expect(sql(`update profiles set status = 'paused' where id = $1`, [owner])).rejects.toThrow('owner')
+    await expect(sql('delete from auth.users where id = $1', [owner])).rejects.toThrow('owner')
+    expect(await everything()).toEqual(before)
+  })
+  test('there is one owner, and the code that made them is dead', async () => {
+    await expect(sql('select private.make_owner_code()')).rejects.toThrow('already an owner')
+    await expect(sql('insert into owner (person_id) values ($1)', [id('mei')])).rejects.toThrow('owner_pkey')
+    expect(await sql('select uses, max_uses from invite_codes where for_owner')).toEqual([{ uses: 1, max_uses: 1 }])
   })
   test('a paused leader or developer loses everything at once', async () => {
     const pause = (who, on) => ok(as('gabriel').rpc('set_paused', { p_person: id(who), p_paused: on }))
@@ -280,8 +294,8 @@ describe('console actions', () => {
   })
   test('pausing someone stops the invite codes they could know', async () => {
     // Rachel was just paused and unpaused: Lantern's code is stopped, Cedar's went with Mei.
-    expect(await sql('select code from invite_codes where stopped_at is null')).toEqual([])
-    await sql('update invite_codes set stopped_at = null')
+    expect(await sql('select code from invite_codes where stopped_at is null and not for_owner')).toEqual([])
+    await sql('update invite_codes set stopped_at = null where not for_owner')
   })
   test('each action does what it says', async () => {
     const dev = as('gabriel')
@@ -302,7 +316,7 @@ describe('console actions', () => {
     expect(await sql('select 1 from meeting_replies where person_id = $1', [id('hannah')])).toEqual([])
     await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Lantern }))
   })
-  test('developers cannot change or pause themselves', async () => {
+  test('nobody can change or pause themselves, not even the owner', async () => {
     await expectRefused(as('gabriel').rpc('set_level', { p_person: id('gabriel'), p_level: 'member' }))
     await expectRefused(as('gabriel').rpc('set_paused', { p_person: id('gabriel'), p_paused: true }))
   })
@@ -329,8 +343,8 @@ describe('activity log', () => {
     const has = (action, actor) => expect(log.some((l) => l.action === action && l.actor_id === actor), action).toBe(true)
     has('joined', id('joel')); has('level_changed', id('gabriel')); has('area_given', id('gabriel'))
     has('meeting_made', id('rachel')); has('questions_changed', id('rachel')); has('feature_switched', id('gabriel'))
-    for (const action of ['developer_requested', 'paused', 'unpaused', 'moved_cell', 'area_taken', 'code_made', 'code_stopped']) has(action, id('gabriel'))
-    has('developer_approved', id('mei')); has('developer_declined', id('gabriel')); has('first_developer_appointed', null)
+    for (const action of ['owner_set', 'password_link_made', 'paused', 'unpaused', 'moved_cell', 'area_taken', 'code_made', 'code_stopped']) has(action, id('gabriel'))
+    has('level_changed', id('mei'))
     has('meeting_cancelled', id('rachel')); has('meeting_changed', id('rachel')); has('cell_changed', id('rachel'))
   })
   test('it cannot be changed, even with full database access', async () => {

@@ -26,6 +26,38 @@ begin
   end if;
 end $$;
 
+create function private.is_owner(p_person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.owner where person_id = p_person)
+$$;
+
+-- For changes to someone's access. Nobody changes themselves, nobody changes the owner,
+-- and only the owner changes another developer.
+create function private.require_can_change(p_person uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_developer();
+  if p_person = auth.uid() then
+    raise exception 'You cannot change yourself' using errcode = '42501';
+  end if;
+  if private.is_owner(p_person) or (not private.is_owner(auth.uid())
+      and exists (select 1 from public.profiles where id = p_person and level = 'developer')) then
+    raise exception 'Only the owner can change a developer' using errcode = '42501';
+  end if;
+end $$;
+
+-- Backstop: whatever code runs, the owner stays an active developer, so nobody can be locked out of deciding.
+create function private.keep_the_owner() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (new.level <> 'developer' or new.status <> 'active') and private.is_owner(new.id) then
+    raise exception 'The owner has to stay an active developer' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger keep_the_owner before update of level, status on public.profiles
+  for each row execute function private.keep_the_owner();
+
 -- Only a year is collected, so someone turning 18 this year may still be 17.
 -- They count as under 18 until the year they turn 19.
 create function private.may_be_under_18(p_birth_year int) returns boolean
@@ -47,17 +79,92 @@ language sql immutable set search_path = '' as $$
 $$;
 
 ------------------------------------------------------------------------------
--- Signing in is by emailed code only, so no account ever keeps a password.
--- Otherwise anyone who borrowed an open phone could set one and return later.
+-- Email and password
 ------------------------------------------------------------------------------
-create function private.no_passwords() returns trigger
-language plpgsql security definer set search_path = '' as $$
+-- The app sends no emails, so nobody can prove an address is theirs or get a reset by email.
+-- Without this, someone who borrows an open phone could change its password and keep the account.
+-- A new password always goes through a link, below.
+create function private.keep_sign_in() returns trigger
+language plpgsql set search_path = '' as $$
 begin
-  new.encrypted_password := null;
+  if session_user = 'supabase_auth_admin' and (new.email is distinct from old.email
+      or coalesce(new.email_change, '') <> coalesce(old.email_change, '')
+      or new.encrypted_password is distinct from old.encrypted_password) then
+    raise exception 'Ask for a new password link' using errcode = '42501';
+  end if;
   return new;
 end $$;
-create trigger no_passwords before insert or update of encrypted_password on auth.users
-  for each row execute function private.no_passwords();
+create trigger keep_sign_in before update on auth.users
+  for each row execute function private.keep_sign_in();
+
+-- An address typed wrongly, or taken by someone who never joined, must not block its real owner.
+-- Anyone may ask for this. It says nothing back, and can only remove a sign-in that never got in.
+create function public.free_unjoined_email(p_email text) returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.users u
+    where u.email = lower(btrim(p_email)) and u.created_at < now() - interval '1 hour'
+      and not exists (select 1 from public.profiles where id = u.id)
+$$;
+
+create function private.make_password_link(p_person uuid, p_made_by uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare token text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  delete from private.password_links where person_id = p_person;
+  insert into private.password_links (token_hash, person_id, made_by, expires_at)
+  values (extensions.digest(token, 'sha256'), p_person, p_made_by, now() + interval '1 day');
+  perform private.log('password_link_made', p_person);
+  return token;
+end $$;
+
+create function public.create_password_link(p_person uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_can_change(p_person);
+  return private.make_password_link(p_person, auth.uid());
+end $$;
+
+-- Works only while the person who made it could still make it.
+create function private.password_link_is_good(l private.password_links) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select l.expires_at > now() and (l.made_by is null or private.is_owner(l.made_by) or exists (
+    select 1 from public.profiles maker, public.profiles target
+    where maker.id = l.made_by and maker.status = 'active' and maker.level = 'developer'
+      and target.id = l.person_id and target.level <> 'developer'))
+$$;
+
+create function public.read_password_link(p_token text) returns table (name text, email text)
+language sql stable security definer set search_path = '' as $$
+  select p.name, u.email::text
+  from private.password_links l join public.profiles p on p.id = l.person_id join auth.users u on u.id = p.id
+  where l.token_hash = extensions.digest(p_token, 'sha256') and private.password_link_is_good(l)
+$$;
+
+-- Signs the person out everywhere, in case someone else had the old password.
+create function public.use_password_link(p_token text, p_password text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  who uuid;
+  maker uuid;
+begin
+  -- The sign-in service reads at most 72 bytes.
+  if p_password is null or length(p_password) < 8 or octet_length(p_password) > 72 then
+    raise exception 'Use 8 characters or more' using errcode = '22023';
+  end if;
+  delete from private.password_links l
+    where l.token_hash = extensions.digest(p_token, 'sha256') and private.password_link_is_good(l)
+    returning l.person_id, l.made_by into who, maker;
+  if who is null then
+    return false;
+  end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)), updated_at = now()
+    where id = who;
+  delete from auth.sessions where user_id = who;
+  -- Whoever holds the link has not signed in, so the entry has no actor.
+  insert into public.activity_log (action, person_id, details)
+  values ('password_changed', who, jsonb_build_object('link_made_by', maker));
+  return true;
+end $$;
 
 ------------------------------------------------------------------------------
 -- Joining
@@ -104,10 +211,14 @@ begin
     insert into private.invite_tries (user_id) values (me);
     return 'bad_code';
   end if;
+  if invite.for_owner and under_18 then
+    raise exception 'Check the year of birth: the owner has to be an adult' using errcode = '22023';
+  end if;
   update public.invite_codes set uses = uses + 1 where id = invite.id;
 
-  insert into public.profiles (id, name, language, avatar, status, cell_id)
+  insert into public.profiles (id, name, language, avatar, level, status, cell_id)
   values (me, btrim(p_name), p_language, 1 + floor(random() * 12)::int,
+    case when invite.for_owner then 'developer' else 'member' end::public.account_level,
     case when under_18 then 'waiting_for_parent' else 'active' end::public.account_status, invite.cell_id);
   insert into public.person_details (person_id, email, birth_year, consent_version)
   values (me, my_email, p_birth_year, p_consent_version);
@@ -116,6 +227,11 @@ begin
     values (me, private.tidy_phone(p_parent_phone));
   end if;
   perform private.log('joined', me, invite.cell_id, jsonb_build_object('invite', invite.id));
+  -- The table holds one row, so a second owner is refused and nothing above is kept.
+  if invite.for_owner then
+    insert into public.owner (person_id) values (me);
+    perform private.log('owner_set', me);
+  end if;
   return case when under_18 then 'waiting_for_parent' else 'joined' end;
 end $$;
 
@@ -193,7 +309,7 @@ language sql stable security definer set search_path = '' as $$
         where a.person_id = maker.id and a.area = 'cell' and a.cell_id = child.cell_id))))
 $$;
 
--- These two are the only things that work without signing in. The link is the key.
+-- These work without signing in. The link is the key.
 create function public.read_parent_link(p_token text)
 returns table (child_name text, cell_name text, cell_name_zh text)
 language sql stable security definer set search_path = '' as $$
@@ -260,7 +376,8 @@ create trigger keep_under_18s_locked before insert or update of status on public
   for each row execute function private.keep_under_18s_locked();
 
 ------------------------------------------------------------------------------
--- Developer console: levels, areas, cells, pausing
+-- Developer console: levels, areas, cells, pausing.
+-- Only the owner makes, steps down, pauses or locks a developer.
 ------------------------------------------------------------------------------
 -- Every way of losing areas goes through here, so each one is logged.
 create function private.take_all_areas(p_person uuid) returns void
@@ -272,101 +389,31 @@ begin
   end loop;
 end $$;
 
--- Stops the app being left with no developer. The lock makes two at once take turns.
-create function private.require_another_developer(p_person uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  perform pg_advisory_xact_lock(hashtextextended('developers', 0));
-  if not exists (select 1 from public.profiles
-    where level = 'developer' and status = 'active' and id <> p_person) then
-    raise exception 'This is the last developer' using errcode = '22023';
-  end if;
-end $$;
-
 create function public.set_level(p_person uuid, p_level public.account_level) returns void
 language plpgsql security definer set search_path = '' as $$
 declare before public.account_level;
 begin
-  perform private.require_developer();
-  if p_person = auth.uid() then
-    raise exception 'You cannot change your own level' using errcode = '42501';
-  end if;
-  if p_level = 'developer' then
-    raise exception 'A second developer has to approve this' using errcode = '42501';
-  end if;
+  -- Locked first, so two changes at once cannot slip past the check.
   select level into before from public.profiles where id = p_person for update;
-  if before is null then
+  perform private.require_can_change(p_person);
+  if before is null or p_level is null then
     raise exception 'No such person' using errcode = '22023';
   end if;
   if before = p_level then return; end if;
-  if before = 'developer' then
-    perform private.require_another_developer(p_person);
+  if p_level = 'developer' then
+    if not private.is_owner(auth.uid()) then
+      raise exception 'Only the owner can make a developer' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.profiles where id = p_person and status = 'active') then
+      raise exception 'This person is not active' using errcode = '22023';
+    end if;
   end if;
   update public.profiles set level = p_level where id = p_person;
-  if p_level = 'member' then
+  if p_level <> 'leader' then
     perform private.take_all_areas(p_person);
   end if;
   perform private.log('level_changed', p_person, null, jsonb_build_object('from', before, 'to', p_level));
 end $$;
-
-create function public.request_developer(p_person uuid) returns uuid
-language plpgsql security definer set search_path = '' as $$
-declare request_id uuid;
-begin
-  perform private.require_developer();
-  if not exists (select 1 from public.profiles
-    where id = p_person and status = 'active' and level <> 'developer') then
-    raise exception 'This person cannot be made a developer' using errcode = '22023';
-  end if;
-  insert into public.developer_requests (person_id, requested_by)
-  values (p_person, auth.uid()) returning id into request_id;
-  perform private.log('developer_requested', p_person);
-  return request_id;
-end $$;
-
-create function public.answer_developer_request(p_request uuid, p_approve boolean) returns void
-language plpgsql security definer set search_path = '' as $$
-declare r public.developer_requests;
-begin
-  perform private.require_developer();
-  select * into r from public.developer_requests where id = p_request and answer = 'waiting' for update;
-  if not found or p_approve is null then
-    raise exception 'No such request' using errcode = '22023';
-  end if;
-  if p_approve then
-    if r.requested_by = auth.uid() then
-      raise exception 'A second developer has to approve this' using errcode = '42501';
-    end if;
-    update public.profiles set level = 'developer' where id = r.person_id and status = 'active';
-    if not found then
-      raise exception 'This person is not active' using errcode = '22023';
-    end if;
-    perform private.take_all_areas(r.person_id);
-  end if;
-  update public.developer_requests
-    set answer = case when p_approve then 'approved' else 'declined' end,
-      answered_by = auth.uid(), answered_at = now()
-    where id = p_request;
-  perform private.log(case when p_approve then 'developer_approved' else 'developer_declined' end, r.person_id);
-end $$;
-
--- A request ends for good when the developer who made it is paused or stepped down.
--- Otherwise one developer could pause, unpause and approve, all alone.
-create function private.end_their_requests() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare who uuid;
-begin
-  if old.level = 'developer' and old.status = 'active' and (new.level <> 'developer' or new.status <> 'active') then
-    for who in update public.developer_requests
-        set answer = 'declined', answered_by = auth.uid(), answered_at = now()
-        where requested_by = new.id and answer = 'waiting' returning person_id loop
-      perform private.log('developer_declined', who);
-    end loop;
-  end if;
-  return new;
-end $$;
-create trigger end_their_requests after update of level, status on public.profiles
-  for each row execute function private.end_their_requests();
 
 create function public.give_leader_area(p_person uuid, p_area public.leader_area, p_cell uuid default null)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -415,18 +462,12 @@ declare
   who public.profiles;
   c public.invite_codes;
 begin
-  perform private.require_developer();
-  if p_person = auth.uid() then
-    raise exception 'You cannot pause yourself' using errcode = '42501';
-  end if;
   select * into who from public.profiles where id = p_person for update;
-  if not found or p_paused is null then
+  perform private.require_can_change(p_person);
+  if who.id is null or p_paused is null then
     raise exception 'No such person' using errcode = '22023';
   end if;
   if p_paused = (who.status = 'paused') then return; end if;
-  if p_paused and who.level = 'developer' then
-    perform private.require_another_developer(p_person);
-  end if;
   update public.profiles set status = case
       when p_paused then 'paused'
       when private.needs_parent(p_person) then 'waiting_for_parent'
@@ -449,22 +490,16 @@ create function public.mark_under_18(p_person uuid, p_birth_year int, p_parent_p
 language plpgsql security definer set search_path = '' as $$
 declare who public.profiles;
 begin
-  perform private.require_developer();
-  if p_person = auth.uid() then
-    raise exception 'You cannot change yourself' using errcode = '42501';
-  end if;
+  select * into who from public.profiles where id = p_person for update;
+  perform private.require_can_change(p_person);
   if p_birth_year is null or p_birth_year > extract(year from now()) or not private.may_be_under_18(p_birth_year) then
     raise exception 'Check the year of birth' using errcode = '22023';
   end if;
   if private.tidy_phone(p_parent_phone) = '' then
     raise exception 'Check the parent or guardian''s phone' using errcode = '22023';
   end if;
-  select * into who from public.profiles where id = p_person for update;
-  if not found or exists (select 1 from public.parent_approvals where person_id = p_person) then
+  if who.id is null or exists (select 1 from public.parent_approvals where person_id = p_person) then
     raise exception 'This person is already marked as under 18' using errcode = '22023';
-  end if;
-  if who.level = 'developer' then
-    perform private.require_another_developer(p_person);
   end if;
   update public.person_details set birth_year = p_birth_year where person_id = p_person;
   insert into public.parent_approvals (person_id, parent_phone) values (p_person, private.tidy_phone(p_parent_phone));
@@ -598,24 +633,34 @@ create trigger touch_reply before update on public.meeting_replies
   for each row execute function private.touch_reply();
 
 ------------------------------------------------------------------------------
--- First set-up. Run by hand in the Supabase dashboard; the app cannot call it.
--- Works only until there are two developers, then the two-person rule takes over.
+-- Run by hand in the Supabase dashboard. The app cannot call these.
 ------------------------------------------------------------------------------
-create function private.appoint_first_developer(p_email text) returns void
+-- The code that makes whoever joins with it the owner. Works once, for 7 days. A new one stops the last.
+-- Emails are not checked, so the owner is known by this secret code and not by an address.
+create function private.make_owner_code() returns text
+language plpgsql security definer set search_path = '' as $$
+declare made text;
+begin
+  if exists (select 1 from public.owner) then
+    raise exception 'There is already an owner';
+  end if;
+  update public.invite_codes set stopped_at = now() where for_owner and stopped_at is null;
+  made := 'OWNER-' || upper(encode(extensions.gen_random_bytes(8), 'hex'));
+  insert into public.invite_codes (code, max_uses, expires_at, for_owner)
+  values (made, 1, now() + interval '7 days', true);
+  return made;
+end $$;
+
+-- For the owner, who has nobody above them to make one. Add the result after /password# in the app's address.
+create function private.make_password_link_for(p_email text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare who uuid;
 begin
-  if (select count(*) from public.profiles where level = 'developer' and status = 'active') >= 2 then
-    raise exception 'There are already two developers';
-  end if;
-  update public.profiles p set level = 'developer' from public.person_details d
-    where d.person_id = p.id and lower(d.email) = lower(p_email) and p.status = 'active'
-    returning p.id into who;
+  select person_id into who from public.person_details where lower(email) = lower(btrim(p_email));
   if who is null then
-    raise exception 'Nobody active has that email';
+    raise exception 'Nobody has that email';
   end if;
-  perform private.take_all_areas(who);
-  perform private.log('first_developer_appointed', who);
+  return private.make_password_link(who, null);
 end $$;
 
 ------------------------------------------------------------------------------
@@ -625,12 +670,12 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function
   public.join_with_invite(text, text, int, text, text, text),
   public.create_parent_link(uuid), public.change_parent_phone(uuid, text),
-  public.set_level(uuid, public.account_level),
-  public.request_developer(uuid), public.answer_developer_request(uuid, boolean),
+  public.set_level(uuid, public.account_level), public.create_password_link(uuid),
   public.give_leader_area(uuid, public.leader_area, uuid),
   public.take_leader_area(uuid, public.leader_area, uuid),
   public.move_to_cell(uuid, uuid), public.set_paused(uuid, boolean), public.mark_under_18(uuid, int, text),
   public.create_invite_code(uuid, int, int), public.stop_invite_code(uuid)
   to authenticated;
-grant execute on function public.read_parent_link(text), public.answer_parent_link(text, boolean, text, text)
+grant execute on function public.read_parent_link(text), public.answer_parent_link(text, boolean, text, text),
+  public.free_unjoined_email(text), public.read_password_link(text), public.use_password_link(text, text)
   to anon, authenticated;

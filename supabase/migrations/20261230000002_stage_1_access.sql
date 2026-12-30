@@ -7,13 +7,14 @@ alter table public.person_details enable row level security;
 alter table public.leader_areas enable row level security;
 alter table public.parent_approvals enable row level security;
 alter table public.invite_codes enable row level security;
-alter table public.developer_requests enable row level security;
+alter table public.owner enable row level security;
 alter table public.cell_meetings enable row level security;
 alter table public.study_questions enable row level security;
 alter table public.meeting_replies enable row level security;
 alter table public.feature_switches enable row level security;
 alter table public.activity_log enable row level security;
 alter table private.parent_links enable row level security;
+alter table private.password_links enable row level security;
 alter table private.invite_tries enable row level security;
 
 revoke all on all tables in schema public from anon, authenticated;
@@ -110,9 +111,9 @@ create policy "leaders see their cell's codes" on public.invite_codes for select
 create policy "developers see codes" on public.invite_codes for select to authenticated
   using ((select private.is_developer()));
 
--- developer_requests, activity_log: developers only.
-grant select on public.developer_requests to authenticated;
-create policy "developers see requests" on public.developer_requests for select to authenticated
+-- owner, activity_log: developers only.
+grant select on public.owner to authenticated;
+create policy "developers see the owner" on public.owner for select to authenticated
   using ((select private.is_developer()));
 grant select on public.activity_log to authenticated;
 create policy "developers see the log" on public.activity_log for select to authenticated

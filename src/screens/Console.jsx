@@ -21,9 +21,7 @@ const LOG_PAGE = 8
 
 const run = (name, args) => ask(supabase.rpc(name, args))
 
-const lastDeveloper = (t) => (error) => (/last developer/.test(error.message) ? t('lastDeveloper') : '')
-const whyNotDeveloper = (t) => (error) => lastDeveloper(t)(error)
-  || (/cannot be made|not active/.test(error.message) ? t('needsActive') : error.code === '23505' ? t('alreadyAsked') : '')
+const whyNot = (t) => (error) => (/not active/.test(error.message) ? t('needsActive') : '')
 
 // Supabase returns at most 1,000 rows at a time, so ask again until there are no more.
 async function everyone() {
@@ -44,14 +42,17 @@ export default function Console() {
   const [section, setSection] = useState(location.hash.slice(1) || 'people')
   const [logSize, setLogSize] = useState(LOG_PAGE)
   const { data, error, reload } = useLoad(async () => {
-    const [people, cells, requests, codes, switches] = await Promise.all([
+    const [people, cells, owners, codes, switches] = await Promise.all([
       everyone(),
       ask(supabase.from('cells').select('*').order('name')),
-      ask(supabase.from('developer_requests').select('*').eq('answer', 'waiting')),
+      ask(supabase.from('owner').select('person_id')),
       ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
       ask(supabase.from('feature_switches').select('*')),
     ])
-    return { people, cells, requests, codes: codes.filter((c) => c.uses < c.max_uses), switches }
+    const owner = owners[0]?.person_id
+    // The owner always comes first.
+    people.sort((a, b) => (b.id === owner) - (a.id === owner))
+    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches }
   }, [])
   const log = useLoad(() => ask(supabase.from('activity_log').select('*').order('id', { ascending: false }).limit(logSize + 1)), [logSize])
   // Keep showing the shorter list while a longer one loads.
@@ -109,7 +110,7 @@ export default function Console() {
         </>}
       </main>
       {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'person' && person && <Person person={person} cells={data.cells} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
+      {open?.kind === 'person' && person && <Person person={person} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
       {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={refresh} onClose={() => setOpen(null)} />}
     </div>
   )
@@ -119,14 +120,12 @@ function People({ data, cellName, refresh, onOpen, children }) {
   const { t, language, me } = useApp()
   const [search, setSearch] = useState('')
   const [size, setSize] = useState(PAGE)
-  const answer = useAction(async (request, yes) => {
-    // Refresh either way: if it was already answered or cancelled, it goes from the screen.
-    try { await run('answer_developer_request', { p_request: request.id, p_approve: yes }) } finally { await refresh() }
-  }, whyNotDeveloper(t))
   const wanted = search.trim().toLowerCase()
   const found = data.people.filter((p) => `${p.name} ${p.person_details?.email}`.toLowerCase().includes(wanted))
   const shown = found.slice(0, size)
-  const nameOf = (id) => data.people.find((p) => p.id === id)?.name ?? t('someone')
+  // The database refuses these too. This only keeps people from trying.
+  const fixed = (p) => p.id === me.id || p.id === data.owner || (p.level === 'developer' && !me.isOwner)
+  const levels = (p) => LEVELS.filter((l) => l !== 'developer' || me.isOwner || p.level === 'developer')
 
   // Always asks first: one arrow key on this list picks the next level.
   const choose = (person, next) => next !== person.level && onOpen({ kind: 'level', id: person.id, level: next })
@@ -146,19 +145,6 @@ function People({ data, cellName, refresh, onOpen, children }) {
       </div>
     </div>
     <div className="wide">
-      {data.requests.map((r) => {
-        const mine = r.requested_by === me.id
-        return (
-          <section key={r.id} className="asks">
-            <span>{t(mine ? 'requestMine' : 'requestFor', { by: nameOf(r.requested_by), name: nameOf(r.person_id) })}</span>
-            <div>
-              {!mine && r.person_id !== me.id && <button type="button" className="button slim yes" disabled={answer.busy} onClick={() => answer.run(r, true)}>{t('approve')}</button>}
-              <button type="button" className="button slim white" disabled={answer.busy} onClick={() => answer.run(r, false)}>{t(mine ? 'cancel' : 'decline')}</button>
-            </div>
-          </section>
-        )
-      })}
-      <Problem>{answer.problem}</Problem>
       <section className="panel" aria-label={t('people')}>
         <div className="scroll">
           <table role="table">
@@ -172,8 +158,8 @@ function People({ data, cellName, refresh, onOpen, children }) {
                   <th scope="row" role="rowheader"><span className="person"><Face person={p} size={40} /><span><strong>{p.name}</strong><small>{p.person_details?.email}</small></span></span></th>
                   <td role="cell">
                     <span className={`level ${p.level}`}>
-                      <select aria-label={t('levelFor', { name: p.name })} value={p.level} disabled={p.id === me.id} onChange={(e) => choose(p, e.target.value)}>
-                        {LEVELS.map((l) => <option key={l} value={l}>{t(l)}</option>)}
+                      <select aria-label={t('levelFor', { name: p.name })} value={p.level} disabled={fixed(p)} onChange={(e) => choose(p, e.target.value)}>
+                        {levels(p).map((l) => <option key={l} value={l}>{t(p.id === data.owner ? 'owner' : l)}</option>)}
                       </select>
                       <Icon name="down" size={16} weight={2.4} />
                     </span>
@@ -249,29 +235,31 @@ function Level({ person, level, refresh, onClose }) {
   const title = up ? 'askDeveloperTitle' : down ? 'stepDownTitle' : level === 'leader' ? 'makeLeaderTitle' : 'makeMemberTitle'
   const text = up ? 'askDeveloper' : down ? 'stepDown' : level === 'leader' ? 'makeLeader' : 'makeMember'
   const go = useAction(async () => {
-    await (up ? run('request_developer', { p_person: person.id }) : run('set_level', { p_person: person.id, p_level: level }))
+    await run('set_level', { p_person: person.id, p_level: level })
     await refresh()
     onClose()
-  }, whyNotDeveloper(t))
+  }, whyNot(t))
   return (
     <Dialog title={t(title, { name: person.name })} onClose={onClose}>
-      <p>{t(text)}</p>
+      <p>{t(text, { level: t(level).toLowerCase() })}</p>
       <Problem>{go.problem}</Problem>
-      <button type="button" className={`button ${up || level === 'leader' && !down ? 'yes' : 'coral'}`} disabled={go.busy} onClick={go.run}>{t(up ? 'ask' : 'confirm')}</button>
+      <button type="button" className={`button ${up || level === 'leader' && !down ? 'yes' : 'coral'}`} disabled={go.busy} onClick={go.run}>{t('confirm')}</button>
     </Dialog>
   )
 }
 
-function Person({ person, cells, cellName, refresh, onClose }) {
+function Person({ person, owner, cells, cellName, refresh, onClose }) {
   const { t, me, reloadMe } = useApp()
   const self = person.id === me.id
+  // Only the owner changes a developer, and nobody changes the owner.
+  const locked = self || person.id === owner || (person.level === 'developer' && !me.isOwner)
   const [picked, setPicked] = useState(null)
   const cell = picked ?? person.cell_id ?? ''
   const act = useAction(async (name, args) => {
     await run(name, { p_person: person.id, ...args })
     await Promise.all([refresh(), self && reloadMe()])
     if (name === 'move_to_cell') setPicked(null)
-  }, lastDeveloper(t))
+  })
   const has = (area, cell = null) => person.leader_areas.some((a) => a.area === area && a.cell_id === cell)
   const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
   return (
@@ -295,9 +283,11 @@ function Person({ person, cells, cellName, refresh, onClose }) {
       {person.status === 'waiting_for_parent' && (
         <div className="divided"><span className="label">{t('waitingPeople')}</span><SendToParent plain person={person} approval={person.parent_approvals} reload={refresh} /></div>
       )}
-      {!self && person.status !== 'waiting_for_parent' && !person.parent_approvals && <MarkUnder18 person={person} refresh={refresh} />}
+      {!locked && person.status !== 'waiting_for_parent' && !person.parent_approvals && <MarkUnder18 person={person} refresh={refresh} />}
       <Problem>{act.problem}</Problem>
-      {!self && (
+      {!locked && <PasswordLink person={person} refresh={refresh} />}
+      {!self && locked && <p className="divided muted small">{t('ownerOnly')}</p>}
+      {!locked && (
         <div className="divided">
           {person.status !== 'paused' && <span className="muted small">{t('pauseHint')}</span>}
           <button type="button" className={`button ${person.status === 'paused' ? 'yes' : 'coral'}`} disabled={act.busy} onClick={() => act.run('set_paused', { p_paused: person.status !== 'paused' })}>
@@ -305,6 +295,31 @@ function Person({ person, cells, cellName, refresh, onClose }) {
         </div>
       )}
     </Dialog>
+  )
+}
+
+// There are no emails to reset a password with, so a developer passes on a link that works once.
+function PasswordLink({ person, refresh }) {
+  const { t } = useApp()
+  const [link, setLink] = useState('')
+  const make = useAction(async () => {
+    const token = await run('create_password_link', { p_person: person.id })
+    // After the # so the key in the link is never sent to the web host or its logs.
+    setLink(`${location.origin}/password#${token}`)
+    await refresh()
+  })
+  return (
+    <div className="divided">
+      <span className="label">{t('forgotPassword')}</span>
+      <span className="muted small">{t(link ? 'passwordLinkReady' : 'passwordLinkHint', { name: person.name })}</span>
+      {link ? (
+        <div className="two">
+          <Copy text={link} />
+          <a className="button slim green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(t('passwordMessage', { name: person.name, link }))}`}><Icon name="chat" />{t('whatsapp')}</a>
+        </div>
+      ) : <button type="button" className="button" disabled={make.busy} onClick={make.run}>{t('makePasswordLink')}</button>}
+      <Problem>{make.problem}</Problem>
+    </div>
   )
 }
 
@@ -317,7 +332,7 @@ function MarkUnder18({ person, refresh }) {
     if (!/^\d{4}$/.test(form.year) || year > thisYear || !mayBeUnder18(year)) return mark.setProblem(t('needUnder18Year', { year: thisYear - 18 }))
     await run('mark_under_18', { p_person: person.id, p_birth_year: year, p_parent_phone: form.phone })
     await refresh()
-  }, (error) => (error.code === '22023' && /phone/.test(error.message) ? t('badPhone') : lastDeveloper(t)(error)))
+  }, (error) => (error.code === '22023' && /phone/.test(error.message) ? t('badPhone') : ''))
   return (
     <details className="divided">
       <summary className="label">{t('markUnder18')}</summary>

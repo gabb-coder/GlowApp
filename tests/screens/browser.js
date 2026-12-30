@@ -59,15 +59,3 @@ export const press = (page, name) => page.getByRole('button', { name, exact: tru
 export async function stored(query, args, want) {
   await expect.poll(async () => sql(query, args), { timeout: 5000 }).toEqual(want)
 }
-
-export async function emailedCode(email) {
-  for (let i = 0; i < 60; i++) {
-    const found = await (await fetch(`http://127.0.0.1:54324/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json()
-    if (found.messages?.length) {
-      const mail = await (await fetch(`http://127.0.0.1:54324/api/v1/message/${found.messages[0].ID}`)).json()
-      return mail.Text.match(/\b\d{8}\b/)[0]
-    }
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  throw new Error(`No email for ${email}`)
-}

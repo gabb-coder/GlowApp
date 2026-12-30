@@ -42,6 +42,12 @@ create table public.profiles (
 );
 create index on public.profiles (cell_id);
 
+-- The one person who decides who is a developer. The first column lets only one row exist.
+create table public.owner (
+  only_one boolean primary key default true check (only_one),
+  person_id uuid not null unique references public.profiles (id) on delete restrict
+);
+
 create table public.person_details (
   person_id uuid primary key references public.profiles (id) on delete cascade,
   email text not null,
@@ -83,6 +89,16 @@ create table private.parent_links (
 create index on private.parent_links (person_id);
 create index on private.parent_links (made_by);
 
+-- For someone who forgot their password. The app sends no emails, so a developer passes the link on.
+create table private.password_links (
+  token_hash bytea primary key,
+  person_id uuid not null unique references public.profiles (id) on delete cascade,
+  -- Empty when it was made by hand in the Supabase dashboard.
+  made_by uuid references public.profiles (id) on delete cascade,
+  expires_at timestamptz not null
+);
+create index on private.password_links (made_by);
+
 create table public.invite_codes (
   id uuid primary key default gen_random_uuid(),
   code text not null unique check (code = upper(code)),
@@ -91,6 +107,8 @@ create table public.invite_codes (
   uses integer not null default 0 check (uses between 0 and max_uses),
   expires_at timestamptz not null,
   stopped_at timestamptz,
+  -- Whoever joins with this one becomes the owner. Only set-up can make one.
+  for_owner boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index on public.invite_codes (cell_id);
@@ -100,22 +118,6 @@ create table private.invite_tries (
   tried_at timestamptz not null default now()
 );
 create index on private.invite_tries (user_id, tried_at);
-
-create table public.developer_requests (
-  id uuid primary key default gen_random_uuid(),
-  person_id uuid not null references public.profiles (id) on delete cascade,
-  requested_by uuid not null references public.profiles (id) on delete cascade,
-  requested_at timestamptz not null default now(),
-  answer text not null default 'waiting' check (answer in ('waiting', 'approved', 'declined')),
-  answered_by uuid references public.profiles (id) on delete set null,
-  answered_at timestamptz,
-  -- Holds even if a function is wrong: approval is always a second person.
-  check (answer <> 'approved' or (answered_by <> requested_by and answered_by <> person_id)),
-  check (person_id <> requested_by)
-);
-create unique index one_waiting_request on public.developer_requests (person_id) where answer = 'waiting';
-create index on public.developer_requests (requested_by);
-create index on public.developer_requests (answered_by);
 
 create table public.cell_meetings (
   id uuid primary key default gen_random_uuid(),

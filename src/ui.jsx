@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
 import sceneJoin from './art/scene-join.svg'
@@ -71,6 +71,24 @@ export function Field({ label, hint, as: As = 'input', className = '', children,
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <As id={id} className={`input ${className}`} aria-describedby={hint ? `${id}h` : undefined} {...input}>{children}</As>
+      {hint && <span id={`${id}h`} className="muted small">{hint}</span>}
+    </div>
+  )
+}
+
+// With no email to reset it, seeing what was typed matters more than usual.
+export function Password({ label, hint, ...input }) {
+  const { t } = useApp()
+  const id = useId()
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <span className="password">
+        <input id={id} className="input" type={shown ? 'text' : 'password'} maxLength={72} autoCapitalize="none" autoCorrect="off" spellCheck="false"
+          aria-describedby={hint ? `${id}h` : undefined} {...input} />
+        <button type="button" className="link" aria-label={`${t(shown ? 'hide' : 'show')} ${t('password')}`} onClick={() => setShown(!shown)}>{t(shown ? 'hide' : 'show')}</button>
+      </span>
       {hint && <span id={`${id}h`} className="muted small">{hint}</span>}
     </div>
   )

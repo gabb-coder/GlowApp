@@ -1,42 +1,25 @@
-// Fills a fresh local Supabase with people, each signed in for real with an emailed code.
+// Fills a fresh local Supabase with people, each signed up for real with an email and password.
 import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-const MAIL = 'http://127.0.0.1:54324'
 const YEAR = new Date().getFullYear()
 
-async function signIn(url, key, email) {
+// Everyone signs up through the public door, as they would in the app.
+export const PASSWORD = 'their-own-pass-1'
+async function signUp(url, key, email) {
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
-  const sent = await client.auth.signInWithOtp({ email })
-  if (sent.error) throw sent.error
-  for (let i = 0; i < 50; i++) {
-    const found = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json()
-    if (found.messages?.length) {
-      const mail = await (await fetch(`${MAIL}/api/v1/message/${found.messages[0].ID}`)).json()
-      const token = mail.Text.match(/\b\d{8}\b/)[0]
-      const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email' })
-      if (error) throw error
-      return { client, id: data.user.id, token: data.session.access_token, session: data.session }
-    }
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  throw new Error(`No email arrived for ${email}`)
+  const { data, error } = await client.auth.signUp({ email, password: PASSWORD })
+  if (error) throw error
+  return { client, id: data.user.id, token: data.session.access_token, session: data.session }
 }
 
 export default async function setup({ provide }) {
   execFileSync('npx', ['supabase', 'db', 'reset'], { stdio: 'pipe' })
-  await fetch(`${MAIL}/api/v1/messages`, { method: 'DELETE' })
   const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { stdio: ['ignore', 'pipe', 'ignore'] }))
   const url = status.API_URL
   const key = status.PUBLISHABLE_KEY ?? status.ANON_KEY
-
-  // Someone plants a password on this email before its owner ever signs in.
-  const planted = createClient(url, key, { auth: { persistSession: false } })
-  await planted.auth.signUp({ email: 'planted@example.com', password: 'attacker-pass-1' })
-  await new Promise((r) => setTimeout(r, 1100)) // one email a second for each address
-  await fetch(`${MAIL}/api/v1/messages`, { method: 'DELETE' })
 
   const db = new pg.Client(DB)
   await db.connect()
@@ -53,7 +36,8 @@ export default async function setup({ provide }) {
 
   // key: [cell whose code they used, birth year]
   const joining = {
-    gabriel: ['Lantern', 1990], mei: ['Cedar', 1990], // developers
+    gabriel: ['Lantern', 1990], // the owner
+    mei: ['Cedar', 1990], // a developer the owner made
     rachel: ['Lantern', 1995], daniel: ['Cedar', 1995], // cell leaders
     esther: ['Cedar', 1995], // leads camp, not a cell
     joel: ['Lantern', 2000], hannah: ['Lantern', 2000], // members
@@ -62,22 +46,23 @@ export default async function setup({ provide }) {
     sam: ['Lantern', YEAR - 15], // waiting for a parent
   }
   const people = {}
-  await Promise.all([...Object.keys(joining), 'stranger', 'newcomer', 'teen', 'planted'].map(async (name) => {
-    people[name] = await signIn(url, key, `${name}@example.com`)
+  await Promise.all([...Object.keys(joining), 'stranger', 'newcomer', 'teen'].map(async (name) => {
+    people[name] = await signUp(url, key, `${name}@example.com`)
   }))
+  const ownerCode = await one('select private.make_owner_code()')
   for (const [name, [cell, birthYear]] of Object.entries(joining)) {
     const { data, error } = await people[name].client.rpc('join_with_invite', {
-      p_code: codes[cell], p_name: name, p_birth_year: birthYear, p_language: 'en',
+      p_code: name === 'gabriel' ? ownerCode : codes[cell], p_name: name, p_birth_year: birthYear, p_language: 'en',
       p_consent_version: 'test', p_parent_phone: name === 'sam' ? '012-345 6789' : null,
     })
     const want = name === 'sam' ? 'waiting_for_parent' : 'joined'
     if (error || data !== want) throw new Error(`${name} could not join: ${error?.message ?? data}`)
   }
 
-  await db.query(`select private.appoint_first_developer('gabriel@example.com')`)
-  await db.query(`select private.appoint_first_developer('mei@example.com')`)
   const dev = people.gabriel.client
   const must = async (call) => { const { data, error } = await call; if (error) throw error; return data }
+  await must(dev.rpc('move_to_cell', { p_person: people.gabriel.id, p_cell: cells.Lantern }))
+  await must(dev.rpc('set_level', { p_person: people.mei.id, p_level: 'developer' }))
   for (const [name, area, cell] of [['rachel', 'cell', 'Lantern'], ['daniel', 'cell', 'Cedar'], ['esther', 'camp', null]]) {
     await must(dev.rpc('set_level', { p_person: people[name].id, p_level: 'leader' }))
     await must(dev.rpc('give_leader_area', { p_person: people[name].id, p_area: area, p_cell: cells[cell] ?? null }))
@@ -103,12 +88,12 @@ export default async function setup({ provide }) {
   await must(people.olive.client.from('meeting_replies').insert({ meeting_id: meetings.Cedar, answer: 'coming' }))
   await must(people.ivy.client.from('meeting_replies').insert({ meeting_id: meetings.Cedar, answer: 'not_this_week' }))
 
-  // A waiting developer request, so that table is never empty either.
-  await must(dev.rpc('request_developer', { p_person: people.esther.id }))
+  // A password link, so that hidden table is never empty.
+  await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))
   await db.end()
 
   provide('world', {
-    url, key, db: DB, cells, codes, meetings,
+    url, key, db: DB, cells, codes, meetings, ownerCode, password: PASSWORD,
     people: Object.fromEntries(Object.entries(people).map(([n, p]) => [n, { id: p.id, token: p.token, session: p.session }])),
   })
 }

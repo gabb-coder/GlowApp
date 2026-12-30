@@ -13,6 +13,7 @@ Approved on 30 December 2026. Nothing here is live yet. The rules run and are te
 | Member | Their own cell. |
 | Leader | What a member gets, plus the areas in `leader_areas`. Leading camp gives nothing in a cell. |
 | Developer | The console and every cell. |
+| Owner | What a developer gets, and the only one who chooses developers. |
 
 ## Tables
 
@@ -23,7 +24,7 @@ Approved on 30 December 2026. Nothing here is live yet. The rules run and are te
 | `leader_areas` | Which areas a leader has: a cell, worship, quizzes, camp | Yourself and developers | Developers |
 | `parent_approvals` | Parent's phone, their answer, their name | That cell's leader until the parent says yes, and developers | Only the parent's link sets the answer |
 | `invite_codes` | Code, cell, uses, expiry | That cell's leader and developers | Developers |
-| `developer_requests` | Who asked to make whom a developer, and who approved | Developers | Developers |
+| `owner` | Who the owner is. It can only hold one person. | Developers | Nobody in the app |
 | `cells` | Name, place, WhatsApp link | Its members, its leader, developers | Its leader and developers. Only developers make one. |
 | `cell_meetings` | Time, place, passage | Same as its cell | Its leader and developers. Cancelled, never deleted. One at a time for each cell. |
 | `study_questions` | Questions in English and Chinese | Same as its cell | Its leader and developers |
@@ -31,7 +32,7 @@ Approved on 30 December 2026. Nothing here is live yet. The rules run and are te
 | `feature_switches` | The seven switches in the console | Active people | Developers |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
-Two more tables hold parent link fingerprints and wrong code tries. The app cannot reach them at all.
+Three more tables hold the fingerprints of parent links and password links, and wrong code tries. The app cannot reach them at all.
 
 There is no file storage in stage 1, because no stage 1 screen uploads anything. It stays closed until a later stage needs it.
 
@@ -44,15 +45,20 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 - If the parent says no, only a developer can ask again.
 - If a teen joined with an adult's year of birth, a developer can lock them. The same action cannot unlock anyone.
 
-**Developers**
-- Making a developer takes two: one asks, a different one approves. If the one who asked is paused or stepped down, the request ends.
-- One developer can step down or pause another, so a stolen account can be shut quickly. The last developer cannot be removed.
-- The first two are set by hand in the Supabase dashboard, because there is nobody to approve them yet.
+**The owner and developers**
+- There is one owner. Only the owner can make someone a developer, or take it away.
+- Only the owner can pause a developer, lock one as under 18, or make one a password link.
+- Nobody can change the owner in the app. The database also refuses to pause them, step them down or delete them.
+- Whoever joins with the owner code becomes the owner. The code is made in the Supabase dashboard, works once and lasts 7 days.
+- To hand over, make the new person a developer, then change `person_id` in the `owner` table in Supabase.
 
 **Codes and sign-in**
 - Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess.
 - Pausing someone also stops their cell's invite codes, so they cannot return with another email. A developer then makes a new one.
-- Sign-in is an 8-digit code by email. A link would open the browser instead of the app on an iPhone home screen.
+- Sign-in is an email and a password of at least 8 characters. Glow Gen sends no emails.
+- A developer can make a link that lets someone choose a new password. It works once, for a day, and signs them out everywhere else.
+- Nobody can change a password or email just because a phone was left signed in.
+- A sign-in that never joined is cleared after an hour if someone else needs that email.
 
 **Feature switches**
 - Switching off "Cell groups" makes the database hide it from everyone but developers, leaders included.
@@ -60,14 +66,19 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 
 ## What the app may ask the database to do
 
-Developers only: `set_level`, `request_developer`, `answer_developer_request`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
+Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
 
 A cell's leader or a developer: `create_parent_link`, `change_parent_phone`.
 
 Anyone signed in: `join_with_invite`. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
 
+Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`.
+
 ## Known limits
 
+- **Emails are not checked.** Someone with an invite code can join under an address that isn't theirs. Checking needs an email service.
+- **A developer could open a password link themselves** and use that member's account. The log records who made each link.
+- **After a new password, a phone already open can go on for up to an hour**, until its sign-in needs renewing.
 - **A leader could answer a parent link themselves.** The leader gets the link in order to send it on. The app refuses answers from anyone signed in with a Glow Gen account, but cannot stop a leader who signs out first. The log records who made each link. Only sending the link straight to the parent's phone closes this.
 - **A teen could give their own number as the parent's.** The app tells the leader to check the number before sending, but cannot check it itself.
 - **A no does not delete anything.** The teen's details and the parent's phone stay until someone removes them by hand in Supabase, so a developer can ask again.
@@ -78,13 +89,13 @@ Anyone signed in: `join_with_invite`. Anyone holding a parent link: `read_parent
 
 ## Before it goes live
 
-- Sign-in emails need an email sending service and a domain. Supabase's built-in email only reaches your own Supabase team.
-- `supabase/config.jsonc` is for local use. The live sign-in limits need checking on launch: 30 code checks per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
+- "Confirm email" has to be off in Supabase, or nobody can join.
+- `supabase/config.jsonc` is for local use. The live project allows 30 sign-ups and sign-ins per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
 - The privacy notice needs its wording from you.
 
 ## Running the tests
 
-Needs Docker. Everyone in the tests signs in with a real emailed code on a local Supabase.
+Needs Docker. Everyone in the tests signs up with an email and password on a local Supabase.
 
 ```bash
 npm install
@@ -94,7 +105,7 @@ npm run test:access
 
 ## Changed since approval
 
-Both came from reviewing the finished app.
-
+- **One owner chooses the developers.** Before, making a developer took two developers.
+- **Email and password instead of emailed codes**, because the app has no email service.
 - **Leaders lose sight of the parent's phone once the parent says yes.** They used to keep it, which did not match the privacy notice.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

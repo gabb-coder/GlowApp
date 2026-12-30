@@ -23,6 +23,9 @@ async function loadMe(userId) {
   const me = profiles[0]
   me.isDeveloper = me.level === 'developer'
   me.leads = me.level === 'leader' ? areas.filter((a) => a.area === 'cell').map((a) => a.cell_id) : []
+  // The database shows this to developers only.
+  const [owner] = me.isDeveloper ? await ask(supabase.from('owner').select('person_id')) : []
+  me.isOwner = me.isDeveloper && owner?.person_id === me.id
   me.on = (key) => me.isDeveloper || switches.some((s) => s.key === key && s.is_on)
   return me
 }

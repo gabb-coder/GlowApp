@@ -19,7 +19,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-`db:start` prints the address and the publishable key for `.env.local`. Emails sent on your computer arrive at <http://127.0.0.1:54324>.
+`db:start` prints the address and the publishable key for `.env.local`.
 
 ## Test it
 
@@ -35,29 +35,32 @@ This **empties the database on your computer** and fills it with test people. It
 ## Put it live
 
 1. **Database.** Create a Supabase project in Singapore, then run `npx supabase link` and `npx supabase db push`.
-2. **Sign-in email.** In Supabase, under Authentication:
-   - Connect your own email sending service. The built-in one only sends a few emails an hour.
-   - Use `supabase/templates/code.html` for both the "Confirm signup" and "Magic Link" emails.
-   - Set the code length to 8 and its life to 3600 seconds.
-   - Leave "Confirm email" on.
+2. **Sign-in.** Glow Gen sends no emails. In Supabase, under Authentication, Sign In / Providers, Email:
+   - Switch "Confirm email" off. While it is on, nobody can join.
+   - Set the minimum password length to 8.
 3. **Website.** Import this repository into Vercel. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
    Only the publishable key goes here. The build stops if it is given a secret one.
-4. **First cell and code.** In the Supabase SQL editor:
+4. **The owner.** In the Supabase SQL editor:
 
    ```sql
-   insert into cells (name, name_zh) values ('Lantern', '灯笼');
-   select private.make_code((select id from cells where name = 'Lantern'), 20, 30);
+   select private.make_owner_code();
    ```
 
-5. **First two developers.** Both join in the app with that code. Then, once for each:
+   Whoever joins with this code becomes the owner, so treat it like a password. It works once, for 7 days.
+   The owner then adds cells, makes invite codes and chooses developers, all in the developer console.
 
-   ```sql
-   select private.appoint_first_developer('their-email@example.com');
-   ```
+## Forgotten passwords
 
-   After that, a new developer always needs a second developer to approve.
+A developer opens the person in the console and makes a password link to send them. Only the owner can do this for a developer.
+If the owner forgets theirs, run this in the Supabase SQL editor, then open `/password#` followed by the result in the app:
 
-Before anyone under 18 joins, replace the draft privacy notice in `src/text/en.js` and `src/text/zh.js`,
+```sql
+select private.make_password_link_for('their-email@example.com');
+```
+
+## Before under-18s join
+
+Replace the draft privacy notice in `src/text/en.js` and `src/text/zh.js`,
 and change the version in `src/lib/consent.js`.
 
 ## Where things are

@@ -209,7 +209,7 @@
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -236,7 +236,8 @@
       // Number of sessions that can be refreshed in a 5 minute interval per IP address.
       "token_refresh": 150,
       // Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-      "sign_in_sign_ups": 30,
+      // High here so the tests can sign many people in. The live project starts at 30.
+      "sign_in_sign_ups": 1000,
       // Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
       "token_verifications": 30,
       // Number of Web3 logins that can be made in a 5 minute interval per IP address.
@@ -257,8 +258,8 @@
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
-      // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": true,
+      // Off, because Glow Gen sends no emails. The live project needs the same setting.
+      "enable_confirmations": false,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
@@ -281,19 +282,6 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
-
-      // The app signs in with a typed code, not a link: on iPhone a link opens
-      // the browser instead of the app on the home screen.
-      "template": {
-        "confirmation": {
-          "subject": "Your Glow Gen code / Glow Gen 验证码",
-          "content_path": "./supabase/templates/code.html"
-        },
-        "magic_link": {
-          "subject": "Your Glow Gen code / Glow Gen 验证码",
-          "content_path": "./supabase/templates/code.html"
-        }
-      },
 
       // Uncomment to customize notification email template
       // "notification": {

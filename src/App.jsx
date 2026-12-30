@@ -10,6 +10,7 @@ import MeetingForm from './screens/MeetingForm.jsx'
 import CellForm from './screens/CellForm.jsx'
 import Parent from './screens/Parent.jsx'
 import Privacy from './screens/Privacy.jsx'
+import NewPassword from './screens/NewPassword.jsx'
 
 const Console = lazy(() => import('./screens/Console.jsx'))
 
@@ -51,6 +52,7 @@ export default function App() {
     <AppProvider>
       <Safe><Switch>
         <Route path="/parent" component={Parent} />
+        <Route path="/password" component={NewPassword} />
         <Route path="/privacy" component={Privacy} />
         <Route component={Inside} />
       </Switch></Safe>

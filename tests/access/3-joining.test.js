@@ -1,6 +1,5 @@
 // Invite codes, and the lock on under-18s.
 import { describe, expect, test } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
 
 const YEAR = new Date().getFullYear()
@@ -10,22 +9,6 @@ const join = (who, more = {}) => as(who).rpc('join_with_invite', {
 const status = async (who) => (await sql('select status from profiles where id = $1', [id(who)]))[0]?.status
 const approve = (token, yes = true, who = 'nobody') => as(who).rpc('answer_parent_link', {
   p_token: token, p_approve: yes, p_parent_name: 'Mrs Tan', p_consent_version: 'test',
-})
-
-describe('signing in', () => {
-  const fresh = () => createClient(world.url, world.key, { auth: { persistSession: false, autoRefreshToken: false } })
-  test('a password planted on someone\'s email does not work after they sign in', async () => {
-    const { data, error } = await fresh().auth.signInWithPassword({ email: 'planted@example.com', password: 'attacker-pass-1' })
-    expect(error).not.toBeNull()
-    expect(data.session).toBeNull()
-  })
-  test('nobody can keep a password, even by setting one while signed in', async () => {
-    const session = createClient(world.url, world.key, { auth: { persistSession: false, autoRefreshToken: false } })
-    await session.auth.setSession({ access_token: world.people.planted.token, refresh_token: 'unused' })
-    await session.auth.updateUser({ password: 'left-behind-1' })
-    expect((await fresh().auth.signInWithPassword({ email: 'planted@example.com', password: 'left-behind-1' })).error).not.toBeNull()
-    expect(await sql('select email from auth.users where encrypted_password is not null')).toEqual([])
-  })
 })
 
 describe('invite codes', () => {
