@@ -8,6 +8,7 @@ import sceneForm from './art/scene-form.svg'
 
 const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172] }
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
+export const faceCount = faces.length
 
 const paths = {
   home: 'M4 11.2 L12 4.5 L20 11.2 V18.4 A1.6 1.6 0 0 1 18.4 20 H14.6 V15 A2.6 2.6 0 0 0 9.4 15 V20 H5.6 A1.6 1.6 0 0 1 4 18.4 Z',
@@ -21,6 +22,11 @@ const paths = {
   down: 'M6 9.5 L12 15.5 L18 9.5',
   next: 'M9.5 5.5 L16 12 L9.5 18.5',
   back: 'M14.5 5.5 L8 12 L14.5 18.5',
+  gear: 'M10.2 5.3 L10.4 2.9 L13.6 2.9 L13.8 5.3 L15.5 6 L17.3 4.5 L19.5 6.7 L18 8.5 L18.7 10.2 L21.1 10.4 L21.1 13.6 L18.7 13.8 L18 15.5 L19.5 17.3 L17.3 19.5 L15.5 18 L13.8 18.7 L13.6 21.1 L10.4 21.1 L10.2 18.7 L8.5 18 L6.7 19.5 L4.5 17.3 L6 15.5 L5.3 13.8 L2.9 13.6 L2.9 10.4 L5.3 10.2 L6 8.5 L4.5 6.7 L6.7 4.5 L8.5 6 Z M9.2 12 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0',
+  globe: 'M4 12 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M4 12 H20 M12 4 C8.4 8 8.4 16 12 20 C15.6 16 15.6 8 12 4 Z',
+  phone: 'M8.6 3.5 H15.4 A1.8 1.8 0 0 1 17.2 5.3 V18.7 A1.8 1.8 0 0 1 15.4 20.5 H8.6 A1.8 1.8 0 0 1 6.8 18.7 V5.3 A1.8 1.8 0 0 1 8.6 3.5 Z M11 17.4 H13',
+  lock: 'M7 10.8 H17 A1.8 1.8 0 0 1 18.8 12.6 V18.2 A1.8 1.8 0 0 1 17 20 H7 A1.8 1.8 0 0 1 5.2 18.2 V12.6 A1.8 1.8 0 0 1 7 10.8 Z M8.2 10.8 V7.8 A3.8 3.8 0 0 1 15.8 7.8 V10.8',
+  leave: 'M13.5 4.5 H7 A1.8 1.8 0 0 0 5.2 6.3 V17.7 A1.8 1.8 0 0 0 7 19.5 H13.5 M10.5 12 H20 M16.6 8.4 L20 12 L16.6 15.6',
   cross: 'M7 7 L17 17 M17 7 L7 17',
 }
 export const Icon = ({ name, size = 20, weight = 1.9 }) => (
@@ -55,10 +61,10 @@ export function Nav() {
   )
 }
 
-export function Languages() {
+export function Languages({ light = false }) {
   const { t, language, setLanguage } = useApp()
   return (
-    <div className="languages" role="group" aria-label={t('language')}>
+    <div className={`languages ${light ? 'light' : ''}`} role="group" aria-label={t('language')}>
       <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
       <button type="button" lang="zh-Hans" aria-pressed={language !== 'en'} onClick={() => setLanguage('zh-Hans')}>中文</button>
     </div>
@@ -87,7 +93,7 @@ export function Password({ label, hint, ...input }) {
       <span className="password">
         <input id={id} className="input" type={shown ? 'text' : 'password'} maxLength={72} autoCapitalize="none" autoCorrect="off" spellCheck="false"
           aria-describedby={hint ? `${id}h` : undefined} {...input} />
-        <button type="button" className="link" aria-label={`${t(shown ? 'hide' : 'show')} ${t('password')}`} onClick={() => setShown(!shown)}>{t(shown ? 'hide' : 'show')}</button>
+        <button type="button" className="link" aria-label={`${t(shown ? 'hide' : 'show')} ${label}`} onClick={() => setShown(!shown)}>{t(shown ? 'hide' : 'show')}</button>
       </span>
       {hint && <span id={`${id}h`} className="muted small">{hint}</span>}
     </div>

@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
+import { joinWith } from './guess.js'
 
 const fresh = () => createClient(world.url, world.key, { auth: { persistSession: false, autoRefreshToken: false } })
 const signIn = (email, password) => fresh().auth.signInWithPassword({ email, password })
@@ -43,7 +44,7 @@ describe('signing in', () => {
     expect(await stored('squatted@example.com')).toBeUndefined()
     for (const who of ['joel', 'sam', 'pat']) expect(await stored(`${who}@example.com`)).toBeDefined()
     // Whoever was signed in with it has nothing left to join with.
-    await expectRefused(made.rpc('join_with_invite', { p_code: world.codes.Lantern, p_name: 'x', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
+    await expectRefused(joinWith(made, { p_code: world.codes.Lantern, p_name: 'x', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
   })
 })
 
@@ -126,11 +127,13 @@ test('an owner code needs an adult, and a new one stops the last', async () => {
         first := private.make_owner_code();
         second := private.make_owner_code();
         perform set_config('request.jwt.claims', '{"sub":"${id('stranger')}"}', true);
-        if exists (select 1 from private.invite_tries where user_id = '${id('stranger')}') then
-          delete from private.invite_tries where user_id = '${id('stranger')}';
+        if exists (select 1 from private.guesses where user_id = '${id('stranger')}') then
+          delete from private.guesses where user_id = '${id('stranger')}';
         end if;
+        perform public.note_guess('invite', first);
         answer := public.join_with_invite(first, 'x', 1990, 'en', 'test');
         if answer <> 'bad_code' then raise exception 'an old owner code still works'; end if;
+        perform public.note_guess('invite', second);
         begin
           perform public.join_with_invite(second, 'x', extract(year from now())::int - 16, 'en', 'test', '0123456789');
           raise exception 'a child became the owner';

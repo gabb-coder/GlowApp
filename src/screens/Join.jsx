@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
-import { ask, supabase } from '../lib/supabase.js'
+import { ask, noteGuess, supabase } from '../lib/supabase.js'
 import { mayBeUnder18 } from '../lib/dates.js'
 import { CONSENT_VERSION } from '../lib/consent.js'
 import { passwordFits } from '../lib/password.js'
@@ -70,7 +70,7 @@ export default function Join() {
   }
 
   const finish = async () => {
-    const answer = await ask(supabase.rpc('join_with_invite', {
+    const answer = !await noteGuess('invite', form.code) ? 'too_many_tries' : await ask(supabase.rpc('join_with_invite', {
       p_code: form.code, p_name: form.name, p_birth_year: year, p_language: language,
       p_consent_version: CONSENT_VERSION, p_parent_phone: under18 ? form.phone : null,
     }))

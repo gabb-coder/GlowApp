@@ -1,6 +1,6 @@
 # Stage 1 database: tables and access rules
 
-Approved on 30 December 2026. Nothing here is live yet. The rules run and are tested on a local copy of Supabase.
+Approved on 30 December 2026. The four files in `supabase/migrations` are live, so never edit them: add a new one instead. The rules are tested on a local copy of Supabase.
 
 ## Who is who
 
@@ -19,7 +19,7 @@ Approved on 30 December 2026. Nothing here is live yet. The rules run and are te
 
 | Table | Holds | Who sees it | Who changes it |
 | --- | --- | --- | --- |
-| `profiles` | Name, language, avatar, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language only. Everything else goes through the console actions below. |
+| `profiles` | Name, language, avatar, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language, name and picture. Everything else goes through the console actions below. |
 | `person_details` | Email, year of birth, privacy consent | Yourself and developers | Nobody directly |
 | `leader_areas` | Which areas a leader has: a cell, worship, quizzes, camp | Yourself and developers | Developers |
 | `parent_approvals` | Parent's phone, their answer, their name | That cell's leader until the parent says yes, and developers | Only the parent's link sets the answer |
@@ -32,7 +32,7 @@ Approved on 30 December 2026. Nothing here is live yet. The rules run and are te
 | `feature_switches` | The seven switches in the console | Active people | Developers |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
-Three more tables hold the fingerprints of parent links and password links, and wrong code tries. The app cannot reach them at all.
+Three more tables hold the fingerprints of parent links and password links, and of recent guesses at a code or password. The app cannot reach them at all.
 
 There is no file storage in stage 1, because no stage 1 screen uploads anything. It stays closed until a later stage needs it.
 
@@ -57,6 +57,7 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 - Pausing someone also stops every invite code they could have seen, so they cannot return with another email. That is the codes for any cell they were ever in or led, and every code if they were ever a developer. A developer then makes new ones.
 - Sign-in is an email and a password of at least 8 characters. Glow Gen sends no emails.
 - A developer can make a link that lets someone choose a new password. It works once, for a day, and signs them out everywhere else.
+- Changing your password in Settings needs the current one, with five wrong tries an hour. It signs you out everywhere else.
 - Nobody can change a password or email just because a phone was left signed in.
 - A sign-in that never joined is cleared after an hour if someone else needs that email.
 
@@ -70,7 +71,9 @@ Developers only, with the limits above: `set_level`, `create_password_link`, `gi
 
 A cell's leader or a developer: `create_parent_link`, `change_parent_phone`.
 
-Anyone signed in: `join_with_invite`. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`.
+
+Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
 
 Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`.
 
@@ -79,6 +82,7 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **Emails are not checked.** Someone with an invite code can join under an address that isn't theirs. Checking needs an email service.
 - **A developer could open a password link themselves** and use that member's account. The log records who made each link.
 - **After a new password, a phone already open can go on for up to an hour**, until its sign-in needs renewing.
+- **The five tries an hour cover the app.** Someone technical holding a signed-in phone could also test passwords against Supabase's sign-in service, which has its own limit for each network. "Secure password change" in Supabase makes this harder.
 - **A leader could answer a parent link themselves.** The leader gets the link in order to send it on. The app refuses answers from anyone signed in with a Glow Gen account, but cannot stop a leader who signs out first. The log records who made each link. Only sending the link straight to the parent's phone closes this.
 - **A teen could give their own number as the parent's.** The app tells the leader to check the number before sending, but cannot check it itself.
 - **A no does not delete anything.** The teen's details and the parent's phone stay until someone removes them by hand in Supabase, so a developer can ask again.
@@ -87,9 +91,10 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
-## Before it goes live
+## Settings in Supabase
 
-- "Confirm email" has to be off in Supabase, or nobody can join.
+- "Confirm email" has to be off, or nobody can join.
+- "Secure password change" should be on.
 - `supabase/config.jsonc` is for local use. The live project allows 30 sign-ups and sign-ins per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
 - The privacy notice needs its wording from you.
 
@@ -108,4 +113,6 @@ npm run test:access
 - **One owner chooses the developers.** Before, making a developer took two developers.
 - **Email and password instead of emailed codes**, because the app has no email service.
 - **Leaders lose sight of the parent's phone once the parent says yes.** They used to keep it, which did not match the privacy notice.
+- **Guesses are counted before they are checked.** Before, a specially made request could try a code without it being counted.
+- **Settings.** People can change their own name, picture and password. The log notes a new name, but not what it was, because log entries can never be removed.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

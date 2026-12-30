@@ -1,9 +1,10 @@
 // Invite codes, and the lock on under-18s.
 import { describe, expect, test } from 'vitest'
 import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
+import { joinWith } from './guess.js'
 
 const YEAR = new Date().getFullYear()
-const join = (who, more = {}) => as(who).rpc('join_with_invite', {
+const join = (who, more = {}) => joinWith(as(who), {
   p_code: world.codes.Lantern, p_name: who, p_birth_year: 2000, p_language: 'en', p_consent_version: 'test', ...more,
 })
 const status = async (who) => (await sql('select status from profiles where id = $1', [id(who)]))[0]?.status
@@ -12,7 +13,10 @@ const approve = (token, yes = true, who = 'nobody') => as(who).rpc('answer_paren
 })
 
 describe('invite codes', () => {
-  test('without signing in, nobody can join', async () => expectRefused(join('nobody')))
+  test('without signing in, nobody can join', async () => {
+    await expectRefused(join('nobody'))
+    await expectRefused(as('nobody').rpc('join_with_invite', { p_code: world.codes.Lantern, p_name: 'x', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
+  })
   test('stopped, expired, used-up and made-up codes all give the same answer', async () => {
     const made = async (change) => {
       const [{ code }] = await sql('select private.make_code($1, 1, 30) as code', [world.cells.Lantern])
@@ -27,6 +31,9 @@ describe('invite codes', () => {
   test('after five wrong tries in an hour, even a good code is refused', async () => {
     expect(await ok(join('stranger', { p_code: 'NOPE' }))).toBe('bad_code')
     expect(await ok(join('stranger'))).toBe('too_many_tries')
+    expect(await status('stranger')).toBeUndefined()
+    // Leaving out the counting step does not help.
+    await expectRefused(as('stranger').rpc('join_with_invite', { p_code: world.codes.Lantern, p_name: 'x', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
     expect(await status('stranger')).toBeUndefined()
   })
   test('a code cannot be used past its limit, and nobody can join twice', async () => {

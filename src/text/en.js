@@ -2,7 +2,7 @@ export default {
   // Shared
   loading: 'Loading…',
   save: 'Save', saving: 'Saving…', cancel: 'Cancel', close: 'Close', back: 'Back', change: 'Change',
-  tryAgain: 'Try again', signOut: 'Sign out', optional: 'optional',
+  tryAgain: 'Try again', signOut: 'Sign out', signingOut: 'Signing out…', optional: 'optional',
   failed: "That didn't work. Check your connection and try again.",
   refused: "That didn't work. Close this and try again.",
   notAllowed: "You don't have access to do that any more. Close the app and open it again.",
@@ -49,7 +49,15 @@ export default {
   verse: 'For where two or three are gathered together in my name, there I am in the middle of them.', verseRef: 'Matthew 18:20',
   yourWeek: 'Your week', noMeeting: 'No meeting planned yet', noMeetingHint: "Your leader hasn't added the next one.",
   noCell: "You're not in a cell yet", noCellHint: 'Ask a leader to get you added to one.',
-  console: 'Developer console', consoleHint: 'People and features', account: 'Your account',
+  console: 'Developer console', consoleHint: 'People and features',
+
+  // Settings
+  settings: 'Settings', changeName: 'Change name', changePicture: 'Change picture', picture: 'Picture {n}',
+  nameSeen: 'People in your cell see this name.',
+  addToHome: 'Add to home screen', addIphone: 'In Safari, tap Share, then "Add to Home Screen".', addAndroid: 'In Chrome, open the menu at the top right, then tap "Add to Home screen" or "Install app".',
+  changePassword: 'Change password', currentPassword: 'Current password', wrongCurrent: "That isn't your current password. Check it and try again.",
+  passwordChanged: 'Your password is changed. Any other phone or computer is signed out within an hour.',
+  signOutOthers: 'Sign out everywhere else', signOutOthersHint: 'You stay signed in here. Any other phone or computer is signed out within an hour.', signedOutOthers: 'Done. Any other phone or computer is signed out within an hour.',
 
   // Cell
   coming: "I'm coming", youAreComing: "You're coming", notThisWeek: 'Not this week',
@@ -134,7 +142,7 @@ export default {
   log_joined: '{person} joined', log_parent_link_made: 'Made a parent link for {person}', log_parent_phone_changed: "Changed the parent's phone for {person}",
   log_parent_approved: "{person}'s parent said yes", log_parent_declined: "{person}'s parent said no",
   log_level_changed: 'Made {person} a {to}',
-  log_owner_set: '{person} joined as the owner', log_password_link_made: 'Made a password link for {person}', log_password_changed: '{person} has a new password',
+  log_owner_set: '{person} joined as the owner', log_password_link_made: 'Made a password link for {person}', log_password_changed: '{person} has a new password', log_name_changed: '{person} changed their name',
   log_area_given: 'Gave {person} access to {area}', log_area_taken: "Took away {person}'s access to {area}",
   area_worship: 'the worship roster', area_quizzes: 'quizzes', area_camp: 'camp sign-ups',
   log_moved_cell: 'Moved {person} to {cell}', log_moved_cell_none: 'Took {person} out of their cell',

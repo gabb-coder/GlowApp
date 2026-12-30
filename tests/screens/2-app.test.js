@@ -339,9 +339,12 @@ describe('Cell page', () => {
   })
 })
 
-test('language is switched on the home screen and remembered for the person, not the phone', async () => {
+test('language is switched in Settings and remembered for the person, not the phone', async () => {
   const page = await phone('ivy')
+  await page.getByRole('link', { name: 'Settings' }).click()
   await press(page, '中文')
+  await page.getByRole('heading', { name: '设置' }).waitFor()
+  await page.getByRole('link', { name: '返回' }).click()
   await see(page, '这一周')
   await see(page, '香柏树小组')
   await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'zh-Hans' }])
@@ -350,29 +353,182 @@ test('language is switched on the home screen and remembered for the person, not
   await see(page, '这一周')
   const other = await phone('ivy') // a new phone, set to English
   await see(other, '这一周')
+  await other.getByRole('link', { name: '设置' }).click()
   await press(other, 'EN')
   await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
 })
 
+describe('Settings', () => {
+  const settings = (who) => phone(who, '/settings')
+
+  test('a new name and picture show at once, and are kept', async () => {
+    const page = await phone('olive')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await press(page, 'Change name')
+    await page.getByLabel('Name', { exact: true }).fill('  ')
+    await press(page, 'Save')
+    await see(page, 'Enter your name.')
+    await page.getByLabel('Name', { exact: true }).fill(' Olive Lim ')
+    await press(page, 'Save')
+    await see(page, 'Olive Lim')
+    await press(page, 'Change picture')
+    await press(page, 'Picture 7')
+    await stored('select name, avatar from profiles where id = $1', [id('olive')], [{ name: 'Olive Lim', avatar: 7 }])
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await page.getByRole('link', { name: 'Back' }).click()
+    await page.getByRole('heading', { name: 'Olive', exact: true }).waitFor()
+    await sql(`update profiles set name = 'olive' where id = $1`, [id('olive')])
+  })
+
+  test('the password changes only with the current one, even if the reply is lost', async () => {
+    const page = await phone()
+    await fillJoin(page, { year: 1999, name: 'Pia', email: 'pia@example.com' })
+    await press(page, 'Create account')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await press(page, 'Change password')
+    const current = page.getByLabel('Current password', { exact: true })
+    const next = page.getByLabel('New password', { exact: true })
+    expect(await current.evaluate((box) => box === document.activeElement)).toBe(true)
+    await page.getByRole('button', { name: 'Show Current password' }).click()
+    expect([await current.getAttribute('type'), await next.getAttribute('type')]).toEqual(['text', 'password'])
+    await current.fill('not-the-password')
+    await next.fill('pia-new-pass-1')
+    await press(page, 'Save')
+    await see(page, "That isn't your current password")
+    await current.fill('their-own-pass-1')
+    await next.fill('short')
+    await press(page, 'Save')
+    await see(page, 'Choose a password with 8 characters or more.')
+    await next.fill('pia-new-pass-1')
+    await page.route('**/rpc/change_my_password', async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
+    await press(page, 'Save')
+    await see(page, 'Check your connection')
+    // Closing it, or losing the connection again, does not make the app forget.
+    await press(page, 'Close')
+    await press(page, 'Change password')
+    await current.fill('their-own-pass-1')
+    await next.fill('pia-new-pass-1')
+    await page.route('**/auth/v1/token*', (route) => route.abort())
+    await press(page, 'Save')
+    await see(page, 'Check your connection')
+    await page.unroute('**/auth/v1/token*')
+    await press(page, 'Save')
+    await see(page, 'Your password is changed')
+    await press(page, 'Close')
+    await press(page, 'Sign out')
+    await press(page, 'Already joined? Sign in')
+    await page.getByLabel('Email', { exact: true }).fill('pia@example.com')
+    await page.getByLabel('Password', { exact: true }).fill('pia-new-pass-1')
+    await press(page, 'Sign in')
+    await see(page, 'Your week')
+    page.problems.length = 0 // the browser notes the lost reply
+  })
+
+  test('signing out everywhere else leaves this phone signed in', async () => {
+    const other = await phone()
+    await fillJoin(other, { year: 1999, name: 'Quin', email: 'quin@example.com' })
+    await press(other, 'Create account')
+    await see(other, 'Your week')
+    const page = await phone()
+    await press(page, 'Already joined? Sign in')
+    await page.getByLabel('Email', { exact: true }).fill('quin@example.com')
+    await page.getByLabel('Password', { exact: true }).fill('their-own-pass-1')
+    await press(page, 'Sign in')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    const phones = `select count(*)::int as n from auth.sessions s join auth.users u on u.id = s.user_id where u.email = 'quin@example.com'`
+    await stored(phones, [], [{ n: 2 }])
+    await press(page, 'Sign out everywhere else')
+    await press(page, 'Yes, do it')
+    await see(page, 'Done. Any other phone')
+    await stored(phones, [], [{ n: 1 }])
+    await page.reload()
+    await see(page, 'Quin')
+    // If this phone was itself signed out from elsewhere, nothing was done, so it must not say so.
+    await sql(`delete from auth.sessions where user_id = (select id from auth.users where email = 'quin@example.com')`)
+    await press(page, 'Sign out everywhere else')
+    await press(page, 'Yes, do it')
+    await page.getByRole('button', { name: 'Already joined? Sign in' }).waitFor()
+    expect(await page.getByText('Done.').count()).toBe(0)
+    page.problems.length = 0 // the browser notes the refusals
+  })
+
+  test('a slow save leaves alone whatever was opened after it', async () => {
+    const page = await settings('olive')
+    let release
+    const held = new Promise((r) => { release = r })
+    await page.route('**/rpc/change_my_picture', async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }) })
+    await press(page, 'Change picture')
+    await press(page, 'Picture 3')
+    await press(page, 'Close')
+    await press(page, 'Change password')
+    await page.getByLabel('Current password', { exact: true }).fill('half-typed')
+    const loaded = page.waitForResponse('**/rest/v1/feature_switches*')
+    release()
+    await loaded
+    await page.waitForTimeout(300)
+    expect(await page.getByLabel('Current password', { exact: true }).inputValue()).toBe('half-typed')
+  })
+
+  test('a name that was saved but could not be shown says so', async () => {
+    const page = await settings('olive')
+    await press(page, 'Change name')
+    await page.route('**/rest/v1/profiles?*', (route) => route.abort())
+    await page.getByLabel('Name', { exact: true }).fill('Olive Two')
+    await press(page, 'Save')
+    await page.getByRole('dialog').getByText('Check your connection').waitFor({ timeout: 20000 })
+    await page.unroute('**/rest/v1/profiles?*')
+    await press(page, 'Save')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await see(page, 'Olive Two')
+    await sql(`update profiles set name = 'olive' where id = $1`, [id('olive')])
+    page.problems.length = 0 // the browser notes the lost replies
+  }, 40000)
+
+  test('a slow sign-out does not pull anyone off the page they opened next', async () => {
+    const page = await phone()
+    await fillJoin(page, { year: 1999, name: 'Rui', email: 'rui@example.com' })
+    await press(page, 'Create account')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    let release
+    const held = new Promise((r) => { release = r })
+    await page.route('**/auth/v1/logout*', async (route) => { await held; await route.fallback() })
+    await press(page, 'Sign out')
+    await press(page, 'Already joined? Sign in')
+    await press(page, 'New here? Join with a code')
+    await page.getByRole('link', { name: 'Privacy notice' }).click()
+    const done = page.waitForResponse('**/auth/v1/logout*')
+    release()
+    await done
+    await page.waitForTimeout(300)
+    expect(new URL(page.url()).pathname).toBe('/privacy')
+  })
+
+  test('someone waiting for a parent cannot open it', async () => {
+    const page = await settings('sam')
+    await see(page, 'Waiting for your parent')
+    expect(await page.getByText('Change password').count()).toBe(0)
+  })
+})
+
 describe('Bad connections', () => {
   test('a language that could not be saved is kept, and saved later', async () => {
-    const page = await phone('ivy')
-    await see(page, 'Your week')
+    const page = await phone('ivy', '/settings')
+    await see(page, 'Change password')
     await page.route('**/rest/v1/profiles*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()))
     await press(page, '中文')
-    await see(page, '这一周')
+    await see(page, '更改密码')
     await page.unroute('**/rest/v1/profiles*')
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'zh-Hans' }])
-    await see(page, '这一周')
+    await see(page, '更改密码')
     await press(page, 'EN')
     await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
     page.problems.length = 0
   })
 
   test('a slow load does not undo a language chosen meanwhile', async () => {
-    const page = await phone('ivy')
-    await see(page, 'Your week')
+    const page = await phone('ivy', '/settings')
+    await see(page, 'Change password')
     let release
     const held = new Promise((resolve) => { release = resolve })
     let asked
@@ -387,7 +543,7 @@ describe('Bad connections', () => {
     release()
     await loaded
     await page.waitForTimeout(300)
-    await see(page, '这一周')
+    await see(page, '更改密码')
     await press(page, 'EN')
     await stored(`select language from profiles where id = $1`, [id('ivy')], [{ language: 'en' }])
   })
@@ -486,10 +642,10 @@ describe('Developer console', () => {
     // Opened where someone else is signed in: it must end with Daniel, not with them.
     const mine = await phone('hannah', path)
     await see(mine, 'daniel@example.com')
-    await mine.getByLabel('New password').fill('short')
+    await mine.getByLabel('New password', { exact: true }).fill('short')
     await press(mine, 'Save and sign in')
     await see(mine, 'Choose a password with 8 characters')
-    await mine.getByLabel('New password').fill('daniel-new-pass-1')
+    await mine.getByLabel('New password', { exact: true }).fill('daniel-new-pass-1')
     await press(mine, 'Save and sign in')
     await see(mine, 'Your week')
     await see(mine, 'daniel')
@@ -513,7 +669,7 @@ describe('Developer console', () => {
     // The answer is lost on the way back. Trying again must not say the link is dead.
     const page = await phone(null, `/password#${await linkFor('olive')}`)
     await page.route('**/rpc/use_password_link*', async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
-    await page.getByLabel('New password').fill('olive-new-pass-1')
+    await page.getByLabel('New password', { exact: true }).fill('olive-new-pass-1')
     await press(page, 'Save and sign in')
     await see(page, 'Check your connection')
     await press(page, 'Save and sign in')
@@ -523,7 +679,7 @@ describe('Developer console', () => {
     // Saved, but signing in fails: they land on Sign in, not on Join.
     const other = await phone(null, `/password#${await linkFor('olive')}`)
     await other.route('**/auth/v1/token*', (route) => route.abort(), { times: 1 })
-    await other.getByLabel('New password').fill('olive-new-pass-2')
+    await other.getByLabel('New password', { exact: true }).fill('olive-new-pass-2')
     await press(other, 'Save and sign in')
     await see(other, 'Your new password is saved')
     expect(await other.getByLabel('Email', { exact: true }).inputValue()).toBe('olive@example.com')
@@ -548,7 +704,7 @@ describe('Developer console', () => {
     const held = new Promise((r) => { release = r })
     await page.route(`**/rest/v1/profiles?*id=eq.${id('mei')}*`, async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }) })
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await page.getByRole('button', { name: 'Your account' }).click()
+    await page.getByRole('link', { name: 'Settings' }).click()
     await press(page, 'Sign out')
     await press(page, 'Already joined? Sign in')
     await page.getByLabel('Email', { exact: true }).fill('joel@example.com')
@@ -571,7 +727,7 @@ describe('Developer console', () => {
     await stored(`select is_on from feature_switches where key = 'cell_groups'`, [], [{ is_on: false }])
     await sql(`update feature_switches set is_on = true where key = 'cell_groups'`)
     await page.getByRole('link', { name: 'Back to the app' }).click()
-    await page.getByRole('button', { name: 'Your account' }).click()
+    await page.getByRole('link', { name: 'Settings' }).click()
     await press(page, 'Sign out')
     await press(page, 'Already joined? Sign in')
     await page.getByLabel('Email', { exact: true }).fill('joel@example.com')
@@ -677,7 +833,7 @@ describe('Developer console', () => {
 test('nothing runs off the side of a small phone, in either language', async () => {
   const small = { viewport: { width: 320, height: 640 } }
   await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
-    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
+    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
       const page = await phone(who, path, { ...small, locale })
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)

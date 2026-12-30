@@ -2,6 +2,7 @@
 import { afterAll, beforeEach, describe, expect, test } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
+import { joinWith } from './guess.js'
 
 const { cells, meetings } = world
 const NOT_ALLOWED = ['nobody', 'stranger', 'sam', 'pat', 'joel', 'rachel', 'esther']
@@ -332,7 +333,7 @@ describe('console actions', () => {
     // Joining with a code for no cell does.
     const guest = createClient(world.url, world.key, { auth: { persistSession: false } })
     const { user } = await ok(guest.auth.signUp({ email: 'guest@example.com', password: world.password }))
-    await ok(guest.rpc('join_with_invite', { p_code: noCell, p_name: 'guest', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
+    await ok(joinWith(guest, { p_code: noCell, p_name: 'guest', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
     await ok(dev.rpc('set_paused', { p_person: user.id, p_paused: true }))
     expect(await open()).toEqual([Cedar, Lantern])
     await sql(`insert into meeting_replies values ($1, $2, 'not_this_week'), ($3, $4, 'not_this_week')`, [meetings.Lantern, id('hannah'), meetings.Cedar, id('ivy')])

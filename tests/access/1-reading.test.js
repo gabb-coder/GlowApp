@@ -85,7 +85,7 @@ describe('cells', () => {
 
 describe('outside the tables', () => {
   test('the hidden tables cannot be reached through the API', async () => {
-    for (const table of ['parent_links', 'password_links', 'invite_tries']) {
+    for (const table of ['parent_links', 'password_links', 'guesses']) {
       const { error } = await as('gabriel').schema('private').from(table).select()
       expect(error).not.toBeNull()
     }
@@ -99,9 +99,9 @@ describe('outside the tables', () => {
       const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
       where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
     expect(await callable('anon')).toEqual(['answer_parent_link', 'free_unjoined_email', 'read_parent_link', 'read_password_link', 'use_password_link'])
-    expect(await callable('authenticated')).toEqual(['answer_parent_link', 'change_parent_phone',
+    expect(await callable('authenticated')).toEqual(['answer_parent_link', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone',
       'create_invite_code', 'create_parent_link', 'create_password_link', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
-      'mark_under_18', 'move_to_cell', 'read_parent_link', 'read_password_link', 'set_level', 'set_paused', 'stop_invite_code',
+      'mark_under_18', 'move_to_cell', 'note_guess', 'read_parent_link', 'read_password_link', 'set_level', 'set_paused', 'stop_invite_code',
       'take_leader_area', 'use_password_link'])
   })
   test('set-up helpers cannot be called from the app', async () => {

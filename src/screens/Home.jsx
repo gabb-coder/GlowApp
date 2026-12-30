@@ -1,24 +1,22 @@
-import { useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, partOfDay, time, today, weekday } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
-import { Day, Dialog, Face, Icon, Languages, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { Day, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
 
 export default function Home() {
-  const { t, language, me, session, signOut } = useApp()
-  const [account, setAccount] = useState(false)
+  const { t, language, me } = useApp()
   const showCell = me.on('cell_groups')
   return (
     <Screen scene="home">
       <header className="sky greeting">
-        <button type="button" className="who" aria-label={t('account')} onClick={() => setAccount(true)}>
+        <div className="who">
           <Face person={me} size={52} />
           <span><span className="small" style={{ color: '#dde4f7' }}>{t(partOfDay())}</span><h1>{firstName(me.name)}</h1></span>
-        </button>
-        <Languages />
+        </div>
+        <Link href="/settings" className="round" aria-label={t('settings')}><Icon name="gear" size={24} /></Link>
       </header>
       <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
@@ -32,13 +30,6 @@ export default function Home() {
         )}
       </main>
       <Nav />
-      {account && (
-        <Dialog title={me.name} onClose={() => setAccount(false)}>
-          <p className="muted" style={{ overflowWrap: 'anywhere' }}>{session.user.email}<br />{t(me.level)}</p>
-          <Link href="/privacy" className="button white">{t('privacyNotice')}</Link>
-          <button type="button" className="button coral" onClick={signOut}>{t('signOut')}</button>
-        </Dialog>
-      )}
     </Screen>
   )
 }

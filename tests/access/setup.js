@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
+import { joinWith } from './guess.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const YEAR = new Date().getFullYear()
@@ -51,7 +52,7 @@ export default async function setup({ provide }) {
   }))
   const ownerCode = await one('select private.make_owner_code()')
   for (const [name, [cell, birthYear]] of Object.entries(joining)) {
-    const { data, error } = await people[name].client.rpc('join_with_invite', {
+    const { data, error } = await joinWith(people[name].client, {
       p_code: name === 'gabriel' ? ownerCode : codes[cell], p_name: name, p_birth_year: birthYear, p_language: 'en',
       p_consent_version: 'test', p_parent_phone: name === 'sam' ? '012-345 6789' : null,
     })
