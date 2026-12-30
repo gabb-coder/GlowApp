@@ -38,7 +38,7 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 ## Rules worth knowing
 
 **Under 18s**
-- Only the parent's link opens the account. No leader or developer has a button for it, and the database refuses it even from the dashboard.
+- Only the parent's link opens the account. No leader or developer has an action that does it, and the database refuses to make someone active while a parent's yes is missing.
 - We ask for a year, not a birthday. Someone turning 18 this year may still be 17, so they count as under 18 until the year they turn 19. The Join mock-up lets them in a year earlier.
 - A link lasts 7 days and works once. It stops working if the phone is corrected, or if the leader who made it is paused or loses that cell.
 - If the parent says no, only a developer can ask again.
