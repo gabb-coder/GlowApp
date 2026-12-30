@@ -28,6 +28,7 @@ async function loadMe(userId) {
   me.isOwner = me.isDeveloper && owner?.person_id === me.id
   me.on = (key) => me.isDeveloper || switches.some((s) => s.key === key && s.is_on)
   me.writesQuizzes = me.isDeveloper || (me.on('quiz') && me.level === 'leader' && areas.some((a) => a.area === 'quizzes'))
+  me.writesWorship = me.isDeveloper || (me.on('worship_schedule') && me.level === 'leader' && areas.some((a) => a.area === 'worship'))
   return me
 }
 

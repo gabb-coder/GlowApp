@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { asked, putAnswers, putQuiz, RIGHT } from '../access/mark2.js'
+import { giveParts, putService } from '../access/worship.js'
 import { as, id, ok, sql, world } from '../access/world.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
@@ -1230,6 +1231,271 @@ describe('Quiz', () => {
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
     }
+  })
+})
+
+describe('Worship', () => {
+  const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'worship_schedule'`, [on])
+  const inPlace = `select person_id, coming from worship_roster where service_id = $1 and part = $2`
+  const kept = `select title, title_zh, song_key, chords is not null as sheet from worship_songs where service_id = $1 order by position`
+  const longDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+  const dayMonth = (day) => longDay(day).split(' ').slice(1).join(' ')
+  const clear = async () => { for (const table of ['worship_services', 'worship_parts', 'worship_away']) await sql(`delete from ${table}`) }
+  let service, later
+  beforeAll(() => switched(true))
+  beforeEach(async () => {
+    await clear()
+    for (const [who, parts] of [['joel', ['keyboard', 'sound']], ['hannah', ['keyboard', 'vocals']], ['rachel', ['leader']], ['daniel', ['drums']]]) await giveParts(sql, id(who), parts)
+    service = await putService(sql, { days: 3, roster: { leader: [id('rachel'), true], keyboard: id('joel'), slides: 'none', guitar: 'none' }, songs: [['Holy, Holy, Holy', '圣哉三一', 'D'], ['Amazing Grace', '', 'G']] })
+    later = await putService(sql, { days: 10, roster: { sound: id('joel') } })
+  })
+  afterAll(async () => { await clear(); await switched(false) })
+
+  test('a member says yes on Home, then "I can\'t", and someone else takes the place', async () => {
+    const page = await phone('joel')
+    await see(page, "5:00 pm, you're on keyboard")
+    await press(page, "I'll be there")
+    await stored(inPlace, [service.id, 'keyboard'], [{ person_id: id('joel'), coming: true }])
+    await page.getByRole('button', { name: "I'll be there", pressed: true }).waitFor()
+    // The cell steps back to a tile, and a later service asks too.
+    await page.getByRole('link', { name: /Lantern cell/ }).waitFor()
+    await page.getByRole('link', { name: `${dayMonth(later.day)} You're on sound. Can you make it?` }).waitFor()
+    await press(page, "I can't")
+    await see(page, 'Ask someone to swap')
+    await see(page, 'hannah plays keyboard and is free.')
+    await page.getByRole('button', { name: 'Ask hannah' }).click()
+    await see(page, 'Waiting for hannah to say yes')
+    await page.getByRole('button', { name: 'Asked hannah' }).waitFor()
+
+    const friend = await phone('hannah')
+    await see(friend, "joel can't make")
+    await see(friend, "Could you do it? You'd be on keyboard.")
+    await friend.locator('.card', { hasText: 'Could you do it?' }).getByRole('button', { name: "I'll be there" }).click()
+    await stored(inPlace, [service.id, 'keyboard'], [{ person_id: id('hannah'), coming: true }])
+    await see(friend, "You're on keyboard")
+    await see(friend, 'See you there')
+    await page.reload()
+    await page.getByRole('heading', { name: 'Songs' }).waitFor()
+    expect(await page.getByText('Can you make it?').count()).toBe(0)
+  })
+
+  test('the schedule shows who serves, and what you do next', async () => {
+    const page = await phone('joel', '/worship')
+    await see(page, 'rachel leads')
+    await page.getByRole('button', { name: `${longDay(service.day)}, you are serving`, pressed: true }).waitFor()
+    await page.getByRole('listitem').filter({ hasText: 'You' }).getByText('Keyboard').waitFor()
+    await page.getByRole('listitem').filter({ hasText: 'Needed' }).getByText('Drums').waitFor()
+    await see(page, "When you're next on")
+    await page.getByRole('link', { name: `${dayMonth(later.day)} Sound desk` }).waitFor()
+    for (const planning of ['Plan a service', 'Worship team']) expect(await page.getByText(planning).count()).toBe(0)
+    await page.getByRole('link', { name: 'Open songs and team' }).click()
+    await page.getByRole('heading', { name: longDay(service.day) }).waitFor()
+    await see(page, 'Service 5:00 pm, rehearsal 3:00 pm')
+    await page.getByRole('listitem').filter({ hasText: 'Holy, Holy, Holy' }).getByText('圣哉三一').waitFor()
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, 'rachel leads')
+  })
+
+  test('someone who does not serve sees the service, with nothing to answer or plan', async () => {
+    const page = await phone('ivy')
+    await page.getByRole('link', { name: /Youth service, 5:00 pm.*See the songs and team/ }).click()
+    await see(page, 'Holy, Holy, Holy')
+    for (const name of ["I'll be there", 'Ask hannah']) expect(await page.getByRole('button', { name }).count()).toBe(0)
+    for (const path of [`/worship/${service.id}/roster`, `/worship/${service.id}/songs`, `/worship/${service.id}/time`]) {
+      await page.goto(app + path)
+      await see(page, 'Your week')
+    }
+    for (const path of ['/worship/new', '/worship/team', '/worship']) {
+      await page.goto(app + path)
+      await see(page, 'rachel leads')
+      expect(await page.getByRole('button', { name: 'Save' }).count()).toBe(0)
+    }
+    expect(await page.getByRole('button', { name: "Mark days I'm away" }).count()).toBe(0)
+  })
+
+  test('days away are marked and taken back, with a hint when already serving', async () => {
+    const page = await phone('joel', '/worship')
+    await press(page, "Mark days I'm away")
+    const day = page.getByRole('dialog').getByRole('button', { name: longDay(service.day) })
+    await day.click()
+    await stored('select day::text from worship_away where person_id = $1', [id('joel')], [{ day: service.day }])
+    await see(page, 'You\'re on the roster for one of these days')
+    await page.getByRole('dialog').getByRole('button', { name: longDay(service.day), pressed: true }).click()
+    await stored('select 1 from worship_away where person_id = $1', [id('joel')], [])
+  })
+
+  test('a worship leader plans a service from start to finish', async () => {
+    await sql(`insert into worship_away select $1, (day + 7)::date from worship_services where id = $2`, [id('hannah'), later.id])
+    const page = await phone('esther', '/worship')
+    await page.getByRole('link', { name: /Plan a service/ }).click()
+    const date = page.getByLabel('Date')
+    const wanted = await date.inputValue()
+    expect(Date.parse(wanted) - Date.parse(later.day)).toBe(7 * 864e5)
+    await date.fill(service.day)
+    await press(page, 'Save')
+    await see(page, 'There is already a service on that day')
+    page.problems.length = 0
+    await date.fill(wanted)
+    await page.getByLabel('Rehearsal').fill('18:00')
+    await press(page, 'Save')
+    await see(page, 'The rehearsal has to be before the service')
+    await page.getByLabel('Rehearsal').fill('15:00')
+    await press(page, 'Save')
+
+    await page.getByRole('heading', { name: longDay(wanted) }).waitFor()
+    const [{ id: made }] = await sql('select id from worship_services where day = $1', [wanted])
+    await page.getByLabel('Leader', { exact: true }).selectOption('rachel')
+    await see(page, 'Free that day')
+    await see(page, 'joel is free that day')
+    await page.getByLabel('Keyboard', { exact: true }).selectOption('hannah, away')
+    await see(page, 'Away that day')
+    await page.getByLabel('Keyboard', { exact: true }).selectOption('joel')
+    await page.getByLabel('Slides', { exact: true }).selectOption('Not this time')
+    await press(page, 'Save without sending')
+    await see(page, 'Not sent yet. Only worship leaders can see this.')
+    const member = await phone('joel', `/worship/${made}`)
+    await see(member, 'rachel leads') // back on the schedule, at the service before it
+
+    await page.getByRole('link', { name: /Choose the songs/ }).click()
+    // Letter by letter: an earlier song with a shorter title leaves nothing behind.
+    await page.getByLabel('Title', { exact: true }).pressSequentially('Amazing Grace Again')
+    expect(await page.getByLabel('Title', { exact: true }).inputValue()).toBe('Amazing Grace Again')
+    expect(await page.getByLabel('Key', { exact: true }).inputValue()).toBe('')
+    await page.getByLabel('Title', { exact: true }).fill('Holy, Holy, Holy')
+    expect(await page.getByLabel('Title, In Chinese').inputValue()).toBe('圣哉三一')
+    expect(await page.getByLabel('Key', { exact: true }).inputValue()).toBe('D')
+    await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no') })
+    await see(page, 'Choose a PDF or a picture')
+    const picture = readFileSync('public/apple-touch-icon.png')
+    await page.locator('input[type=file]').setInputFiles({ name: 'holy.png', mimeType: 'image/png', buffer: picture })
+    await see(page, 'Chord sheet added')
+    await press(page, 'Add a song')
+    await page.getByLabel('Title', { exact: true }).nth(1).fill('Be Thou My Vision')
+    await press(page, 'Move song 2 up')
+    await press(page, 'Save')
+    await see(page, 'Be Thou My Vision')
+    await stored(kept, [made], [{ title: 'Be Thou My Vision', title_zh: '', song_key: '', sheet: false }, { title: 'Holy, Holy, Holy', title_zh: '圣哉三一', song_key: 'D', sheet: true }])
+
+    await page.getByRole('link', { name: /Plan the roster/ }).click()
+    await press(page, 'Send to team')
+    const whatsapp = new URL(await page.getByRole('link', { name: 'Tell them on WhatsApp' }).getAttribute('href'))
+    expect(whatsapp.searchParams.get('text')).toContain('Keyboard: joel')
+    expect(whatsapp.searchParams.get('text')).toContain(`${app}/worship/${made}`)
+    await member.goto(`${app}/worship/${made}`)
+    await see(member, "You're on keyboard")
+    await member.getByRole('link', { name: 'Open chord sheets' }).click()
+    const sheet = member.getByRole('img', { name: 'Chord sheet for Holy, Holy, Holy' })
+    await sheet.waitFor()
+    await expect.poll(() => sheet.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
+  })
+
+  test('two leaders cannot undo each other\'s songs, and saving waits for a chord sheet', async () => {
+    const page = await phone('esther', `/worship/${service.id}/songs`)
+    await page.getByLabel('Title', { exact: true }).first().waitFor()
+    await page.route('**/storage/v1/object/chord-sheets/*', async (route) => { await new Promise((go) => setTimeout(go, 1500)); await route.continue() })
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'holy.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+    await see(page, 'Uploading')
+    expect(await page.getByRole('button', { name: 'Save' }).isDisabled()).toBe(true)
+    await see(page, 'Chord sheet added')
+    await sql(`insert into worship_songs values ($1, 3, 'Be Thou My Vision', '', 'C')`, [service.id])
+    await press(page, 'Save')
+    await see(page, 'Someone else changed these songs')
+    await stored('select count(*)::int as n from worship_songs where service_id = $1', [service.id], [{ n: 3 }])
+    page.problems.length = 0
+  })
+
+  test('whoever cannot come is not offered again for that service, and shows as needed', async () => {
+    await sql(`update worship_roster set coming = false where service_id = $1 and part in ('leader', 'keyboard')`, [service.id])
+    const page = await phone('esther', '/worship')
+    await see(page, 'No leader yet')
+    await page.goto(`${app}/worship/${service.id}/roster`)
+    // Joel also does sound, but has said he cannot come.
+    await see(page, 'Nobody who does this is free')
+    await page.getByLabel('Sound', { exact: true }).selectOption('joel')
+    expect(await page.locator('.part', { hasText: 'Sound' }).getByText("Can't make it").count()).toBe(1)
+  })
+
+  test('a service far ahead can still be found and moved', async () => {
+    const far = await putService(sql, { days: 500, sent: false })
+    const page = await phone('esther', `/worship/${far.id}`)
+    await page.getByRole('link', { name: /Date and time/ }).waitFor()
+  })
+
+  test('a roster keeps a swap made while it was open, and copies the last one', async () => {
+    const page = await phone('esther', `/worship/${service.id}/roster`)
+    await see(page, 'daniel is free that day')
+    await sql(`update worship_roster set person_id = $1, coming = true where service_id = $2 and part = 'keyboard'`, [id('hannah'), service.id])
+    await page.getByLabel('Drums', { exact: true }).selectOption('daniel')
+    await press(page, 'Save changes')
+    const link = await page.getByRole('link', { name: 'Tell them on WhatsApp' }).getAttribute('href')
+    expect(new URL(link).searchParams.get('text')).toContain('Keyboard: hannah')
+    await stored(inPlace, [service.id, 'drums'], [{ person_id: id('daniel'), coming: null }])
+    await stored(inPlace, [service.id, 'keyboard'], [{ person_id: id('hannah'), coming: true }])
+    await page.goto(`${app}/worship/${later.id}/roster`)
+    await press(page, 'Copy last week')
+    expect(await page.getByLabel('Keyboard', { exact: true }).inputValue()).toBe(id('hannah'))
+    expect(await page.getByLabel('Slides', { exact: true }).inputValue()).toBe('none')
+  })
+
+  test('a worship leader sees on Home what a roster still needs, says who can do what, and cancels a service', async () => {
+    await sql(`update worship_roster set person_id = $1 where service_id = $2 and part in ('vocals', 'sound')`, [id('hannah'), service.id])
+    const page = await phone('esther')
+    await page.getByRole('link', { name: `${dayMonth(service.day)} roster No drummer yet` }).click()
+    await page.getByRole('heading', { name: longDay(service.day) }).waitFor()
+    await page.goto(`${app}/worship/team`)
+    await page.getByRole('button', { name: /ivy/ }).click()
+    await page.getByLabel('Drums').check()
+    await press(page, 'Save')
+    await stored('select part from worship_parts where person_id = $1', [id('ivy')], [{ part: 'drums' }])
+    await page.goto(`${app}/worship/${service.id}/time`)
+    await press(page, 'Cancel this service')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel this service' }).click()
+    await stored('select cancelled_at is not null as gone from worship_services where id = $1', [service.id], [{ gone: true }])
+    await see(page, 'No leader yet')
+    const dev = await phone('gabriel', '/console')
+    await see(dev, 'Changed what ivy can do in worship')
+    await see(dev, 'Cancelled the service')
+  })
+
+  test('someone with two parts answers for both, in Chinese too', async () => {
+    await sql(`update worship_roster set person_id = $1 where service_id = $2 and part = 'vocals'`, [id('joel'), service.id])
+    const page = await phone('joel', `/worship/${service.id}`)
+    await see(page, "You're on vocals and on keyboard")
+    await page.route('**/rest/v1/profiles*', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const reply = await route.fetch()
+      await route.fulfill({ response: reply, body: (await reply.text()).replaceAll('"language":"en"', '"language":"zh-Hans"') })
+    })
+    await page.reload()
+    await see(page, '你负责歌唱和键盘')
+    await press(page, '来不了')
+    await stored('select part, coming from worship_roster where person_id = $1 and service_id = $2 order by part', [id('joel'), service.id], [{ part: 'vocals', coming: false }, { part: 'keyboard', coming: false }])
+    await see(page, 'hannah 会弹键盘，那天有空。')
+    await page.getByRole('listitem').filter({ hasText: '圣哉三一' }).waitFor()
+  })
+
+  test('switched off, members have no worship and developers do', async () => {
+    await switched(false)
+    try {
+      const page = await phone('joel', `/worship/${service.id}`)
+      await see(page, 'Your week')
+      expect(await page.getByText('Worship').count()).toBe(0)
+      const dev = await phone('gabriel', '/worship')
+      await see(dev, 'rachel leads')
+    } finally { await switched(true) }
+  })
+
+  test('it fits a small phone, with everyone serving, in either language', async () => {
+    await sql(`insert into worship_roster (service_id, part) values ($1, 'slides'), ($1, 'guitar')`, [service.id])
+    await sql(`update worship_roster set person_id = $1, coming = false where service_id = $2 and part = 'keyboard'`, [id('esther'), service.id])
+    await sql(`update worship_songs set title = $1 where service_id = $2`, ['Verylongtitlewithoutanyspacesinit'.repeat(3), service.id])
+    await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
+      for (const path of ['/', '/worship', `/worship/${service.id}`, `/worship/${service.id}/roster`, `/worship/${service.id}/songs`, `/worship/${service.id}/time`, '/worship/team', '/worship/new']) {
+        const page = await phone('esther', path, { viewport: { width: 320, height: 568 }, locale })
+        await page.waitForLoadState('networkidle')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
+      }
+    }))
   })
 })
 

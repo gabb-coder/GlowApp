@@ -3,7 +3,7 @@ import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { quizName } from '../lib/quiz.js'
-import { inputDate, logTime, mayBeUnder18, shortDate } from '../lib/dates.js'
+import { inputDate, logTime, mayBeUnder18, shortDate, shortDay } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -16,7 +16,7 @@ import scene from '../art/scene-console.svg'
 const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
 // The switches with something behind them so far. The rest come with later stages.
-const BUILT = ['quiz', 'cell_groups', 'todays_verse']
+const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'todays_verse']
 const PAGE = 20
 const LOG_PAGE = 8
 
@@ -200,7 +200,7 @@ function Change({ entry, people, cellName }) {
       <Face person={actor ?? find(entry.person_id)} size={34} />
       <span>{t(`log_${key}`, {
         person: find(entry.person_id)?.name ?? t('someone'), cell: cellName(entry.cell_id), area,
-        to: language === 'en' ? t(d.to).toLowerCase() : t(d.to), feature: t(d.feature), quiz: d.book && quizName(d, language), date: d.starts_at && shortDate(d.starts_at, language),
+        to: language === 'en' ? t(d.to).toLowerCase() : t(d.to), feature: t(d.feature), quiz: d.book && quizName(d, language), date: d.day ? shortDay(d.day, language) : d.starts_at && shortDate(d.starts_at, language), part: d.part && t(`part_${d.part}`),
       })}<small>{logTime(entry.at, language)}{language === 'en' ? ', ' : '，'}{who}</small></span>
     </li>
   )

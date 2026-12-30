@@ -5,9 +5,11 @@ import { dayNumber, partOfDay, time, today, weekday } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
 import { finished, useQuizzes } from '../lib/quiz.js'
 import { useVerse } from '../lib/verse.js'
-import { Day, Face, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { useWorship } from '../lib/worship.js'
+import { Day, Face, House, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
 import { Draft, QuizTile } from './Quizzes.jsx'
+import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
 export default function Home() {
   const { t, language, me } = useApp()
@@ -24,8 +26,10 @@ export default function Home() {
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
-        {showCell && <Week />}
-        {me.on('quiz') && <QuizNow />}
+        {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
+          {showCell && <Week />}
+          {me.on('quiz') && <QuizNow />}
+        </>}
         {me.isDeveloper && (
           <Link href="/console" className="tile">
             <span className="day" style={{ width: 46, height: 46, background: '#fff', color: 'var(--violet-ink)' }}><Icon name="people" size={24} /></span>
@@ -53,13 +57,39 @@ function TodaysVerse() {
   )
 }
 
+// In a week you serve, the service comes first and cell steps back to a tile beside the quiz, as in the design.
+function WeekWithWorship({ showCell }) {
+  const { me } = useApp()
+  const worship = useWorship(me)
+  const week = thisWeek(worship.data, me)
+  const serving = week?.team.some((p) => p.id === me.id)
+  if (!worship.data && !worship.error) return <Loading />
+  return <>
+    <WorshipNow worship={worship} />
+    {showCell && !serving && <Week />}
+    {me.on('quiz') ? <QuizNow>{showCell && serving && <CellTile />}</QuizNow> : showCell && serving && <CellTile />}
+    <WorshipLater data={worship.data} />
+  </>
+}
+
+function CellTile() {
+  const { t, language, me } = useApp()
+  const { data } = useCell(me.cell_id)
+  if (!data) return null
+  const { cell, meeting } = data
+  return (
+    <Link href="/cell" className="tile cell"><House />
+      <span><strong>{t('cellName', { name: ourName(cell, language) })}</strong><span>{meeting ? `${weekday(meeting.starts_at, language)}${language === 'en' ? ', ' : ''}${time(meeting.starts_at, language)}` : t('noMeeting')}</span></span></Link>
+  )
+}
+
 // The open quiz that closes first and is not finished, or else the last one finished. Whoever writes quizzes also sees drafts.
-function QuizNow() {
+function QuizNow({ children }) {
   const { data } = useQuizzes()
   const open = data?.filter((q) => q.state === 'open') ?? []
   const quiz = open.filter((q) => !finished(q)).at(-1) ?? open[0]
   return <>
-    {quiz && <QuizTile quiz={quiz} />}
+    <div className="tiles">{children}{quiz && <QuizTile quiz={quiz} />}</div>
     {data?.filter((q) => q.state === 'draft').map((q) => <Draft key={q.id} quiz={q} />)}
   </>
 }

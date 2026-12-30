@@ -4,11 +4,12 @@ The Glow Gen youth app. A phone-first web app in English and Simplified Chinese 
 Stage 1 has joining and sign-in, parent approval for under-18s, the cell page, and the developer console.
 Today's verse came next: a verse for every date in both languages, and a lantern for each day it is read.
 Then the quiz: ten questions on a chapter, written in the app by quiz leaders, with each cell's average.
+Then the worship schedule: rosters, songs with chord sheets, swaps and days away.
 
 The database, not the screens, decides what each person can see and change.
 [docs/stage-1-database.md](docs/stage-1-database.md) lists every table and rule.
 
-Playing a quiz live together, the worship schedule, events and camp, prayer wall, attendance, and "Privacy and backup" come in later stages.
+Playing a quiz live together, events and camp, prayer wall, attendance, and "Privacy and backup" come in later stages.
 
 ## Run it on a computer
 

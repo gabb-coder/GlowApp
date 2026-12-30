@@ -1,0 +1,46 @@
+import { dayBefore, inputDate } from './dates.js'
+import { firstName } from './names.js'
+import { ask, supabase } from './supabase.js'
+import { useLoad } from './useLoad.js'
+
+// In the order of the roster.
+export const PARTS = ['leader', 'vocals', 'keyboard', 'guitar', 'drums', 'sound', 'slides']
+
+// Every service you can see, from last month on, with what you do and when you are away.
+async function loadWorship(me) {
+  const today = inputDate(Date.now())
+  const [services, parts, away] = await Promise.all([
+    ask(supabase.rpc('worship_schedule', { p_from: dayBefore(today, 45), p_to: 'infinity' })),
+    ask(supabase.from('worship_parts').select('part').eq('person_id', me.id)),
+    ask(supabase.from('worship_away').select('day').eq('person_id', me.id).gte('day', today)),
+  ])
+  const mine = services.filter((s) => s.sent && toCome(s) && placesOf(s, me).length)
+  return { services, away: away.map((a) => a.day), onTeam: me.writesWorship || parts.length > 0 || mine.length > 0 }
+}
+export const useWorship = (me) => useLoad(() => loadWorship(me), [me.id, me.writesWorship])
+
+export const useService = (id, me) => useLoad(async () => {
+  const worship = await loadWorship(me)
+  const service = worship.services.find((s) => s.id === id)
+  if (!service) return null
+  return { ...worship, service, songs: await ask(supabase.from('worship_songs').select('*').eq('service_id', id).order('position')) }
+}, [id, me.id, me.writesWorship])
+
+// Still shown for three hours after it starts, so the songs stay up during it.
+export const toCome = (service) => Date.parse(service.starts_at) + 3 * 36e5 > Date.now()
+export const started = (service) => Date.parse(service.starts_at) <= Date.now()
+
+export const placesOf = (service, me) => service.team.filter((p) => p.id === me.id)
+// Nobody is in it, or they cannot come.
+export const isEmpty = (place) => !place.id || place.coming === false
+export const placeName = (place, me, t) => (place.id === me.id ? t('you') : place.id ? firstName(place.name) : t('neededPart'))
+
+// "You're on keyboard", or "You're leading and on guitar".
+export const doing = (places, t) => places.map((p) => t(`doing_${p.part}`)).join(t('andPart'))
+
+// What a roster still needs, or nothing.
+export function missing(service, t) {
+  const empty = service.team.filter(isEmpty)
+  if (empty.length) return empty.length === 1 ? t(`no_${empty[0].part}`) : t('partsEmpty', { n: empty.length })
+  return service.sent ? '' : t('notSent')
+}

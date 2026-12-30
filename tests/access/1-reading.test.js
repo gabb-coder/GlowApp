@@ -5,7 +5,8 @@ import { as, expectRefused, id, rows, sql, world } from './world.js'
 
 const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'owner',
   'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads',
-  'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers']
+  'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers',
+  'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs']
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -86,12 +87,12 @@ describe('cells', () => {
 
 describe('outside the tables', () => {
   test('the hidden tables cannot be reached through the API', async () => {
-    for (const table of ['parent_links', 'password_links', 'guesses']) {
+    for (const table of ['parent_links', 'password_links', 'guesses', 'worship_swaps']) {
       const { error } = await as('gabriel').schema('private').from(table).select()
       expect(error).not.toBeNull()
     }
   })
-  test('file storage is closed until a stage needs it', async () => {
+  test('nobody can list the file stores, make one or use one that is not there', async () => {
     expect((await as('joel').storage.listBuckets()).data).toEqual([])
     expect((await as('joel').storage.from('any').upload('a.txt', 'hello')).error).not.toBeNull()
     expect((await as('gabriel').storage.createBucket('mine')).error).not.toBeNull()
@@ -100,10 +101,10 @@ describe('outside the tables', () => {
       const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
       where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
     expect(await callable('anon')).toEqual(['answer_parent_link', 'free_unjoined_email', 'read_parent_link', 'read_password_link', 'use_password_link'])
-    expect(await callable('authenticated')).toEqual(['answer_parent_link', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone',
+    expect(await callable('authenticated')).toEqual(['answer_parent_link', 'answer_swap', 'ask_to_swap', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone',
       'create_invite_code', 'create_parent_link', 'create_password_link', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
-      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'open_quiz', 'quiz_results', 'read_parent_link', 'read_password_link', 'save_quiz_question', 'set_level', 'set_paused', 'stop_invite_code',
-      'take_leader_area', 'use_password_link'])
+      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'open_quiz', 'quiz_results', 'read_parent_link', 'read_password_link', 'save_quiz_question', 'save_roster', 'save_songs', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code',
+      'take_leader_area', 'use_password_link', 'who_could_swap', 'worship_people', 'worship_schedule'])
   })
   test('set-up helpers cannot be called from the app', async () => {
     await expectRefused(as('nobody').rpc('set_level', { p_person: id('joel'), p_level: 'leader' }))

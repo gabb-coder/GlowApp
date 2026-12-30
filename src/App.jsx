@@ -15,6 +15,9 @@ import Quizzes from './screens/Quizzes.jsx'
 import Quiz from './screens/Quiz.jsx'
 import QuizResults from './screens/QuizResults.jsx'
 import { NewQuiz, WriteQuestion, WriteQuiz } from './screens/WriteQuiz.jsx'
+import Worship from './screens/Worship.jsx'
+import Service, { Chords } from './screens/Service.jsx'
+import { Roster, ServiceTime, Songs, Team } from './screens/PlanWorship.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -55,6 +58,14 @@ function Inside() {
       {me.writesQuizzes && <Route path="/quiz/:id/write/:n">{({ id, n }) => <WriteQuestion key={`${id} ${n}`} id={id} n={Number(n)} />}</Route>}
       {me.on('quiz') && <Route path="/quiz/:id">{({ id }) => <Quiz id={id} />}</Route>}
       {me.on('quiz') && <Route path="/quiz/:id/results">{({ id }) => <QuizResults id={id} />}</Route>}
+      {me.on('worship_schedule') && <Route path="/worship" component={Worship} />}
+      {me.writesWorship && <Route path="/worship/new"><ServiceTime /></Route>}
+      {me.writesWorship && <Route path="/worship/team" component={Team} />}
+      {me.writesWorship && <Route path="/worship/:id/time">{({ id }) => <ServiceTime id={id} />}</Route>}
+      {me.writesWorship && <Route path="/worship/:id/roster">{({ id }) => <Roster id={id} />}</Route>}
+      {me.writesWorship && <Route path="/worship/:id/songs">{({ id }) => <Songs id={id} />}</Route>}
+      {me.on('worship_schedule') && <Route path="/worship/:id/chords">{({ id }) => <Chords id={id} />}</Route>}
+      {me.on('worship_schedule') && <Route path="/worship/:id">{({ id }) => <Service id={id} />}</Route>}
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>

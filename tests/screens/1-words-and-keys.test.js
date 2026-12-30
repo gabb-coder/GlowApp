@@ -5,7 +5,7 @@ import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
-import { endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
+import { dayAfter, dayMonth, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -125,6 +125,12 @@ describe('Quiz', () => {
     expect(nextSunday()).toBe('2027-01-10T13:00:00.000Z')
     vi.useRealTimers()
   })
+})
+
+test('worship days are named as in the designs', () => {
+  expect([serviceTitle('2027-01-02', 'en'), dayMonth('2027-01-16', 'en'), monthTitle('2027-01-02', 'en')]).toEqual(['Saturday 2 January', '16 January', 'January 2027'])
+  expect([dayMonth('2027-01-16', 'zh-Hans'), monthTitle('2027-01-02', 'zh-Hans')]).toEqual(['1 月 16 日', '2027 年 1 月'])
+  expect([isSaturday('2027-01-02'), isSaturday('2027-01-03'), dayAfter('2026-12-30', 3)]).toEqual([true, false, '2027-01-02'])
 })
 
 test('greetings use a first name only when it is clear', () => {

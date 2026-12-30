@@ -41,7 +41,7 @@ export default async function setup({ provide }) {
     gabriel: ['Lantern', 1990], // the owner
     mei: ['Cedar', 1990], // a developer the owner made
     rachel: ['Lantern', 1995], daniel: ['Cedar', 1995], // cell leaders
-    esther: ['Cedar', 1995], // leads camp and the quizzes, not a cell
+    esther: ['Cedar', 1995], // leads camp, the quizzes and worship, not a cell
     joel: ['Lantern', 2000], hannah: ['Lantern', 2000], // members
     olive: ['Cedar', 2000], ivy: ['Cedar', 2000],
     pat: ['Lantern', 2000], // paused below
@@ -65,7 +65,7 @@ export default async function setup({ provide }) {
   const must = async (call) => { const { data, error } = await call; if (error) throw error; return data }
   await must(dev.rpc('move_to_cell', { p_person: people.gabriel.id, p_cell: cells.Lantern }))
   await must(dev.rpc('set_level', { p_person: people.mei.id, p_level: 'developer' }))
-  for (const [name, area, cell] of [['rachel', 'cell', 'Lantern'], ['daniel', 'cell', 'Cedar'], ['esther', 'camp', null], ['esther', 'quizzes', null]]) {
+  for (const [name, area, cell] of [['rachel', 'cell', 'Lantern'], ['daniel', 'cell', 'Cedar'], ['esther', 'camp', null], ['esther', 'quizzes', null], ['esther', 'worship', null]]) {
     await must(dev.rpc('set_level', { p_person: people[name].id, p_level: 'leader' }))
     await must(dev.rpc('give_leader_area', { p_person: people[name].id, p_area: area, p_cell: cells[cell] ?? null }))
   }
@@ -99,6 +99,13 @@ export default async function setup({ provide }) {
   // A quiz that is open, with one answer.
   const quiz = await putQuiz(async (text, args) => (await db.query(text, args)).rows)
   await must(dev.from('quiz_answers').insert({ question_id: quiz.questions[0], picked: 1 }))
+
+  // A service whose roster is sent, with a song, and a day someone is away.
+  const service = await must(dev.from('worship_services').insert({ starts_at: new Date(Date.now() + 40 * 864e5).toISOString() }).select('id').single())
+  await must(dev.rpc('set_worship_parts', { p_person: people.gabriel.id, p_parts: ['leader'] }))
+  await must(dev.rpc('save_roster', { p_service: service.id, p_changes: { leader: people.gabriel.id }, p_send: true }))
+  await must(dev.rpc('save_songs', { p_service: service.id, p_before: [], p_songs: [{ title: 'Amazing Grace', title_zh: '奇异恩典', song_key: 'G', chords: null }] }))
+  await db.query(`insert into worship_away (person_id, day) select $1, private.today() + 40`, [people.pat.id])
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

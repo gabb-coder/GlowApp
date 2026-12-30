@@ -44,6 +44,15 @@ export function today(lang) {
 
 // For a day written 2027-01-01, taken at noon so it stays the same day everywhere.
 const noon = (day) => fromInputs(day, '12:00')
+// "16 January", "Sat 16 January" and "January 2027".
+export const dayMonth = (day, lang) => longDay(noon(day), lang)
+export const shortDay = (day, lang) => shortDate(noon(day), lang)
+export const monthTitle = (day, lang) => fmt(lang, { month: 'long', year: 'numeric' })(noon(day)).replace(/(\d+)(年|月)/g, '$1 $2').replace(/年(\d)/, '年 $1')
+export const monthShort = (day, lang) => fmt(lang, { month: 'short' })(noon(day))
+export const dayAfter = (day, ahead) => dayBefore(day, -ahead)
+export const isSaturday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay() === 6
+// "Saturday 2 January", as the title of a service.
+export const serviceTitle = (day, lang) => dayTitle(day, lang).replace(',', '')
 export const weekdayOf = (day, lang) => weekday(noon(day), lang)
 export const dayBefore = (day, ago) => inputDate(Date.parse(noon(day)) - ago * DAY)
 export function dayTitle(day, lang) {
@@ -85,5 +94,6 @@ function nextDay(weekday, time, away) {
   for (let i = away; ; i++) if (new Date(`${inputDate(now + i * DAY)}T00:00:00Z`).getUTCDay() === weekday) return fromInputs(inputDate(now + i * DAY), time)
 }
 export const nextFriday = () => nextDay(5, '20:00', 1)
+export const nextSaturday = () => nextDay(6, '17:00', 1)
 // Long enough to write the quiz and still leave people time to answer.
 export const nextSunday = () => nextDay(0, '21:00', 4)

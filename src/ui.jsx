@@ -8,8 +8,9 @@ import sceneForm from './art/scene-form.svg'
 import sceneVerse from './art/scene-verse.svg'
 import sceneQuiz from './art/scene-quiz.svg'
 import sceneResults from './art/scene-results.svg'
+import sceneWorship from './art/scene-worship.svg'
 
-const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300] }
+const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300], worship: [sceneWorship, 230] }
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
 export const faceCount = faces.length
 
@@ -31,6 +32,9 @@ const paths = {
   lock: 'M7 10.8 H17 A1.8 1.8 0 0 1 18.8 12.6 V18.2 A1.8 1.8 0 0 1 17 20 H7 A1.8 1.8 0 0 1 5.2 18.2 V12.6 A1.8 1.8 0 0 1 7 10.8 Z M8.2 10.8 V7.8 A3.8 3.8 0 0 1 15.8 7.8 V10.8',
   leave: 'M13.5 4.5 H7 A1.8 1.8 0 0 0 5.2 6.3 V17.7 A1.8 1.8 0 0 0 7 19.5 H13.5 M10.5 12 H20 M16.6 8.4 L20 12 L16.6 15.6',
   quiz: 'M3.6 12 a8.4 8.4 0 1 0 16.8 0 a8.4 8.4 0 1 0 -16.8 0 M9.6 9.8 A2.5 2.5 0 1 1 12 12.6 V13.6 M12 16.6 V16.7',
+  music: 'M9 17.6 V6.4 L18.6 4.4 V15.6 M4.2 17.6 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0 M13.8 15.6 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0',
+  calendar: 'M7 5.6 H17 A3 3 0 0 1 20 8.6 V17 A3 3 0 0 1 17 20 H7 A3 3 0 0 1 4 17 V8.6 A3 3 0 0 1 7 5.6 Z M4 10.2 H20 M8.4 3.6 V7 M15.6 3.6 V7',
+  up: 'M6 14.5 L12 8.5 L18 14.5',
   cross: 'M7 7 L17 17 M17 7 L7 17',
 }
 export const Icon = ({ name, size = 20, weight = 1.9 }) => (
@@ -66,6 +70,21 @@ export const Bulb = ({ size = 48 }) => (
   </svg>
 )
 
+export const Music = ({ size = 34 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
+    <path d="M18 34 V11 L39 7 V30" fill="none" stroke="#855000" strokeWidth="3.6" strokeLinejoin="round" /><path d="M18 11 L39 7 V14 L18 18 Z" fill="#855000" />
+    <ellipse cx="13.4" cy="34.6" rx="6" ry="5" fill="#FF9F45" /><ellipse cx="34.4" cy="30.6" rx="6" ry="5" fill="#FF9F45" />
+  </svg>
+)
+
+export const House = () => (
+  <svg aria-hidden="true" width="46" height="46" viewBox="0 0 48 48">
+    <path d="M8 25 L24 11 L40 25 V39 A3 3 0 0 1 37 42 H11 A3 3 0 0 1 8 39 Z" fill="#5B7FC7" />
+    <path d="M5 26 L24 9 L43 26" fill="none" stroke="#2B4F94" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M19 42 V33 A5 5 0 0 1 29 33 V42 Z" fill="#FFD98A" /><rect x="13" y="26" width="6" height="6" rx="1.6" fill="#FFD98A" /><rect x="29" y="26" width="6" height="6" rx="1.6" fill="#FFD98A" />
+  </svg>
+)
+
 export function Screen({ scene, children }) {
   const [src, height] = scenes[scene]
   return (
@@ -79,7 +98,7 @@ export function Screen({ scene, children }) {
 export function Nav() {
   const { t, me } = useApp()
   const [path] = useLocation()
-  const items = [['/', 'home', t('home')], ...(me.on('quiz') ? [['/quiz', 'quiz', t('quiz')]] : []), ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
+  const items = [['/', 'home', t('home')], ...(me.on('quiz') ? [['/quiz', 'quiz', t('quiz')]] : []), ...(me.on('worship_schedule') ? [['/worship', 'music', t('worshipTab')]] : []), ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
   return (
     <nav className="nav" aria-label="Glow Gen">
       {items.map(([to, icon, label]) => (

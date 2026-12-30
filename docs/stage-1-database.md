@@ -35,11 +35,16 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `quiz_questions` | Ten questions, four answers each and the verse, in English and Chinese | Same as its quiz | Quiz leaders and developers |
 | `quiz_keys` | The right answer, and why | You, for a question you have answered. Everyone once the quiz closes. Quiz leaders and developers any time. | Quiz leaders and developers |
 | `quiz_answers` | What each person picked | Only yourself. Not leaders, not developers. | You, for yourself, once, while the quiz is open |
+| `worship_services` | Date, time and rehearsal, and whether the roster is sent | Active people once it is sent. Drafts: worship leaders and developers. | Worship leaders and developers. Cancelled, never deleted. One a day. |
+| `worship_parts` | What each person can do: lead, sing, play and so on | Yourself, worship leaders and developers | Worship leaders and developers |
+| `worship_away` | Days someone cannot serve. No reason is asked. | Yourself. Worship leaders and developers see the days still to come. | You, for yourself |
+| `worship_roster` | Who does each part, and whether they are coming | Your own places, worship leaders and developers. Everyone else gets names from `worship_schedule`, without "I can't". | Worship leaders and developers choose people. You answer for yourself, before it starts. |
+| `worship_songs` | Titles in English and Chinese, key, and which chord sheet | Same as its service | Worship leaders and developers |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
-Three more tables hold the fingerprints of parent links and password links, and of recent guesses at a code or password. The app cannot reach them at all.
+Four more tables hold the fingerprints of parent links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
 
-There is no file storage in stage 1, because no stage 1 screen uploads anything. It stays closed until a later stage needs it.
+There is one private file store, `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
 
 ## Rules worth knowing
 
@@ -70,7 +75,8 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 - Switching off "Cell groups" makes the database hide it from everyone but developers, leaders included.
 - Switching off "Today's verse" closes the reading days the same way, and nothing is lost. Members then see one fixed verse.
 - Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
-- The quiz, Today's verse and the four parts that are not built yet start switched off.
+- Switching off "Worship schedule" closes services, rosters, songs and chord sheets to everyone but developers, worship leaders included. Nothing is lost.
+- The quiz, Today's verse, the worship schedule and the three parts that are not built yet start switched off.
 
 **Today's verse**
 - The day is the Malaysian one, by the database's clock. Only today can be marked or taken back, so nobody can fill in days they missed.
@@ -86,6 +92,17 @@ There is no file storage in stage 1, because no stage 1 screen uploads anything.
 - A closed quiz cannot be opened again, because its answers can be read from then on.
 - Deleting a quiz deletes everyone's answers to it. The log keeps who did it.
 
+**The worship schedule**
+- A worship leader is a leader with the "Worship roster" area. A developer gives it in the console.
+- Everyone sees the names, pictures and parts on a sent roster, across cells, and who has said yes.
+- "I can't" is seen by that person, worship leaders and developers, and by whoever they ask to swap. Everyone else sees the place as needing someone.
+- Someone who cannot come sees who else does that part and is free that day. They ask one person at a time, and the place changes hands only when that person says yes.
+- Moving a service to another day asks everyone again. A new person in a place is always asked.
+- An ask ends if the first person can come after all, or a worship leader puts someone else in or takes that part away from whoever was asked.
+- Neither the roster nor the time can change once the service has started. It can still be cancelled.
+- When two people change the songs at once, the second is told to open them again, so nothing is lost.
+- The app sends no messages. The roster shows on Home, and a worship leader can share it on WhatsApp.
+
 ## What the app may ask the database to do
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
@@ -94,7 +111,9 @@ A cell's leader or a developer: `create_parent_link`, `change_parent_phone`.
 
 A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`. With the limits above: `quiz_results`.
+A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_roster`, `save_songs`.
+
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
 
 Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`.
 
@@ -114,6 +133,9 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes could work out that person's score.
 - **Someone who leads both a cell and the quizzes** could work out what each person in their cell picked, by changing a right answer and watching the scores. The log records each change.
 - **Whoever writes a quiz knows its answers**, and their own score still counts in their cell's average if they take it.
+- **One person for each part of a service**, as in the design. Two singers need two parts, which the app does not have.
+- **Chord sheets that are taken out stay stored.** They have to be removed by hand in Supabase.
+- **A link to a chord sheet works for an hour**, for anyone who is given it.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -143,4 +165,5 @@ npm run test:access
 - **Settings.** People can change their own name, picture and password. The log notes a new name, but not what it was, because log entries can never be removed.
 - **Today's verse.** One new table, `verse_reads`, for the days people read it.
 - **The quiz.** Four new tables: `quizzes`, `quiz_questions`, `quiz_keys` and `quiz_answers`.
+- **The worship schedule.** Five new tables: `worship_services`, `worship_parts`, `worship_away`, `worship_roster` and `worship_songs`. One hidden table for swaps, and one file store for chord sheets.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.
