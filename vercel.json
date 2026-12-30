@@ -3,9 +3,9 @@
   "framework": "vite",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "glow-gen\\.vercel\\.app" }],
-      "destination": "https://glowgenapp.vercel.app/:path*",
+      "destination": "https://glowgenapp.vercel.app/$1",
       "permanent": false
     }
   ],
