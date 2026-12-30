@@ -40,6 +40,8 @@ export function AppProvider({ children }) {
   // The language chosen since the app opened. It wins over what a slower load brings back.
   const picked = useRef(null)
   const latest = useRef(0)
+  const current = useRef()
+  current.current = userId
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -65,6 +67,7 @@ export function AppProvider({ children }) {
   // Gives back false when the connection failed.
   const reloadMe = useCallback(async () => {
     // On a shared phone a slow load for the last person must not land on the next one.
+    if (userId !== current.current) return
     const mine = ++latest.current
     if (!userId) return setMe(undefined)
     try {

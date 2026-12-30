@@ -76,7 +76,7 @@ export default {
   parentNeedName: '请先输入您的姓名。',
   parentThanksYes: '谢谢您。{name} 的账号已开通。', parentThanksNo: '谢谢您。{name} 的账号不会开通。',
   parentAfter: '您可以关闭这个页面。如果想更改决定，请联系组长。',
-  parentDeadTitle: '这个链接已失效', parentDead: '链接可能已经用过或过期。请向组长要一个新的。',
+  parentDeadTitle: '这个链接已失效', parentDead: '链接可能已经用过，或超过 7 天。如果您已经回复，您的答复可能已保存，请向组长确认。',
   people: '成员', features: '功能', changes: '更改记录', cells: '小组', backToApp: '返回应用',
   peopleAndAccess: '成员与权限', findPerson: '查找成员', newInviteCode: '新邀请码',
   person: '成员', accountLevel: '账号级别', cellOrArea: '小组或负责范围', status: '状态',

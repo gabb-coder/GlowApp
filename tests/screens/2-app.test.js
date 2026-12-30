@@ -561,6 +561,30 @@ describe('Developer console', () => {
     await see(page, 'joel')
   })
 
+  test('a slow console change does not bring the last person back after they sign out', async () => {
+    const page = await phone('mei', '/console')
+    let release
+    const held = new Promise((r) => { release = r })
+    await page.route('**/rest/v1/feature_switches?*key=eq*', async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }) })
+    const flip = page.getByRole('switch', { name: 'Cell groups' })
+    await flip.click()
+    await stored(`select is_on from feature_switches where key = 'cell_groups'`, [], [{ is_on: false }])
+    await sql(`update feature_switches set is_on = true where key = 'cell_groups'`)
+    await page.getByRole('link', { name: 'Back to the app' }).click()
+    await page.getByRole('button', { name: 'Your account' }).click()
+    await press(page, 'Sign out')
+    await press(page, 'Already joined? Sign in')
+    await page.getByLabel('Email', { exact: true }).fill('joel@example.com')
+    await page.getByLabel('Password', { exact: true }).fill(world.password)
+    await press(page, 'Sign in')
+    await see(page, 'joel')
+    release()
+    await page.waitForTimeout(700)
+    expect(await page.getByText('Developer console').count()).toBe(0)
+    await see(page, 'joel')
+    page.problems.length = 0 // Mei's sign-in is shared with the test above, which already ended it
+  })
+
   test('says plainly why someone cannot be made a developer', async () => {
     const page = await phone('gabriel', '/console', wide)
     await level(page, 'pat').selectOption('developer')

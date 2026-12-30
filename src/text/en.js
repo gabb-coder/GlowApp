@@ -93,7 +93,7 @@ export default {
   parentNeedName: 'Enter your name first.',
   parentThanksYes: "Thank you. {name}'s account is open.", parentThanksNo: "Thank you. {name}'s account stays closed.",
   parentAfter: 'You can close this page. To change your answer, talk to the cell leader.',
-  parentDeadTitle: "This link doesn't work any more", parentDead: 'It may have been used already, or be too old. Ask the cell leader for a new one.',
+  parentDeadTitle: "This link doesn't work any more", parentDead: 'It may have been used already, or be more than 7 days old. If you have already answered, your answer may be saved. Check with the cell leader.',
 
   // Console
   people: 'People', features: 'Features', changes: 'Changes', cells: 'Cells', backToApp: 'Back to the app',

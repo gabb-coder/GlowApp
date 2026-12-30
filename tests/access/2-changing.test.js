@@ -1,5 +1,6 @@
 // Who can change what. After every refused change the stored row is checked too.
 import { afterAll, beforeEach, describe, expect, test } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
 
 const { cells, meetings } = world
@@ -320,10 +321,20 @@ describe('console actions', () => {
     await ok(dev.rpc('set_level', { p_person: id('mei'), p_level: 'developer' }))
     // A member's own cell only.
     expect(await pause('ivy')).toEqual(all.filter((c) => c !== Cedar))
-    // Moved out of the cell first, they still know its code, and now the ones with no cell.
+    // Moved out of the cell first, they still know its code. Being in no cell shows nobody the codes for no cell.
     await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: null }))
-    expect(await pause('hannah')).toEqual([Cedar])
+    expect(await pause('hannah')).toEqual(all.filter((c) => c !== Lantern))
     await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Lantern }))
+    // Leading camp shows them no codes beyond their own cell's.
+    await ok(dev.rpc('give_leader_area', { p_person: id('daniel'), p_area: 'camp' }))
+    expect(await pause('daniel')).toEqual(all.filter((c) => c !== Cedar))
+    await ok(dev.rpc('take_leader_area', { p_person: id('daniel'), p_area: 'camp' }))
+    // Joining with a code for no cell does.
+    const guest = createClient(world.url, world.key, { auth: { persistSession: false } })
+    const { user } = await ok(guest.auth.signUp({ email: 'guest@example.com', password: world.password }))
+    await ok(guest.rpc('join_with_invite', { p_code: noCell, p_name: 'guest', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
+    await ok(dev.rpc('set_paused', { p_person: user.id, p_paused: true }))
+    expect(await open()).toEqual([Cedar, Lantern])
     await sql(`insert into meeting_replies values ($1, $2, 'not_this_week'), ($3, $4, 'not_this_week')`, [meetings.Lantern, id('hannah'), meetings.Cedar, id('ivy')])
     await sql('update invite_codes set stopped_at = now() where code = $1', [noCell])
   })

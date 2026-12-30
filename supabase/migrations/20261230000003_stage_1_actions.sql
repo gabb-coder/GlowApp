@@ -473,7 +473,9 @@ begin
   for c in update public.invite_codes i set stopped_at = now()
       where i.stopped_at is null and i.expires_at > now() and i.uses < i.max_uses and not i.for_owner
         and (saw_all or exists (select 1 from public.activity_log l where l.person_id = p_person
-          and l.action in ('joined', 'moved_cell', 'area_given') and l.cell_id is not distinct from i.cell_id))
+          and l.action in ('joined', 'moved_cell', 'area_given') and l.cell_id is not distinct from i.cell_id
+          -- Only someone who joined with a code for no cell can know one.
+          and (l.cell_id is not null or l.action = 'joined')))
       returning * loop
     perform private.log('code_stopped', null, c.cell_id);
   end loop;
