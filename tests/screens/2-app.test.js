@@ -53,7 +53,8 @@ test('it can be added to the home screen', async () => {
   const page = await phone(null)
   const manifest = await (await page.request.get(`${app}/manifest.webmanifest`)).json()
   expect(manifest.display).toBe('standalone')
-  for (const icon of [...manifest.icons.map((i) => i.src), '/apple-touch-icon.png']) {
+  const [tab, notice] = [readFileSync('index.html', 'utf8').match(/rel="icon" href="([^"]+)/)[1], readFileSync('public/sw.js', 'utf8').match(/icon: '([^']+)/)[1]]
+  for (const icon of [...manifest.icons.map((i) => i.src), '/apple-touch-icon.png', tab, notice]) {
     expect((await page.request.get(app + icon)).headers()['content-type']).toBe('image/png')
   }
 })
