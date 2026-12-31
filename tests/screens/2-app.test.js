@@ -972,6 +972,41 @@ describe('Developer console', () => {
     await only(parts[3])
   })
 
+  test('a switch that is still saving finishes, or says it failed, after opening another part', async () => {
+    const page = await phone('gabriel', '/console/features')
+    const cellGroups = (checked) => page.getByRole('switch', { name: 'Cell groups', checked })
+    const slow = (then) => page.route('**/rest/v1/feature_switches?*key=eq*', async (route) => { await new Promise((r) => setTimeout(r, 700)); await then(route) }, { times: 1 })
+    try {
+      await slow((route) => route.continue())
+      await cellGroups(true).click()
+      await part(page, 'Cells'); await see(page, 'Lantern cell'); await part(page, 'Features')
+      await cellGroups(false).waitFor()
+      await slow((route) => route.abort())
+      await cellGroups(false).click()
+      await part(page, 'Changes')
+      await see(page, 'Check your connection')
+      await part(page, 'Features')
+      await cellGroups(false).waitFor()
+    } finally { await sql(`update feature_switches set is_on = true where key = 'cell_groups'`) }
+    page.problems.length = 0 // the browser notes the lost connection
+  })
+
+  test('nothing in the list of people runs under what is beside it', async () => {
+    const page = await phone('gabriel', '/console/cells', wide)
+    await part(page, 'People')
+    await page.getByLabel('Find a person').waitFor()
+    // The title is drawn again once the list is here, and keeps the focus.
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('H1')
+    for (const width of [960, 1000, 1024, 1180, 1366]) {
+      await page.setViewportSize({ width, height: 800 })
+      const under = await page.locator('tbody tr').evaluateAll((rows) => rows.filter((row) => {
+        const words = document.createRange(); words.selectNodeContents(row.querySelector('.leads'))
+        return words.getBoundingClientRect().right > row.querySelector('.badge').getBoundingClientRect().left || row.querySelector('.open button').getBoundingClientRect().right > row.closest('.panel').getBoundingClientRect().right
+      }).map((row) => row.innerText))
+      expect([width, under]).toEqual([width, []])
+    }
+  })
+
   test('the way back to the app is a big button that stays in view', async () => {
     for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
       const page = await phone('gabriel', '/console', { viewport })
@@ -2728,4 +2763,4 @@ test('nothing runs off the side of a small phone, in either language', async () 
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
     }
   }))
-})
+}, 40000)

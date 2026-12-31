@@ -39,8 +39,11 @@ function change(el) {
   changing?.setAttribute('data-changing', '')
 }
 
+// OK in a line of typing would send the whole form. The key itself still works, so a TV can show its keyboard.
+let typed = false
 function ok(e) {
   const at = e.target
+  typed = at.matches('input')
   if (at.matches('input[type="checkbox"], input[type="radio"]')) { e.preventDefault(); return e.repeat || at.click() }
   if (!at.matches(CHANGES)) return
   e.preventDefault()
@@ -57,7 +60,10 @@ export function listen() {
   // Where they were, for when a button is switched off or a box closes under them.
   let last = null
   addEventListener('focusin', (e) => { last = e.target; if (changing && changing !== e.target) change(null) })
+  addEventListener('pointerdown', () => { typed = false })
+  addEventListener('submit', (e) => { if (typed) { e.preventDefault(); e.stopPropagation() } }, true)
   addEventListener('keydown', (e) => {
+    typed = false
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === 'Enter') return ok(e)
     const way = WAYS[e.key]
@@ -93,6 +99,6 @@ export function listen() {
     }
     e.preventDefault()
     found.el.focus({ preventScroll: true })
-    found.el.scrollIntoView({ block: across ? 'nearest' : 'center', behavior })
+    found.el.scrollIntoView({ block: across || side ? 'nearest' : 'center', behavior })
   })
 }

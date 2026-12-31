@@ -472,7 +472,8 @@ dialog .inside { padding: 22px; display: flex; flex-direction: column; gap: 14px
 
 /* Developer console: its own menu, which stays in view, and one page for each part. */
 .console { min-height: var(--tall-screen); display: flex; align-items: flex-start; }
-.console .side { position: sticky; z-index: 2; top: 0; flex: none; width: 248px; height: var(--tall-screen); overflow: hidden auto; }
+.console .side { position: sticky; z-index: 2; top: 0; flex: none; width: calc(248px + var(--notch)); padding-left: var(--notch); height: var(--tall-screen); overflow: hidden auto; }
+.whole { display: contents; }
 .side-head { display: flex; align-items: center; gap: 14px; line-height: 1.2; }
 .side-head .serif { display: block; font-size: 23px; }
 .side-head small { font-size: 13px; color: #c3cbe6; }
@@ -513,10 +514,15 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .level.leader select { background: var(--sun); color: var(--sun-ink); }
 .level.developer select { background: var(--violet); color: var(--violet-ink); }
 .badge { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 14px; background: var(--green); color: var(--green-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
+tbody .badge { max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
+.leads { overflow-wrap: anywhere; }
+th.how { width: 154px; }
+@media (max-width: 1099px) { th.how { width: 118px; } }
 .badge.waiting_for_parent { background: var(--sun); color: var(--sun-ink); }
 .badge.paused { background: var(--quiet); color: var(--muted-blue); }
 .log { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 14px; }
 .log + .button { margin-top: 16px; }
+.log .link { flex: none; }
 .switches { display: grid; gap: 0 48px; }
 .log li { display: flex; align-items: center; gap: 12px; line-height: 1.35; }
 .log li > span { min-width: 0; overflow-wrap: anywhere; }
@@ -536,7 +542,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 /* On a phone or an upright tablet the console menu is a strip along the top, with every part in view. */
 @media (max-width: 959px) {
   .console { flex-direction: column; align-items: stretch; }
-  .console .side { width: auto; height: auto; overflow: hidden; box-shadow: 0 10px 24px -14px rgba(14, 23, 54, .7); }
+  .console .side { width: auto; height: auto; padding-left: 0; overflow: hidden; box-shadow: 0 10px 24px -14px rgba(14, 23, 54, .7); }
   .console .side-top { gap: 10px; padding: calc(var(--top) + 12px) calc(var(--notch) + 14px) 8px; }
   .console nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0 -8px; }
   .console nav a { height: 54px; padding: 0; border-radius: 18px; flex-direction: column; justify-content: center; gap: 3px; font-size: 12px; white-space: nowrap; }
@@ -550,11 +556,15 @@ summary.label { cursor: pointer; padding: 12px 0; }
   tbody th { grid-column: span 2; }
   tbody .open { grid-area: 1 / 3; }
   tbody td:has(.badge) { grid-area: 2 / 2 / auto / span 2; text-align: right; }
-  tbody .badge { max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
   tbody .leads { grid-area: 3 / 1 / auto / span 3; font-size: 14px; color: var(--muted); }
   .board { max-width: none; padding: 24px calc(var(--notch) + 16px) calc(var(--bottom) + 32px); }
 }
 @media (max-width: 559px) { .board-top > div { flex: 1 1 100%; } .board-top .input { flex: 1 1 130px; } .board-top > div .button { padding: 0 16px; } }
+/* So little height is a page made very large, which needs all of it. */
+@media (max-width: 559px) and (max-height: 400px) {
+  .console .side { position: static; }
+  .board :is(a, button, input, select) { scroll-margin-top: 24px; }
+}
 @media (min-width: 560px) and (max-width: 959px) {
   .console .side-top { flex-direction: row; align-items: center; gap: 20px; padding-bottom: 12px; }
   .side-head { flex: none; }
@@ -743,7 +753,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 }
 
 /* The menu beside every page, where there is room for it. */
-.app-side { position: fixed; z-index: 2; left: 0; top: 0; width: calc(232px + var(--notch)); height: var(--tall-screen); padding-left: var(--notch); overflow: hidden auto; }
+.app-side { position: fixed; left: 0; top: 0; width: calc(232px + var(--notch)); height: var(--tall-screen); padding-left: var(--notch); overflow: hidden auto; }
 .side-top { flex: none; }
 .side-scene { min-height: 0; overflow: hidden; }
 .side-me { flex: none; }
@@ -753,7 +763,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .app-side ~ .screen .nav { display: none; }
 .app-side ~ .screen .sheet.over-nav { padding-bottom: calc(var(--bottom) + 32px); }
 @media (max-height: 640px) { .side-scene { display: none; } .side-me { margin-top: auto; } }
-@media print { .app-side { display: none; } .app-side ~ .screen { margin-left: 0; } }
+@media print { :root { --zoom: 1 !important; } .app-side { display: none; } .app-side ~ .screen { margin-left: 0; } }
 
 @media (hover: hover) {
   :is(a, button):is(.tile, .line, .card, .button, .choice, .chip, .round, .nav a, .not-serving, .next-on a):not(:disabled):hover { filter: brightness(.96); }

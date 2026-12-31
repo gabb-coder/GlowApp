@@ -140,8 +140,7 @@ describe('Every size', () => {
     expect([[390, 844], [1366, 768], [1920, 1040], [2560, 1440], [3840, 2160]].map((size) => drawn(...size))).toEqual([1, 1, 1.2, 1.5, 2.2])
     for (const size of [[1920, 1040], [2560, 1440], [3840, 2160]]) {
       const seen = [1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4].map((ctrl) => drawn(...size, ctrl) * ctrl)
-      for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1] - .001)
-      expect(seen[1]).toBeGreaterThan(seen[0])
+      for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1])
     }
     expect([960, 1280, 1920, 3840].map((wide) => times({ tv: true, outer: [0, 0], inner: [wide, wide * 9 / 16] }))).toEqual([1, 1.25, 1.75, 3.5])
   })
@@ -162,6 +161,15 @@ describe('The menu beside the page', () => {
       await expect.poll(() => page.evaluate(() => document.activeElement.tagName)).toBe('H1')
       if (name !== 'Settings') expect(await menu.locator('[aria-current="page"]').innerText()).toBe(name)
     }
+  })
+
+  test('paper is the same size whatever screen it is printed from', async () => {
+    const page = await phone(...pages.contacts, { viewport: { width: 2560, height: 1440 } })
+    await page.locator('h1').waitFor()
+    const zoom = () => page.evaluate(() => getComputedStyle(document.documentElement).zoom)
+    expect(await zoom()).toBe('1.5')
+    await page.emulateMedia({ media: 'print' })
+    expect(await zoom()).toBe('1')
   })
 
   test('Settings opens at its top, however far down they were', async () => {
@@ -324,6 +332,18 @@ describe('A TV', () => {
     expect([await list.inputValue(), new URL(page2.url()).pathname]).toEqual([first, '/news/new'])
     await page2.keyboard.press('Escape')
     expect(await page2.getByText('Leave without saving?').count()).toBe(0)
+  })
+
+  test('OK in a line of typing does not send the form, and OK on its button does', async () => {
+    const page = await phone(...pages.cellDetails, { ...TV, viewport: { width: 1920, height: 1080 } })
+    const name = page.getByLabel('Cell name', { exact: true }), address = page.url()
+    await name.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    expect(page.url()).toBe(address)
+    await page.getByRole('button', { name: /^Save/ }).focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.url()).not.toBe(address)
   })
 
   test('up and down stay on the page, and left goes to the menu', async () => {

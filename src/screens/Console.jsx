@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
@@ -62,9 +62,15 @@ export default function Console({ part = '' }) {
 }
 
 function Frame({ parts, here }) {
-  const { t, me } = useApp()
+  const { t, me, reloadMe } = useApp()
   const page = usePageTitle()
   useLayoutEffect(() => { scrollTo(0, 0) }, [here])
+  // Kept here, so a switch that is still being saved finishes, or says it failed, after they open another part.
+  const again = useRef(null)
+  const flip = useAction(async (key, on) => {
+    await changed(supabase.from('feature_switches').update({ is_on: on }).eq('key', key).select('key'))
+    await Promise.all([again.current?.(), reloadMe()])
+  })
   return (
     <div ref={page} className="console">
       <aside className="side">
@@ -82,13 +88,15 @@ function Frame({ parts, here }) {
         <div className="side-scene"><img src={scene} alt="" /></div>
         <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br />{t(me.isOwner ? 'owner' : 'developer')}</span></div>
       </aside>
-      <main className="board"><here.Page /></main>
+      <main className="board"><here.Page flip={flip} again={again} /><Problem>{flip.problem}</Problem></main>
     </div>
   )
 }
 
 function People() {
   const { t } = useApp()
+  // The title is drawn again once the list is here, and must keep the focus.
+  const page = usePageTitle()
   const [open, setOpen] = useState(null)
   const { data, error, reload } = useLoad(async () => {
     const [people, cells, owners, codes, links] = await Promise.all([
@@ -106,8 +114,8 @@ function People() {
   const cellName = useCellName(data?.cells)
   const person = data?.people.find((p) => p.id === open?.id)
   const close = () => setOpen(null)
-  if (!data) return <><h1>{t('peopleAndAccess')}</h1>{error ? <LoadFailed again={reload} /> : <Loading />}</>
-  return <>
+  if (!data) return <div ref={page} className="whole"><h1>{t('peopleAndAccess')}</h1>{error ? <LoadFailed again={reload} /> : <Loading />}</div>
+  return <div ref={page} className="whole">
     <List data={data} cellName={cellName} onOpen={setOpen} />
     {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={reload} onClose={close} />}
     {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={reload} onRemove={() => setOpen({ kind: 'remove', person })} onClose={close} />}
@@ -115,7 +123,7 @@ function People() {
     {open?.kind === 'remove' && <Remove person={open.person} refresh={reload} onClose={close} />}
     {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={reload} onClose={close}
       onDone={() => setOpen(open.level === 'leader' ? { kind: 'person', id: person.id } : null)} />}
-  </>
+  </div>
 }
 
 function List({ data, cellName, onOpen }) {
@@ -150,8 +158,8 @@ function List({ data, cellName, onOpen }) {
       <div className="scroll">
         <table role="table">
           <thead role="rowgroup"><tr role="row">
-            <th scope="col" role="columnheader" style={{ width: '31%' }}>{t('person')}</th><th scope="col" role="columnheader" style={{ width: 140 }}>{t('accountLevel')}</th>
-            <th scope="col" role="columnheader">{t('cellOrArea')}</th><th scope="col" role="columnheader" style={{ width: 154 }}>{t('status')}</th><th scope="col" role="columnheader" style={{ width: 58 }}><span className="hidden">{t('change')}</span></th>
+            <th scope="col" role="columnheader" style={{ width: '27%' }}>{t('person')}</th><th scope="col" role="columnheader" style={{ width: 140 }}>{t('accountLevel')}</th>
+            <th scope="col" role="columnheader">{t('cellOrArea')}</th><th scope="col" role="columnheader" className="how">{t('status')}</th><th scope="col" role="columnheader" style={{ width: 58 }}><span className="hidden">{t('change')}</span></th>
           </tr></thead>
           <tbody role="rowgroup">
             {shown.map((p) => (
@@ -259,14 +267,11 @@ function Change({ entry, people, cellName }) {
   )
 }
 
-function Features() {
-  const { t, reloadMe } = useApp()
+function Features({ flip, again }) {
+  const { t } = useApp()
   const { data, error, reload } = useLoad(() => ask(supabase.from('feature_switches').select('*')), [])
   const isOn = (key) => Boolean(data.find((s) => s.key === key)?.is_on)
-  const flip = useAction(async (key, on) => {
-    await changed(supabase.from('feature_switches').update({ is_on: on }).eq('key', key).select('key'))
-    await Promise.all([reload(), reloadMe()])
-  })
+  useEffect(() => { again.current = reload; return () => { again.current = null } }, [again, reload])
   return <>
     <div><h1>{t('whatPeopleCanUse')}</h1><p className="muted" style={{ marginTop: 6 }}>{t('switchHint')}</p></div>
     {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : (
@@ -279,7 +284,6 @@ function Features() {
           ))}
         </div>
         {!isOn('cell_groups') && <p className="muted small">{t('cellsOffHint')}</p>}
-        <Problem>{flip.problem}</Problem>
       </section>
     )}
   </>

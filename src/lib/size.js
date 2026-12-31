@@ -7,8 +7,9 @@ export function times({ tv, inner, outer }) {
   // The browser's own Ctrl and + makes the page inside narrower but not the window, so it is the window that counts.
   const [wide, high] = tv || !outer[0] ? inner : outer
   const step = (tv ? TV : BIG).find(([w, h]) => wide >= w && high >= h)?.[2] ?? 1
-  // Never so large that the page has less room than a tablet.
-  return Math.max(1, Math.min(step, inner[0] / 1000))
+  if (tv) return step
+  // Never so large that the page has less room than a tablet, and still a little larger with each step of Ctrl and +.
+  return Math.max(1, Math.min(step, (inner[0] / 1000) ** .7))
 }
 
 export function fitScreen(tv) {
