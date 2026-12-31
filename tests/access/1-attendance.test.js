@@ -211,13 +211,19 @@ describe('who to follow up', () => {
   test('someone new is not counted for weeks before they came, nor are cancelled meetings or ones long ago', async () => {
     const weeks = await lantern({ [id('joel')]: '----00', [id('hannah')]: '1--100' })
     expect(await names('rachel')).toEqual(['gabriel'])
+    // One more meeting, so Gabriel's first miss is no longer one of the last six.
     await putWeeks(sql, Lantern, { [id('joel')]: '0' }, 1)
-    expect(await names('rachel')).toEqual(['joel', 'gabriel'])
+    expect(await names('rachel')).toEqual(['joel'])
     expect((await followUps('rachel'))[0]).toMatchObject({ weeks: [false, false, false], last_came: null })
     await sql('update cell_meetings set cancelled_at = now() where id = $1', [weeks[5]])
     expect(await names('rachel')).toEqual(['gabriel'])
     await clear()
     await putWeeks(sql, Lantern, { [id('joel')]: '000000' }, 90)
+    expect(await names('rachel')).toEqual([])
+  })
+  test('someone back after a long break is not listed for weeks missed before it', async () => {
+    // Joel missed three, was paused for the cell's next six meetings, and has just come back.
+    await putWeeks(sql, Lantern, { [id('joel')]: '000------', [id('hannah')]: '111111111' })
     expect(await names('rachel')).toEqual([])
   })
   test('someone who moves cell starts again there, and a paused person is not listed', async () => {

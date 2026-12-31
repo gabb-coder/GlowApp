@@ -11,6 +11,7 @@ import { Dialog, Face, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { eventName } from './Events.jsx'
 import { FormPage } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
+import { LinkMade } from './SendToParent.jsx'
 
 const GROUPS = ['receipt', 'declined', 'waiting', 'unpaid', 'confirmed']
 // What a camp leader has to do next for someone.
@@ -19,6 +20,9 @@ const group = (p, event) => {
   if (p.parent === 'declined' || p.parent === 'waiting') return p.parent
   return event.fee_sen && !p.paid_at ? 'unpaid' : 'confirmed'
 }
+
+const linkOf = (p) => p.link_made_at && { made_at: p.link_made_at, works: p.link_works }
+const linkSaid = (p, t, language) => p.link_made_at && (p.link_works ? t('linkMadeOn', { date: dayMonth(inputDate(p.link_made_at), language) }) : t('linkRanOut'))
 
 export default function EventPeople({ id }) {
   const { t, language, me } = useApp()
@@ -40,7 +44,7 @@ export default function EventPeople({ id }) {
               <div className="heading"><h2 id={key}>{t(`group_${key}`)}</h2><strong>{list.length}</strong></div>
               {list.map((p) => (
                 <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p.id)}><Face person={p} size={42} />
-                  <span><strong>{p.name}</strong><span className="muted small">{[p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused')].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
+                  <span><strong>{p.name}</strong><span className="muted small">{[p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), key === 'waiting' && linkSaid(p, t, language)].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
               ))}
             </section>
           ))}
@@ -113,7 +117,8 @@ function Parent({ event, person, reload }) {
         {phone && <a className="button green" target="_blank" rel="noreferrer" href={whatsApp(phone, message)}><Icon name="chat" />{t('openWhatsApp')}</a>}
         <button type="button" className="button" lang={language} onClick={async () => { await navigator.clipboard.writeText(message); setCopied(true) }}>{t(copied ? 'copied' : 'copyMessage')}</button>
       </> : <>
-        <button type="button" className="button yes" disabled={make.busy} onClick={make.run}>{t(person.parent === 'declined' ? 'askAgain' : 'sendToParent')}</button>
+        {person.parent !== 'declined' && <LinkMade made={linkOf(person)} />}
+        <button type="button" className={`button ${person.link_works ? '' : 'yes'}`} disabled={make.busy} onClick={make.run}>{t(person.parent === 'declined' ? 'askAgain' : person.link_works ? 'newLink' : 'sendToParent')}</button>
         <p className="muted small">{t('newLinkHint')}</p>
       </>}
       <Problem>{make.problem}</Problem>

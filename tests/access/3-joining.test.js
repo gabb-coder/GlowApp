@@ -36,9 +36,26 @@ describe('invite codes', () => {
     await expectRefused(as('stranger').rpc('join_with_invite', { p_code: world.codes.Lantern, p_name: 'x', p_birth_year: 2000, p_language: 'en', p_consent_version: 'test' }))
     expect(await status('stranger')).toBeUndefined()
   })
+  test('a code works however it is typed, and typing it differently is not another guess', async () => {
+    const note = (p_guess, p_kind = 'invite') => ok(as('newcomer').rpc('note_guess', { p_kind, p_guess }))
+    const noted = async () => (await sql('select count(*)::int as n from private.guesses where user_id = $1', [id('newcomer')]))[0].n
+    const { Lantern } = world.codes
+    const typed = [Lantern, Lantern.replace('-', ''), Lantern.replace('-', ' ').toLowerCase(), ` ${Lantern.replace('-', '\u2013')} `]
+    for (const code of typed) expect(await note(code), code).toBe(true)
+    expect(await noted()).toBe(1)
+    for (const code of ['A-1', 'B-1', 'C-1', 'D-1']) expect(await note(code)).toBe(true)
+    expect(await note('E-1')).toBe(false)
+    await sql('delete from private.guesses where user_id = $1', [id('newcomer')])
+    expect(await ok(join('newcomer', { p_code: '--' }))).toBe('bad_code')
+    // No spelling brings a stopped code back.
+    const [{ code }] = await sql('select private.make_code($1, 1, 30) as code', [world.cells.Lantern])
+    await sql('update invite_codes set stopped_at = now() where code = $1', [code])
+    expect(await ok(join('newcomer', { p_code: code.replace('-', ' ') }))).toBe('bad_code')
+    await sql('delete from private.guesses where user_id = $1', [id('newcomer')])
+  })
   test('a code cannot be used past its limit, and nobody can join twice', async () => {
     const [{ code }] = await sql('select private.make_code($1, 1, 30) as code', [world.cells.Lantern])
-    expect(await ok(join('newcomer', { p_code: code.toLowerCase() }))).toBe('joined')
+    expect(await ok(join('newcomer', { p_code: ` ${code.toLowerCase().replace('-', ' ')}` }))).toBe('joined')
     expect(await ok(join('newcomer', { p_code: world.codes.Cedar }))).toBe('already_joined')
     expect(await ok(join('teen', { p_code: code }))).toBe('bad_code')
   })
@@ -76,6 +93,26 @@ describe('under-18s', () => {
       expect(error).toMatchObject({ code: '22023', details: null })
     }
     expect(await status('sam')).toBe('waiting_for_parent')
+  })
+  test('whether a link was made shows only to those who could make it, and never the link', async () => {
+    const links = async (who) => {
+      const { data, error } = await as(who).rpc('parent_links')
+      if (error) expect(error.code).toBe('42501')
+      return data ?? []
+    }
+    const token = await ok(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))
+    for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'daniel', 'esther']) expect(await links(who), who).toEqual([])
+    for (const who of ['rachel', 'gabriel', 'mei']) {
+      const [link] = (await links(who)).filter((l) => l.person_id === id('sam'))
+      expect(link).toEqual({ person_id: id('sam'), made_at: expect.any(String), works: true })
+      expect(Math.abs(Date.now() - Date.parse(link.made_at))).toBeLessThan(6e4)
+      expect(JSON.stringify(link)).not.toContain(token)
+    }
+    await sql(`update private.parent_links set expires_at = now() - interval '1 minute' where person_id = $1`, [id('sam')])
+    expect((await links('rachel'))[0].works).toBe(false)
+    await sql(`update profiles set level = 'member' where id = $1`, [id('rachel')])
+    expect(await links('rachel')).toEqual([])
+    await sql(`update profiles set level = 'leader' where id = $1`, [id('rachel')])
   })
   test('nobody with an account can answer for a parent', async () => {
     const token = await ok(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))

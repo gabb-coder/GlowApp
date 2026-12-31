@@ -24,6 +24,18 @@ async function fillJoin(page, { code = codes.Lantern, year, name, email, passwor
   await page.getByRole('checkbox').check()
 }
 
+// What a browser does to a page it translates: every piece of text is moved inside a new element.
+const translate = (page) => page.evaluate(() => {
+  const walk = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT)
+  const pieces = []
+  while (walk.nextNode()) pieces.push(walk.currentNode)
+  for (const piece of pieces) {
+    const font = document.createElement('font')
+    piece.replaceWith(font)
+    font.append(piece)
+  }
+})
+
 test('no secret key is in the built files', () => {
   const files = readdirSync('dist-test', { recursive: true }).filter((f) => /\.(js|css|html|webmanifest)$/.test(f))
   expect(files.length).toBeGreaterThan(3)
@@ -83,8 +95,9 @@ describe('Joining', () => {
       expect(await teen.getByText('Mark 2:1-12').count()).toBe(0)
     }
 
-    // The leader makes the link, and WhatsApp opens to the parent's number.
-    const leader = await phone('rachel', '/cell')
+    // The leader is reminded, makes the link, and WhatsApp opens to the parent's number.
+    const leader = await phone('rachel')
+    await leader.getByRole('link', { name: 'Micah Foo is waiting for a parent Send the parent a link' }).click()
     const row = leader.locator('.rows .rows', { hasText: 'Micah Foo' })
     await row.getByRole('button', { name: 'Send to parent' }).click()
     const whatsapp = new URL(await row.getByRole('link', { name: 'Open WhatsApp' }).getAttribute('href'))
@@ -92,12 +105,23 @@ describe('Joining', () => {
     const link = whatsapp.searchParams.get('text').match(/http\S+/)[0]
     expect(link).toMatch(/\/parent#[0-9a-f]{64}$/)
 
+    // Anyone who leads the cell can see it is done, so nobody stops a good link with another.
+    const later = await phone('rachel', '/cell')
+    const again = later.locator('.rows .rows', { hasText: 'Micah Foo' })
+    await again.getByText('It works for 7 days.').waitFor()
+    await again.getByRole('button', { name: 'Make a new link' }).waitFor()
+    await later.getByRole('link', { name: 'Home' }).click()
+    await see(later, 'Your week')
+    await later.waitForLoadState('networkidle')
+    expect(await later.getByText('Micah Foo is waiting').count()).toBe(0)
+
     // The parent answers on their own phone, with no account.
     const parent = await phone(null, link.replace(app, ''))
     await see(parent, 'Micah Foo would like to join Glow Gen, in Lantern cell')
     await press(parent, 'Yes, I approve')
     await see(parent, 'Enter your name first')
     await parent.getByLabel('Your name').fill('Mr Foo')
+    await translate(parent)
     await press(parent, 'Yes, I approve')
     await see(parent, "Micah Foo's account is open")
     await parent.reload()
@@ -150,6 +174,25 @@ describe('Joining', () => {
     await page.getByLabel('邀请码').waitFor()
     expect(await page.getByText('Enter your invite code').count()).toBe(0)
     expect(await page.getByRole('alert').filter({ hasText: /\S/ }).count()).toBe(0)
+  })
+
+  test('a page the browser has translated can still change', async () => {
+    const page = await phone(null)
+    await page.getByLabel('Invite code').waitFor()
+    for (const press of ['Sign in', 'Join with a code']) {
+      await translate(page)
+      await page.getByRole('button', { name: press }).last().click()
+      await page.getByLabel('Invite code').waitFor({ state: press === 'Sign in' ? 'detached' : 'visible' })
+    }
+  })
+
+  test('the privacy notice opens at the top', async () => {
+    const page = await phone(null, '/', { viewport: { width: 320, height: 568 } })
+    await page.getByRole('link', { name: 'Privacy notice' }).scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50)
+    await page.getByRole('link', { name: 'Privacy notice' }).click()
+    await page.getByRole('heading', { name: 'Privacy notice' }).waitFor()
+    expect(await page.evaluate(() => scrollY)).toBe(0)
   })
 
   test('a connection lost just after joining is not mistaken for not having joined', async () => {
@@ -233,6 +276,38 @@ describe('Cell page', () => {
     await stored(mine, [meetings.Lantern, id('hannah')], [])
     await no.click()
     await stored(mine, [meetings.Lantern, id('hannah')], [{ answer: 'not_this_week' }])
+  })
+
+  test('each page says its name, and is read out from its title', async () => {
+    const page = await phone('joel')
+    await see(page, 'Your week')
+    expect(await page.title()).toBe('Glow Gen')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor()
+    await expect.poll(() => page.title()).toBe('Settings, Glow Gen')
+    expect(await page.evaluate(() => document.activeElement.textContent)).toBe('Settings')
+  })
+
+  test('a leader is asked before a form they changed is thrown away', async () => {
+    const page = await phone('rachel', '/cell')
+    await page.getByRole('link', { name: 'Change this meeting' }).click()
+    await page.getByLabel('Date').waitFor()
+    expect(await page.getByText('everyone is asked again').count()).toBe(0)
+    const day = await page.getByLabel('Date').inputValue()
+    await page.getByLabel('Date').fill(`${YEAR + 2}-01-01`)
+    await see(page, 'On a new day, everyone is asked again.')
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, 'Leave without saving?')
+    await page.mouse.click(10, 10)
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await page.getByLabel('Date').fill(day)
+    await page.getByRole('link', { name: 'Back' }).click() // as it was, so there is nothing to ask
+    await page.getByRole('link', { name: 'Change this meeting' }).click()
+    await page.getByLabel('Place', { exact: true }).fill('Somewhere else')
+    await page.getByRole('link', { name: 'Back' }).click()
+    await press(page, 'Leave')
+    await page.getByRole('link', { name: 'Change this meeting' }).waitFor()
+    expect(await page.getByText('Somewhere else').count()).toBe(0)
   })
 
   test('a double tap does not take the answer back', async () => {
@@ -738,13 +813,12 @@ describe('Developer console', () => {
     await level(page, 'olive').selectOption('leader')
     await stored(stands, [id('olive')], [{ level: 'member', status: 'active' }]) // nothing until they say so
     await press(page, 'Yes, do it')
-    await see(page, 'Made olive a leader')
     await stored(stands, [id('olive')], [{ level: 'leader', status: 'active' }])
-    await page.getByRole('button', { name: 'Change access for olive' }).click()
+    // What they lead is asked straight away.
     await page.getByLabel('Quizzes').click()
     await stored(`select area::text from leader_areas where person_id = $1`, [id('olive')], [{ area: 'quizzes' }])
     await press(page, 'Close')
-    expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label'))).toBe('Change access for olive')
+    await see(page, 'Made olive a leader')
     await see(page, 'Gave olive access to quizzes')
   })
 
@@ -1191,7 +1265,9 @@ describe('Quiz', () => {
     await page.getByLabel('Answer 4 in Chinese').fill('')
     await press(page, 'Save')
     await see(page, 'Fill in every box')
+    await see(page, 'keep each answer in its place')
     await page.getByRole('link', { name: 'Back' }).click()
+    await press(page, 'Leave')
     await press(page, 'Delete this quiz')
     await page.getByRole('dialog').getByRole('button', { name: 'Delete this quiz' }).click()
     await stored(`select 1 from quizzes where book = 'LUK'`, [], [])
@@ -1261,7 +1337,16 @@ describe('Worship', () => {
     await stored(inPlace, [service.id, 'keyboard'], [{ person_id: id('joel'), coming: true }])
     await page.getByRole('button', { name: "I'll be there", pressed: true }).waitFor()
     // The cell steps back to a tile, and a later service asks too.
-    await page.getByRole('link', { name: /Lantern cell/ }).waitFor()
+    const tile = page.getByRole('link', { name: /Lantern cell/ })
+    const answer = 'select answer from meeting_replies where meeting_id = $1 and person_id = $2'
+    const [before] = await sql(answer, [meetings.Lantern, id('joel')])
+    for (const [is, words] of [[null, 'Are you coming?'], ['not_this_week', 'Not this week'], ['coming', "You're coming"]]) {
+      await sql('delete from meeting_replies where meeting_id = $1 and person_id = $2', [meetings.Lantern, id('joel')])
+      if (is) await sql('insert into meeting_replies values ($1, $2, $3)', [meetings.Lantern, id('joel'), is])
+      await page.reload()
+      await tile.getByText(words).waitFor()
+    }
+    if (!before) await sql('delete from meeting_replies where meeting_id = $1 and person_id = $2', [meetings.Lantern, id('joel')])
     await page.getByRole('link', { name: `${dayMonth(later.day)} You're on sound. Can you make it?` }).waitFor()
     await press(page, "I can't")
     await see(page, 'Ask someone to swap')
@@ -1533,6 +1618,11 @@ describe('Events and camp', () => {
     const link = whatsapp.searchParams.get('text').match(/http\S+/)[0]
     expect(link).toMatch(/\/parent\/event#[0-9a-f]{64}$/)
 
+    const later = await phone('esther', `/events/${camp}/people`)
+    await later.getByRole('button', { name: /ivy.*link made/ }).click()
+    await see(later, 'It works for 7 days.')
+    await later.getByRole('button', { name: 'Make a new link' }).waitFor()
+
     // The teen cannot answer from their own phone.
     await teen.goto(link)
     await teen.getByLabel('Your name').fill('Mum')
@@ -1543,6 +1633,8 @@ describe('Events and camp', () => {
     await see(parent, 'ivy would like to go to Glow Generation 2027')
     await see(parent, 'RM 180')
     await see(parent, 'Torch')
+    expect(await parent.getByText(/[{}]/).count()).toBe(0)
+    await translate(parent)
     await press(parent, 'Yes, they can go')
     await see(parent, 'Enter your name first')
     await parent.getByLabel('Your name').fill('Mrs Tan')
@@ -1895,6 +1987,23 @@ describe('Attendance and follow-up', () => {
     expect(await page.getByRole('link', { name: new RegExp(serviceTitle(inputDate(day), 'en')) }).count()).toBe(0)
   })
 
+  test('a meeting that did not happen is taken off the list', async () => {
+    const page = await phone('rachel', `/attendance/${last}`)
+    await press(page, "We didn't meet")
+    await see(page, "it can't be brought back")
+    await page.getByRole('dialog').getByRole('button', { name: "We didn't meet" }).click()
+    await page.getByRole('link', { name: 'Home' }).waitFor()
+    await stored('select cancelled_at is not null as gone from cell_meetings where id = $1', [last], [{ gone: true }])
+    await putWeeks(sql, cells.Lantern, { [id('joel')]: '1' }, 2)
+    const [{ id: taken }] = await sql(`select id from cell_meetings where cell_id = $1 and id <> all($2) and cancelled_at is null`, [cells.Lantern, old])
+    await page.goto(`${app}/attendance/${taken}`)
+    await lit(page, 'joel')
+    expect(await page.getByRole('button', { name: "We didn't meet" }).count()).toBe(0)
+    await light(page, 'hannah')
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, 'Leave without saving?')
+  })
+
   test('two leaders saving at once both see what the other marked', async () => {
     const page = await phone('rachel', `/attendance/${last}`)
     await light(page, 'joel')
@@ -2118,6 +2227,16 @@ describe('Prayer wall', () => {
     await see(page, 'Nothing here yet')
     expect(await page.evaluate(() => document.activeElement.textContent)).toBe('Ask for prayer')
     await stored('select id from prayer_requests where person_id = $1', [id('joel')], [])
+  })
+
+  test('each wall says how many are new on it', async () => {
+    await put('hannah', { body: 'For our cell' })
+    await put('esther', { body: 'For everyone', everyone: true })
+    await put('rachel', { body: 'For everyone too', everyone: true })
+    const page = await phone('joel', '/prayer')
+    const count = (name) => page.getByRole('button', { name, exact: true }).locator('small')
+    await expect.poll(() => count('Everyone').textContent()).toBe('2')
+    expect(await page.getByRole('button', { name: 'Everyone', exact: true }).getAttribute('aria-description')).toBe('2 new')
   })
 
   test('without a name nobody sees who it was, and only a leader can look it up', async () => {

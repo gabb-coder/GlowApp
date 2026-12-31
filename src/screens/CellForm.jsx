@@ -5,7 +5,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Field, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, SheetForm } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const KEYS = ['name', 'name_zh', 'place', 'place_zh', 'whatsapp_url']
@@ -49,7 +49,7 @@ function Form({ first, back }) {
   }, (error) => (error.code === '23505' ? t('nameTaken') : ''))
   const zh = (label) => ({ label: t('inChinese'), 'aria-label': `${label}, ${t('inChinese')}` })
   return (
-    <form className="sheet" style={{ paddingTop: 16 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm style={{ paddingTop: 16 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <Field label={t('cellNameLabel')} hint={t('cellNameHint')} value={form.name} onChange={set('name')} maxLength={60} />
         <Field label={t('inChinese')} aria-label={t('cellNameChinese')} hint={t('cellNameHintChinese')} lang="zh-Hans" placeholder="灯笼" value={form.name_zh} onChange={set('name_zh')} maxLength={60} />
@@ -61,6 +61,6 @@ function Form({ first, back }) {
       </section>
       <Problem>{save.problem}</Problem>
       <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : 'save')}</button>
-    </form>
+    </SheetForm>
   )
 }

@@ -8,7 +8,8 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, showMore } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, useUnsaved } from './FormPage.jsx'
+import { changed } from './MeetingForm.jsx'
 
 const VISITORS = 30
 // The names left once each of these is taken out one time.
@@ -61,6 +62,12 @@ function Faces({ meeting, people, reload, back }) {
     setRemoved((names) => without(names, without(was, stored)))
     setTaps((now) => Object.fromEntries(people.filter((p) => p.id in now && now[p.id] !== (p.here ?? false)).map((p) => [p.id, now[p.id]])))
   }, [saved?.saved_at])
+  useUnsaved(Object.keys(taps).length + added.length + removed.length > 0)
+  const [asking, setAsking] = useState(false)
+  const cancel = useAction(async () => {
+    await changed(supabase.from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', meeting.id).select('id'))
+    go(back)
+  })
   const adder = useRef(null)
   const kept = without(stored, removed)
   const visitors = [...kept, ...added]
@@ -113,7 +120,15 @@ function Faces({ meeting, people, reload, back }) {
         <button ref={adder} type="button" className="button" disabled={visitors.length >= VISITORS} onClick={() => setAdding(true)}><Icon name="plus" weight={2.3} />{t('visitor')}</button>
         <button type="button" className="button main" disabled={save.busy} onClick={save.run}>{t('saveAttendance')}</button>
       </div>
+      {!saved && new Date(meeting.starts_at) <= new Date() && <button type="button" className="link" onClick={() => setAsking(true)}>{t('didntMeet')}</button>}
     </div>
+    {asking && (
+      <Dialog title={t('didntMeet')} onClose={() => setAsking(false)}>
+        <p>{t('didntMeetSure')}</p>
+        <Problem>{cancel.problem}</Problem>
+        <button type="button" className="button coral" disabled={cancel.busy} onClick={cancel.run}>{t('didntMeet')}</button>
+      </Dialog>
+    )}
     {adding && <Visitor onClose={() => setAdding(false)} onAdd={(name) => { setAdded([...added, name]); setAdding(false) }} />}
   </>
 }

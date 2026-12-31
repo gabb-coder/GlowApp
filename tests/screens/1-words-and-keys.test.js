@@ -5,7 +5,7 @@ import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
-import { dateRange, dayAfter, dayMonth, dayMonthShort, weekdayNamed, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
+import { dateRange, endsAt, meetingShort, dayAfter, dayMonth, dayMonthShort, weekdayNamed, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -73,6 +73,16 @@ describe('Dates are Malaysian, whatever the phone is set to', () => {
     expect(meetingTime('2027-01-08T12:00:00Z', 'en')).toBe('8:00 pm, Fri 8 January')
     expect(meetingTime('2027-01-02T12:00:00Z', 'zh-Hans')).toBe('星期六晚上 8:00')
     expect(shortDate('2027-01-08T12:00:00Z', 'zh-Hans')).toBe('1 月 8 日，周五')
+  })
+  test('the cell on Home shows the date once it is not in the next week', () => {
+    expect([meetingShort('2027-01-01T12:00:00Z', 'en'), meetingShort('2027-01-01T12:00:00Z', 'zh-Hans')]).toEqual(['Fri, 8:00 pm', '周五晚上 8:00'])
+    expect(meetingShort('2027-01-06T12:00:00Z', 'en')).toBe('Wed, 8:00 pm')
+    expect([meetingShort('2027-01-07T12:00:00Z', 'en'), meetingShort('2027-01-07T12:00:00Z', 'zh-Hans')]).toEqual(['Thu 7 January, 8:00 pm', '1 月 7 日，周四晚上 8:00'])
+  })
+  test('something ending today or tomorrow says when', () => {
+    expect([endsAt('2026-12-31T13:00:00Z', 'en'), endsAt('2026-12-31T13:00:00Z', 'zh-Hans')]).toEqual(['today, 9:00 pm', '今天晚上 9:00'])
+    expect(endsAt('2027-01-01T13:00:00Z', 'en')).toBe('tomorrow, 9:00 pm')
+    expect(endsAt('2027-01-03T13:00:00Z', 'en')).toBe(endDay('2027-01-03T13:00:00Z', 'en'))
   })
   test('what a leader types is what is stored', () => {
     const at = fromInputs('2027-01-01', '20:00')
@@ -150,6 +160,10 @@ test('event dates are said the short way, with the year only when it is far off'
   expect(say('2027-06-30T07:00:00Z', '2027-07-02T06:00:00Z')).toEqual(['30 June to 2 July', '6 月 30 日至 7 月 2 日'])
   expect(say('2027-01-08T12:00:00Z', '2027-01-08T14:00:00Z')).toEqual(['Fri 8 January, 8:00 pm', '1 月 8 日，周五晚上 8:00'])
   expect(say('2027-12-04T07:00:00Z', '2027-12-06T06:00:00Z')).toEqual(['4 to 6 December 2027', '2027 年 12 月 4 日至 6 日'])
+  // An evening past midnight is one evening. A camp over New Year has both years.
+  expect(say('2027-01-08T12:00:00Z', '2027-01-08T17:00:00Z')).toEqual(['Fri 8 January, 8:00 pm', '1 月 8 日，周五晚上 8:00'])
+  expect(say('2027-01-08T12:00:00Z', '2027-01-09T01:00:00Z')[0]).toBe('8 to 9 January')
+  expect(say('2027-12-30T07:00:00Z', '2028-01-02T06:00:00Z')[0]).toBe('30 December 2027 to 2 January 2028')
   expect([weekdayNamed(0, 'en'), weekdayNamed(6, 'zh-Hans')]).toEqual(['Sunday', '星期六'])
   vi.useRealTimers()
 })

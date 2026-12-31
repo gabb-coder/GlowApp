@@ -7,7 +7,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Field, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const WRITTEN = ['title', 'title_zh', 'venue', 'venue_zh', 'about', 'about_zh', 'bring', 'bring_zh', 'pay_to', 'contact_name', 'contact_phone']
@@ -44,6 +44,8 @@ function Form({ first }) {
     signUp: Boolean(first.signup_until), until: first.signup_until ? inputDate(first.signup_until) : '', untilAt: first.signup_until ? inputTime(first.signup_until) : '21:00',
     fee: first.fee_sen ? String(first.fee_sen / 100) : '', receiptsOn: first.receipts_on ?? '',
   }))
+  const [start] = useState(form)
+  useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const signedUp = first.event_signups.length
   const [fee] = useState(form.fee)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -120,7 +122,7 @@ function Form({ first }) {
   </>
   const long = { as: 'textarea', rows: 3, maxLength: 2000 }
   return (
-    <form className="sheet" style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <Field as="select" label={t('kind')} value={form.camp} onChange={setKind}><option value="event">{t('anEvent')}</option><option value="camp">{t('aCamp')}</option></Field>
         {both('title', { maxLength: 80 })}
@@ -164,6 +166,6 @@ function Form({ first }) {
           <button type="button" className="button coral" disabled={cancel.busy} onClick={cancel.run}>{t('cancelEvent')}</button>
         </Dialog>
       )}
-    </form>
+    </SheetForm>
   )
 }

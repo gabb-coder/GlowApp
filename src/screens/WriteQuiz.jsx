@@ -8,7 +8,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { books } from '../text/books.js'
 import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const toInput = (date) => `${inputDate(date)}T${inputTime(date)}`
@@ -42,7 +42,7 @@ export function NewQuiz() {
   })
   return (
     <FormPage title={t('writeQuiz')} back="/quiz">
-      <form className="sheet" style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
         <section className="card">
           <div className="two code">
             <Field as="select" label={t('bibleBook')} value={form.book} onChange={(e) => setForm({ ...form, book: e.target.value, chapter: 1 })}>
@@ -56,7 +56,7 @@ export function NewQuiz() {
         </section>
         <Problem>{save.problem}</Problem>
         <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : 'startWriting')}</button>
-      </form>
+      </SheetForm>
     </FormPage>
   )
 }
@@ -153,6 +153,7 @@ function Question({ quiz, n, stored, back }) {
   const [, go] = useLocation()
   const [form, setForm] = useState(stored)
   const [closes, setCloses] = useState(() => toInput(quiz.closes_at))
+  useUnsaved(JSON.stringify(form) !== JSON.stringify(stored) || closes !== toInput(quiz.closes_at))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const setOption = (key, i) => (e) => setForm({ ...form, [key]: form[key].map((text, k) => (k === i ? e.target.value : text)) })
 
@@ -180,13 +181,14 @@ function Question({ quiz, n, stored, back }) {
   const last = n === QUESTIONS
   return (
     <FormPage title={t('quizTitle', { name: quizName(quiz, language) })} sub={t('questionOf', { n, state: t(`state_${quiz.state}`) })} back={back}>
-      <form className="sheet write" onSubmit={(e) => { e.preventDefault(); save.run(last ? back : `${back}/${n + 1}`) }}>
+      <SheetForm className="write" onSubmit={(e) => { e.preventDefault(); save.run(last ? back : `${back}/${n + 1}`) }}>
         <section className="card">
           <Field as="textarea" rows={2} label={t('questionLabel')} value={form.question} onChange={set('question')} maxLength={200} />
           <Field {...zh('questionLabelChinese')} value={form.question_zh} onChange={set('question_zh')} maxLength={200} />
         </section>
         <fieldset className="card">
           <legend>{t('pickRight')}</legend>
+          {quiz.state !== 'draft' && <p className="muted small">{t('keepPlaces')}</p>}
           {FOUR.map((_, i) => (
             <div key={i} className={`option-row ${form.right === i + 1 ? 'is-right' : ''}`}>
               <label><input type="radio" name="right" aria-label={t('isRight', { n: i + 1 })} checked={form.right === i + 1} onChange={() => setForm({ ...form, right: i + 1 })} /></label>
@@ -211,7 +213,7 @@ function Question({ quiz, n, stored, back }) {
           <button type="button" className="button" disabled={save.busy} onClick={() => save.run(back)}>{t(quiz.state === 'draft' ? 'saveDraft' : 'save')}</button>
           <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : last ? 'finishWriting' : 'nextQuestion')}</button>
         </div>
-      </form>
+      </SheetForm>
     </FormPage>
   )
 }

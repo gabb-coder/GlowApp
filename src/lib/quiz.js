@@ -1,5 +1,5 @@
 import { books } from '../text/books.js'
-import { endDay } from './dates.js'
+import { endDay, endsAt } from './dates.js'
 import { ask, supabase } from './supabase.js'
 import { useLoad } from './useLoad.js'
 
@@ -7,7 +7,7 @@ export const QUESTIONS = 10
 
 // "Mark 2" or "马可福音 2".
 export const quizName = ({ book, chapter }, lang) => `${books[book]?.[lang === 'en' ? 0 : 1] ?? book} ${chapter}`
-export const ends = (quiz, t, lang) => t(quiz.state === 'closed' ? 'quizEnded' : 'quizEnds', { day: endDay(quiz.closes_at, lang) })
+export const ends = (quiz, t, lang) => (quiz.state === 'closed' ? t('quizEnded', { day: endDay(quiz.closes_at, lang) }) : t('quizEnds', { day: endsAt(quiz.closes_at, lang) }))
 export const finished = (quiz) => quiz.answered === QUESTIONS
 
 // Every quiz you can see, the latest first, with how far you got. The database decides what comes back.

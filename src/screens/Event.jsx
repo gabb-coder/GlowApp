@@ -138,7 +138,8 @@ function Form({ event, reload, onClose }) {
   })
   const canLeave = mine && !mine.receipt && !mine.paid_at && mine.parent_answer !== false
   return (
-    <Dialog title={t(leaving ? 'takeBack' : mine ? 'changeForm' : 'signUp')} onClose={onClose}>
+    // Refused because the event has changed, so the page is loaded again.
+    <Dialog title={t(leaving ? 'takeBack' : mine ? 'changeForm' : 'signUp')} onClose={() => { onClose(); if (save.problem || leave.problem) reload() }}>
       {leaving ? <>
         <p>{t(signUp(event) === 'open' ? 'takeBackSure' : 'takeBackClosed')}</p>
         <Problem>{leave.problem}</Problem>
@@ -174,7 +175,7 @@ function Pay({ event, reload, onClose }) {
     onClose()
   }, (error) => (error.code === '42501' ? t('signUpGone') : ''))
   return (
-    <Dialog title={t('payFee', { fee: money(event.fee_sen) })} onClose={onClose}>
+    <Dialog title={t('payFee', { fee: money(event.fee_sen) })} onClose={() => { onClose(); if (send.problem) reload() }}>
       <p className="pay-to">{event.pay_to}</p>
       <button type="button" className="button" onClick={async () => { await navigator.clipboard.writeText(event.pay_to); setCopied(true) }}>{t(copied ? 'copied' : 'copy')}</button>
       <p className="muted small">{t('payName', { name: me.name })}</p>

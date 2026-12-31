@@ -35,7 +35,8 @@ export default function Parent() {
         <div style={{ alignSelf: 'flex-end' }}><Languages /></div>
         <h1 style={{ maxWidth: 250, fontSize: 30 }}>Glow Gen</h1>
       </header>
-      <main className="sheet" style={{ paddingTop: 26 }}>
+      {/* Replaced whole when it changes: a browser that translates the page has moved the words inside. */}
+      <main key={dead ? 'dead' : answer ? 'answered' : child ? 'form' : 'loading'} className="sheet" style={{ paddingTop: 26 }}>
         {dead ? <><h2>{t('parentDeadTitle')}</h2><p>{t('parentDead')}</p></>
           : answer ? <><h2>{t(answer === 'yes' ? 'parentThanksYes' : 'parentThanksNo', { name: child.child_name })}</h2>{answer === 'no' && <p>{t('parentRemove')}</p>}<p className="muted">{t('parentAfter')}</p></>
             : link.error && !child ? <LoadFailed again={link.reload} />
@@ -43,7 +44,8 @@ export default function Parent() {
                 : <>
                   <div className="note"><span className="row"><Icon name="heart" size={24} /><span>{t('parentTitle')}</span></span></div>
                   <h2>{cell ? t('parentAskCell', { name: child.child_name, cell }) : t('parentAsk', { name: child.child_name })}</h2>
-                  <p>{t('parentKeeps', { name: child.child_name })} <Link href="/privacy" style={{ textDecoration: 'underline', fontWeight: 600 }}>{t('privacyNotice')}</Link></p>
+                  {t('parentKeeps', { name: child.child_name }).split('\n').map((part) => <p key={part}>{part}</p>)}
+                  <p><Link href="/privacy" style={{ textDecoration: 'underline', fontWeight: 600 }}>{t('privacyNotice')}</Link></p>
                   <Field label={t('parentName')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} />
                   <Problem>{send.problem}</Problem>
                   <button type="button" className="button main push" disabled={send.busy} onClick={() => send.run(true)}>{t('parentYes')}</button>

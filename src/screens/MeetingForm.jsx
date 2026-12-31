@@ -6,7 +6,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 
 const blank = () => ({ key: crypto.randomUUID(), question: '', question_zh: '' })
 const orNull = (text) => text.trim() || null
@@ -59,6 +59,8 @@ function Form({ cellId, first, back }) {
   const [questions, setQuestions] = useState(() => first.study_questions.length
     ? [...first.study_questions].sort((a, b) => a.position - b.position).map((q) => ({ key: q.id, question: q.question, question_zh: q.question_zh ?? '' }))
     : [blank(), blank(), blank()])
+  const [start] = useState({ form, questions })
+  useUnsaved(JSON.stringify({ form, questions }) !== JSON.stringify(start))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const setQuestion = (i, key) => (e) => setQuestions(questions.map((q, n) => (n === i ? { ...q, [key]: e.target.value } : q)))
 
@@ -90,10 +92,10 @@ function Form({ cellId, first, back }) {
   })
 
   return (
-    <form className="sheet" style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <div className="two">
-          <Field label={t('date')} type="date" value={form.date} onChange={set('date')} />
+          <Field label={t('date')} type="date" value={form.date} onChange={set('date')} hint={first.id && form.date !== inputDate(first.starts_at) ? t('newDayHint') : undefined} />
           <Field label={t('at')} type="time" value={form.time} onChange={set('time')} />
         </div>
         <Field label={t('place')} value={form.place} onChange={set('place')} placeholder={t('placeHint')} maxLength={120} />
@@ -128,7 +130,7 @@ function Form({ cellId, first, back }) {
           <button type="button" className="button coral" disabled={cancel.busy} onClick={cancel.run}>{t('cancelMeeting')}</button>
         </Dialog>
       )}
-    </form>
+    </SheetForm>
   )
 }
 

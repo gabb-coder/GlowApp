@@ -126,6 +126,26 @@ describe('cells and meetings', () => {
     await ok(plan())
     await sql(`delete from cell_meetings where starts_at > '2098-01-01'`)
   })
+  test('a member cannot cancel a past meeting, and its leader can', async () => {
+    const past = () => sql('select * from cell_meetings where id = $1', [meetings.LanternPast])
+    const cancel = (who) => as(who).from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', meetings.LanternPast)
+    for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'daniel']) await expectNoChange(cancel(who), past)
+    await ok(cancel('rachel'))
+    expect((await past())[0].cancelled_at).not.toBeNull()
+    await sql('update cell_meetings set cancelled_at = null where id = $1', [meetings.LanternPast])
+  })
+  test('a meeting moved to another day asks everyone again, and a new time that day does not', async () => {
+    const [{ id: moved }] = await sql(`insert into cell_meetings (cell_id, starts_at) values ($1, '2098-03-03T12:00:00Z') returning id`, [cells.Lantern])
+    const answers = async () => (await sql('select answer from meeting_replies where meeting_id = $1', [moved])).map((r) => r.answer)
+    const to = (starts_at) => as('rachel').from('cell_meetings').update({ starts_at }).eq('id', moved)
+    await ok(as('joel').from('meeting_replies').insert({ meeting_id: moved, answer: 'coming' }))
+    await ok(to('2098-03-03T11:00:00Z'))
+    expect(await answers()).toEqual(['coming'])
+    // Still 3 March in London, but already 4 March in Malaysia.
+    await ok(to('2098-03-03T17:00:00Z'))
+    expect(await answers()).toEqual([])
+    await sql('delete from cell_meetings where id = $1', [moved])
+  })
   test('a meeting cannot be moved to another cell or deleted', async () => {
     await expectNoChange(as('rachel').from('cell_meetings').update({ cell_id: cells.Cedar }).eq('id', meetings.Lantern), meeting)
     await expectRefused(as('rachel').from('cell_meetings').delete().eq('id', meetings.Lantern))

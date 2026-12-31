@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useApp } from '../lib/app.jsx'
+import { dayMonth, inputDate } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { Face, Field, Icon, Problem } from '../ui.jsx'
 
 // Makes the one-time link, then opens WhatsApp with the message to the parent ready to send.
-export function SendToParent({ person, approval, reload, plain }) {
+// made: when the last link was made, and whether it still works.
+export function SendToParent({ person, approval, made, reload, plain }) {
   const { t, me } = useApp()
   const [link, setLink] = useState('')
   const [phone, setPhone] = useState(null)
@@ -37,7 +39,8 @@ export function SendToParent({ person, approval, reload, plain }) {
           <a className="button green" target="_blank" rel="noreferrer"
             href={`https://wa.me/${approval.parent_phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('openWhatsApp')}</a>
         </> : <>
-          <button type="button" className="button yes" disabled={make.busy} onClick={make.run}>{t(saidNo ? 'askAgain' : 'sendToParent')}</button>
+          {!saidNo && <LinkMade made={made} />}
+          <button type="button" className={`button ${made?.works ? '' : 'yes'}`} disabled={make.busy} onClick={make.run}>{t(saidNo ? 'askAgain' : made?.works ? 'newLink' : 'sendToParent')}</button>
           <p className="muted small">{t('newLinkHint')}</p>
         </>}
         <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setPhone(approval.parent_phone)}>{t('changePhone')}</button>
@@ -53,4 +56,10 @@ export function SendToParent({ person, approval, reload, plain }) {
       <Problem>{make.problem || save.problem}</Problem>
     </div>
   )
+}
+
+export function LinkMade({ made }) {
+  const { t, language } = useApp()
+  if (!made) return null
+  return <p className="small" style={{ fontWeight: 600 }}>{made.works ? t('linkMade', { date: dayMonth(inputDate(made.made_at), language) }) : t('linkOver')}</p>
 }

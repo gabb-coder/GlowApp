@@ -9,7 +9,7 @@ import { useLoad } from '../lib/useLoad.js'
 import { badFile, FILES } from '../lib/files.js'
 import { PARTS, placesOf, started, useService } from '../lib/worship.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage } from './FormPage.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const run = (name, args) => ask(supabase.rpc(name, args))
@@ -67,7 +67,7 @@ function TimeForm({ first, back }) {
     go('/worship', { replace: true })
   })
   return (
-    <form className="sheet" style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <Field label={t('date')} type="date" value={form.date} onChange={set('date')} hint={first.sent_at && form.date !== inputDate(first.starts_at) ? t('newDayHint') : undefined} />
         <div className="two">
@@ -85,7 +85,7 @@ function TimeForm({ first, back }) {
           <button type="button" className="button coral" disabled={cancel.busy} onClick={cancel.run}>{t('cancelService')}</button>
         </Dialog>
       )}
-    </form>
+    </SheetForm>
   )
 }
 
@@ -125,6 +125,7 @@ function RosterForm({ service, services, everyone, away, back }) {
   }))
   const [stored, setStored] = useState(() => picksOf(service))
   const [picks, setPicks] = useState(stored)
+  useUnsaved(JSON.stringify(picks) !== JSON.stringify(stored))
   const [sent, setSent] = useState(service.sent)
   const [telling, setTelling] = useState(false)
   const last = services.findLast((s) => s.day < service.day)
@@ -156,7 +157,7 @@ function RosterForm({ service, services, everyone, away, back }) {
   ].join('\n')
 
   return (
-    <form className="sheet" onSubmit={(e) => { e.preventDefault(); save.run(true) }}>
+    <SheetForm onSubmit={(e) => { e.preventDefault(); save.run(true) }}>
       {!team.length && <p className="note"><span>{t('noTeamYet')}</span><Link href="/worship/team" className="button white">{t('worshipTeam')}</Link></p>}
       <div className="rows">
         {PARTS.map((part) => {
@@ -190,7 +191,7 @@ function RosterForm({ service, services, everyone, away, back }) {
           <a className="button green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('tellOnWhatsApp')}</a>
         </Dialog>
       )}
-    </form>
+    </SheetForm>
   )
 }
 
@@ -249,6 +250,8 @@ function SongsForm({ service, songs: stored, known, back }) {
   const [, go] = useLocation()
   const list = useId()
   const [songs, setSongs] = useState(() => (stored.length ? stored.map((s) => ({ ...blank(), title: s.title, title_zh: s.title_zh, song_key: s.song_key, chords: s.chords })) : [blank()]))
+  const [start] = useState(songs)
+  useUnsaved(JSON.stringify(songs.map(asStored)) !== JSON.stringify(start.map(asStored)))
   const change = (id, more) => setSongs((all) => all.map((s) => (s.id === id ? { ...s, ...more } : s)))
   const edit = (id, more) => change(id, { ...more, filled: false })
   const swap = (i) => setSongs((all) => [...all.slice(0, i - 1), all[i], all[i - 1], ...all.slice(i + 1)])
@@ -266,7 +269,7 @@ function SongsForm({ service, songs: stored, known, back }) {
     go(back)
   }, (error) => (error.code === '22023' ? t('songsChanged') : ''))
   return (
-    <form className="sheet" style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <datalist id={list}>{known.map((s) => <option key={s.title} value={s.title} />)}</datalist>
       {songs.map((s, i) => (
         <section key={s.id} className="card" aria-label={t('songN', { n: i + 1 })}>
@@ -290,7 +293,7 @@ function SongsForm({ service, songs: stored, known, back }) {
       {songs.length < 12 && <button type="button" className="button" onClick={() => setSongs([...songs, blank()])}><Icon name="plus" weight={2.3} />{t('addSong')}</button>}
       <Problem>{save.problem}</Problem>
       <button className="button main" disabled={save.busy || songs.some((s) => s.uploading)}>{t(save.busy ? 'saving' : 'save')}</button>
-    </form>
+    </SheetForm>
   )
 }
 

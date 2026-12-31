@@ -39,9 +39,9 @@ export default {
   // Locked accounts
   waitingTitle: 'Nearly there, {name}', waitingLead: 'Waiting for your parent',
   waitingText: 'Your cell leader will send your parent or guardian a message. Once they say yes, Glow Gen opens for you.',
-  waitingStuck: "If it's been a few days, ask your leader to send it again.",
+  waitingStuck: "If it's been a few days, talk to your parent and your cell leader.",
   waitingTextTeam: 'The youth team will send your parent or guardian a message. Once they say yes, Glow Gen opens for you.',
-  waitingStuckTeam: "If it's been a few days, ask the youth team to send it again.", checkAgain: 'Check again',
+  waitingStuckTeam: "If it's been a few days, talk to your parent and the youth team.", checkAgain: 'Check again',
   pausedTitle: 'Your account is paused', pausedText: 'Talk to your cell leader if you think this is a mistake.',
 
   // Home
@@ -79,7 +79,7 @@ export default {
   forQuizLeaders: 'For quiz leaders', writeQuiz: 'Write a quiz', draftCount: 'Draft, {n} of 10 questions', changeQuiz: 'Change this quiz', changeQuizHint: 'Questions and closing time',
   bibleBook: 'Book of the Bible', chapter: 'Chapter', quizCloses: 'Quiz closes', startWriting: 'Start writing', closingPast: 'Choose a closing time that has not passed yet.',
   state_draft: 'draft', state_open: 'open', state_closed: 'closed', questionOf: 'Question {n} of 10, {state}', readyOf: '{n} of 10 questions ready, {state}',
-  questionLabel: 'Question', questionLabelChinese: 'Question, In Chinese', whyLabelChinese: "Why it's right (optional), In Chinese", pickRight: 'Answers. Pick the right one.', isRight: 'Answer {n} is the right one', answerEnglish: 'Answer {n} in English', answerChinese: 'Answer {n} in Chinese',
+  questionLabel: 'Question', questionLabelChinese: 'Question, In Chinese', whyLabelChinese: "Why it's right (optional), In Chinese", keepPlaces: "People's picks stay with answer 1, 2, 3 or 4. Fix the words, but keep each answer in its place.", pickRight: 'Answers. Pick the right one.', isRight: 'Answer {n} is the right one', answerEnglish: 'Answer {n} in English', answerChinese: 'Answer {n} in Chinese',
   whyLabel: "Why it's right (optional)", verseLabel: 'Verse', badVerse: 'Write a verse from this chapter as a number, such as 14 or 14-15.',
   saveDraft: 'Save draft', finishWriting: 'Save and check', fillQuestion: 'Fill in every box, the verse and the right answer before you save.',
   questionReady: 'Ready', questionGaps: 'Something is missing', questionEmpty: 'Not written yet',
@@ -112,7 +112,7 @@ export default {
   forWorshipLeaders: 'For worship leaders', planService: 'Plan a service', planServiceHint: 'Date, rehearsal and roster', worshipTeam: 'Worship team', worshipTeamHint: 'Who can do what',
   planRoster: 'Plan the roster', chooseSongs: 'Choose the songs', chooseSongsHint: 'Titles, keys and chord sheets', dateAndTime: 'Date and time', dateAndTimeHint: 'Change or cancel this service',
   serviceStarts: 'Service', rehearsalStarts: 'Rehearsal (optional)', rehearsalLate: 'The rehearsal has to be before the service.', dayTaken: 'There is already a service on that day.', newDayHint: 'On a new day, everyone is asked again.',
-  cancelService: 'Cancel this service', cancelServiceSure: 'Cancel this service? Everyone will stop seeing it, and it can\'t be brought back.',
+  cancelService: 'Cancel this service', cancelServiceSure: 'Cancel this service? Everyone will stop seeing it, and it can\'t be brought back. The app doesn\'t send messages, so tell them on WhatsApp too.',
   worshipRoster: 'Worship roster', rosterFor: '{date} roster', chooseSomeone: 'Choose someone', notThisTime: 'Not this time', nameAway: '{name}, away',
   isFree: '{name} is free that day', nobodyForPart: 'Nobody who does this is free', awayThatDay: 'Away that day', freeThatDay: 'Free that day', alsoOn: 'Also on {days}',
   noTeamYet: 'First choose who can do what. Then you can pick them here.', leftTeam: 'Someone you picked has left the team. Go back and open this roster again.',
@@ -287,7 +287,7 @@ export default {
   takeAttendance: 'Take attendance', checkIn: 'Check in on {n} people', checkInOne: 'Check in on 1 person', missedFew: 'They have missed a few weeks', missedFewOne: 'They have missed a few weeks',
   whosHere: "Who's here?", countHere: '{n} of {total} here', tapFace: 'Tap a face to light it', here: 'Here', notHere: 'Not here',
   visitor: 'Visitor', visitors: 'Visitors', oneVisitor: '1 visitor', someVisitors: '{n} visitors', addVisitor: 'Add a visitor', visitorName: 'First name', visitorHint: 'Only a first name. It is saved with this attendance.', add: 'Add', takeOutVisitor: 'Take out {name}',
-  saveAttendance: 'Save attendance', nobodyOnList: 'Nobody was in this cell on that day.',
+  didntMeet: "We didn't meet", didntMeetSure: "Take this meeting off the list? It won't count for follow-up, and it can't be brought back.", saveAttendance: 'Save attendance', nobodyOnList: 'Nobody was in this cell on that day.',
   attendanceTwice: 'This was saved somewhere else in the meantime. Those marks are now here with yours. Check them, then save again.', attendanceClosed: "This can't be saved. The meeting may have been moved or cancelled.",
   attendanceOn: 'Attendance, {date}', notTaken: 'Not taken yet', earlierAttendance: 'Earlier attendance',
   worthMessage: 'Worth a message', worthMessageHint: 'Who has missed a few weeks', missedThree: 'Missed 3 or more of the last 6 weeks', lastCame: 'Last came {date}', notComeYet: 'Not marked as here yet', cameWeeks: 'Came {n} of the last {total} weeks',
@@ -304,7 +304,7 @@ export default {
   signOutOthers: 'Sign out everywhere else', signOutOthersHint: 'You stay signed in here. Any other phone or computer is signed out within an hour.', signedOutOthers: 'Done. Any other phone or computer is signed out within an hour.',
 
   // Cell
-  coming: "I'm coming", youAreComing: "You're coming", notThisWeek: 'Not this week',
+  areYouComing: 'Are you coming?', coming: "I'm coming", youAreComing: "You're coming", notThisWeek: 'Not this week',
   countComing: '{n} of {total} coming', toTalkAbout: 'To talk about', whatsapp: 'WhatsApp',
   noQuestions: 'No questions yet.', started: 'This meeting has started.', chooseCell: 'Choose a cell',
 
@@ -313,9 +313,11 @@ export default {
   laterMeeting: 'Change {date}',
   planMeeting: 'Plan the next meeting', planMeetingHint: 'Time, place and questions',
   cellDetails: 'Cell details', cellDetailsHint: 'Name, place and WhatsApp link',
-  codeUntil: 'Works until {date}, {left} uses left', copy: 'Copy', copied: 'Copied', noCode: 'No invite code is open. Ask a developer for one.',
+  codeUntil: 'Works until {date}, uses left: {left}', copy: 'Copy', copied: 'Copied', noCode: 'No invite code is open. Ask a developer for one.',
   cantCome: 'Not this week: {names}',
   waitingPeople: 'Waiting for a parent', sendToParent: 'Send to parent', askAgain: 'Ask the parent again',
+  linkMadeOn: 'link made {date}', linkRanOut: 'link has run out', linkMade: 'Link made {date}. It works for 7 days.', linkOver: "The last link doesn't work any more.", newLink: 'Make a new link',
+  waitsForParent: '{name} is waiting for a parent', sendTheLink: 'Send the parent a link',
   newLinkHint: 'Making a new link stops any link sent before.',
   parentSaidNo: 'The parent said no.', parentSaidNoLeader: 'The parent said no. A developer can ask again.',
   linkReady: "The link works once, for 7 days. {name} typed this number, so check it's really the parent's before you send it.", openWhatsApp: 'Open WhatsApp',
@@ -326,7 +328,7 @@ export default {
   newMeeting: 'Next meeting', changeMeeting: 'Change meeting', date: 'Date', at: 'Time',
   place: 'Place', placeHint: 'Leave empty for the usual place', passage: 'Bible passage',
   questions: 'Questions to talk about', question: 'Question {n}', addQuestion: 'Add a question', removeQuestion: 'Remove question {n}',
-  cancelMeeting: 'Cancel this meeting', cancelMeetingSure: 'Cancel this meeting? Everyone in the cell will stop seeing it.',
+  leaveTitle: 'Leave without saving?', leaveText: 'What you changed here will be lost.', leave: 'Leave', cancelMeeting: 'Cancel this meeting', cancelMeetingSure: 'Cancel this meeting? Everyone in the cell will stop seeing it. The app doesn\'t send messages, so tell them on WhatsApp too.',
   keepMeeting: 'Keep it', meetingPast: 'Choose a time that has not passed yet.', meetingTaken: 'This cell already has a meeting at that time.', meetingStays: 'Attendance has been taken for this meeting, so it stays on its day. Plan a new meeting for the other day.',
 
   // Cell form
@@ -338,7 +340,7 @@ export default {
   // Parent page
   parentTitle: 'A parent or guardian needs to say yes', parentAsk: '{name} would like to join Glow Gen',
   parentAskCell: '{name} would like to join Glow Gen, in {cell}',
-  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and so do the worship leaders, so they can ask people to serve. We keep attendance, which their cell leaders and the app's developers see. If they miss a few weeks of cell, the youth pastor sees that too, and any of them may write short notes to help them check in. We also keep their quiz answers, the days they mark the daily verse as read, and when they serve in worship or are away. In the app, only they see their verse days and which answers they picked, and only they and their cell leader see their quiz scores. If they serve in worship, everyone in Glow Gen sees their name, part and whether they are coming, and the worship leaders see when they are away or can't make it. For a camp or event, we keep their sign-up, what they can't eat, any payment receipt and your answer. You are asked again for each camp, and for other events when the camp leaders choose to. The camp leaders see your phone number until it is over. On the prayer wall, we keep what they ask prayer for and which requests they prayed for. They choose whether their cell or everyone in Glow Gen sees a request, and whether it shows their name. The app's developers can see every request, and they and the cell leader can find out who asked. If you say no, the account stays closed.",
+  parentKeeps: "Glow Gen already has {name}'s name, email, year of birth and cell, and your phone number. We also keep your name and answer. If you say yes, the account opens, people in the same cell see their name, and so do the worship leaders, so they can ask people to serve.\nWe keep attendance, which their cell leaders and the app's developers see. If they miss a few weeks of cell, the youth pastor sees that too, and any of them may write short notes to help them check in.\nWe also keep their quiz answers, the days they mark the daily verse as read, and when they serve in worship or are away. In the app, only they see their verse days and which answers they picked, and only they and their cell leader see their quiz scores. If they serve in worship, everyone in Glow Gen sees their name, part and whether they are coming, and the worship leaders see when they are away or can't make it.\nFor a camp or event, we keep their sign-up, what they can't eat, any payment receipt and your answer. You are asked again for each camp, and for other events when the camp leaders choose to. The camp leaders see your phone number until it is over.\nOn the prayer wall, we keep what they ask prayer for and which requests they prayed for. They choose whether their cell or everyone in Glow Gen sees a request, and whether it shows their name. The app's developers can see every request, and they and the cell leader can find out who asked.\nIf you say no, the account stays closed.",
   parentRemove: 'To have the details removed, contact the youth team.',
   parentSignedIn: "Someone is signed in to Glow Gen on this phone. Open the link on the parent's own phone, or sign out first.",
   parentName: 'Your name', parentYes: 'Yes, I approve', parentNo: "No, I don't approve",
@@ -364,7 +366,7 @@ export default {
   askDeveloperTitle: 'Make {name} a developer?',
   askDeveloper: 'Developers can see and change everything, except who is a developer.',
   stepDownTitle: 'Take developer access from {name}?', stepDown: 'It stops at once. They become a {level}.', confirm: 'Yes, do it',
-  makeLeaderTitle: 'Make {name} a leader?', makeLeader: 'After this, choose what they lead with the Change button.',
+  makeLeaderTitle: 'Make {name} a leader?', makeLeader: 'Next, choose what they lead.', leadsNothing: 'Leads nothing yet',
   makeMemberTitle: 'Make {name} a member?', makeMember: 'Everything they lead is taken away.',
   needsActive: 'Only someone whose account is active can be made a developer.',
   edit: 'Change', saveCell: 'Save the new cell', editPerson: 'Change access for {name}', noCellOption: 'No cell', leadsAreas: 'Leads',

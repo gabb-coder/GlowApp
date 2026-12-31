@@ -1,7 +1,7 @@
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
-import { dayNumber, partOfDay, time, today, weekday } from '../lib/dates.js'
+import { dayNumber, meetingShort, partOfDay, time, today, weekday } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
 import { finished, useQuizzes } from '../lib/quiz.js'
 import { useVerse } from '../lib/verse.js'
@@ -28,7 +28,7 @@ export default function Home() {
       </header>
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
-        {(me.takesAttendance || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
+        {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
           {showCell && <Week />}
@@ -81,9 +81,12 @@ function CellTile() {
   const { data } = useCell(me.cell_id)
   if (!data) return null
   const { cell, meeting } = data
+  const ahead = meeting && new Date(meeting.starts_at) > new Date()
+  const mine = meeting?.meeting_replies.find((r) => r.person_id === me.id)?.answer
   return (
     <Link href="/cell" className="tile cell"><House />
-      <span><strong>{t('cellName', { name: ourName(cell, language) })}</strong><span>{meeting ? `${weekday(meeting.starts_at, language)}${language === 'en' ? ', ' : ''}${time(meeting.starts_at, language)}` : t('noMeeting')}</span></span></Link>
+      <span><strong>{t('cellName', { name: ourName(cell, language) })}</strong><span>{meeting ? meetingShort(meeting.starts_at, language) : t('noMeeting')}</span>
+        {ahead && <span className="block">{t({ coming: 'youAreComing', not_this_week: 'notThisWeek' }[mine] ?? 'areYouComing')}</span>}</span></Link>
   )
 }
 

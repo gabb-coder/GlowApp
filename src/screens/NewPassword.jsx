@@ -8,6 +8,7 @@ import { useLinkToken } from '../lib/useLinkToken.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Languages, Loading, LoadFailed, Password, Problem, Screen } from '../ui.jsx'
 import { startAtSignIn } from './Join.jsx'
+import { SheetForm } from './FormPage.jsx'
 
 // Opened from the one-time link a developer sends to someone who forgot their password.
 export default function NewPassword() {
@@ -50,14 +51,14 @@ export default function NewPassword() {
       )
         : !person ? <main className="sheet">{link.error ? <LoadFailed again={link.reload} /> : <Loading />}</main>
           : (
-            <form className="sheet" style={{ paddingTop: 26 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
+            <SheetForm style={{ paddingTop: 26 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
               <p style={{ overflowWrap: 'anywhere' }}>{t('newPasswordFor', { name: person.name, email: person.email })}</p>
               {/* Lets the phone save the new password under the right email. */}
               <input type="email" className="hidden" value={person.email} readOnly autoComplete="username" tabIndex={-1} aria-hidden="true" />
               <Password label={t('newPassword')} hint={t('passwordHint')} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
               <Problem>{save.problem}</Problem>
               <button className="button main push" disabled={save.busy}>{t('savePassword')}</button>
-            </form>
+            </SheetForm>
           )}
     </Screen>
   )

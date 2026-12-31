@@ -63,6 +63,7 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - We ask for a year, not a birthday. Someone turning 18 this year may still be 17, so they count as under 18 until the year they turn 19. The Join mock-up lets them in a year earlier.
 - A link lasts 7 days and works once. It stops working if the phone is corrected, or if the leader who made it is paused or loses that cell.
 - If the parent says no, only a developer can ask again.
+- Whoever may make a link can see when the last one was made and whether it still works, so they do not stop a good one by making another. Nobody can see the link again.
 - If a teen joined with an adult's year of birth, a developer can lock them. The same action cannot unlock anyone.
 
 **The owner and developers**
@@ -73,13 +74,19 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - To hand over, make the new person a developer, then change `person_id` in the `owner` table in Supabase.
 
 **Codes and sign-in**
-- Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess.
+- Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess. Capitals, spaces and the dash do not matter when typing one.
 - Pausing someone also stops every invite code they could have seen, so they cannot return with another email. That is the codes for any cell they were ever in or led, and every code if they were ever a developer. A developer then makes new ones.
 - Sign-in is an email and a password of at least 8 characters. Glow Gen sends no emails.
 - A developer can make a link that lets someone choose a new password. It works once, for a day, and signs them out everywhere else.
 - Changing your password in Settings needs the current one, with five wrong tries an hour. It signs you out everywhere else.
 - Nobody can change a password or email just because a phone was left signed in.
 - A sign-in that never joined is cleared after an hour if someone else needs that email.
+
+**Meetings**
+- Moving a meeting to another day clears its replies, so everyone is asked again. A new time on the same day keeps them.
+
+**Nothing leaks from the database's own guesses**
+- A caller can ask how many rows the database expects to find, and that guess ignores the access rules. So it keeps no figures on any table people can reach. A new table needs `set statistics 0` on every column, and a test fails until it has it.
 
 **Feature switches**
 - Switching off "Cell groups" makes the database hide it from everyone but developers, leaders included.
@@ -159,7 +166,7 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
 
-A cell's leader or a developer: `create_parent_link`, `change_parent_phone`, `attendance_people`, `save_attendance`.
+A cell's leader or a developer: `parent_links`, `create_parent_link`, `change_parent_phone`, `attendance_people`, `save_attendance`.
 
 The same, and the youth pastor: `follow_up_list`.
 
@@ -188,7 +195,9 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **A no does not delete anything.** The teen's details and the parent's phone stay until someone removes them by hand in Supabase, so a developer can ask again.
 - **While "Cell groups" is off, leaders have no screen for sending parent links.** Developers can still send them from the console.
 - **An adult with a code gets in at once** and sees the cell's names, place and WhatsApp link, as the brief describes.
-- **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes could work out that person's score.
+- **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes, moves cell or is paused could work out that person's score. Past averages follow the people who are in the cell now.
+- **The yes from a parent is still needed after the year turns.** Someone who joined as under 18 stays locked until their parent answers, even once they are old enough to join without one.
+- **The app sends no messages.** When a meeting or service is cancelled, the leader tells people on WhatsApp.
 - **Someone who leads both a cell and the quizzes** could work out what each person in their cell picked, by changing a right answer and watching the scores. The log records each change.
 - **Whoever writes a quiz knows its answers**, and their own score still counts in their cell's average if they take it.
 - **One person for each part of a service**, as in the design. Two singers need two parts, which the app does not have.
@@ -240,3 +249,4 @@ npm run test:access
 - **Attendance and follow-up.** Three new tables: `attendance_lists`, `attendance` and `follow_up_notes`. One new area for leaders, the youth pastor.
 - **The prayer wall.** Two new tables: `prayer_requests` and `prayers`.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.
+- **After a check of the whole app.** Invite codes work however they are typed, a meeting on a new day asks everyone again, follow-up counts only the cell's last six meetings, and leaders see whether a parent's link was already made. The database's row guesses no longer say anything.

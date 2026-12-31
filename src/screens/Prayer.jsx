@@ -42,7 +42,7 @@ export default function Prayer() {
   return (
     <FormPage title={t('prayer_wall')} sub={data ? t(fresh ? 'newThisWeek' : 'nothingNew', { n: fresh }) : ' '} back="/">
       <main className="sheet prayers">
-        {cells && <Pick label={t('whoseRequests')} value={scope} onPick={setScope} options={[['cell', t(mineOnly)], ['everyone', t('everyone')]]} />}
+        {cells && <Pick label={t('whoseRequests')} value={scope} onPick={setScope} options={[['cell', t(mineOnly), newOnes(data?.filter((r) => r.cell_id) ?? [])], ['everyone', t('everyone'), newOnes(data?.filter((r) => r.for_everyone) ?? [])]]} />}
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {error && <LoadFailed again={reload} />}
           {!shown.length && !error && <section className="card"><strong>{t('noPrayers')}</strong><span className="muted">{t('noPrayersHint')}</span></section>}
@@ -56,11 +56,14 @@ export default function Prayer() {
   )
 }
 
-const Pick = ({ label, value, onPick, options }) => (
-  <div className="pick" role="group" aria-label={label}>
-    {options.map(([key, text]) => <button key={key} type="button" aria-pressed={value === key} onClick={() => onPick(key)}>{text}</button>)}
-  </div>
-)
+function Pick({ label, value, onPick, options }) {
+  const { t } = useApp()
+  return (
+    <div className="pick" role="group" aria-label={label}>
+      {options.map(([key, text, n]) => <button key={key} type="button" aria-pressed={value === key} aria-label={text} aria-description={n ? t('someNew', { n }) : undefined} onClick={() => onPick(key)}>{text}{n > 0 && <small>{n}</small>}</button>)}
+    </div>
+  )
+}
 
 function Request({ request: r, reload, onGone }) {
   const { t, language, me } = useApp()

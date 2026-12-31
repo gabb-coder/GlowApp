@@ -95,6 +95,26 @@ describe('outside the tables', () => {
       expect(error).not.toBeNull()
     }
   })
+  test("the database's own guess at how many rows match tells nobody anything", async () => {
+    // Every column, so a new table without this rule fails here.
+    const open = await sql(`select attrelid::regclass::text as tbl, attname from pg_attribute a join pg_class t on t.oid = attrelid
+      where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and attnum > 0 and not attisdropped and attstattarget is distinct from 0`)
+    expect(open).toEqual([])
+    const read = `delete from verse_reads where read_on < '2001-01-01'`
+    await sql(`insert into verse_reads (person_id, read_on) select $1, date '2000-01-01' + n from generate_series(1, 60) n`, [id('joel')])
+    try {
+      await sql('analyze')
+      expect(await sql(`select tablename from pg_stats where schemaname = 'public'`)).toEqual([])
+      for (const who of ['stranger', 'sam', 'olive']) {
+        const guess = async (table, column, about) => (await as(who).from(table).select('*', { count: 'planned', head: true }).eq(column, id(about))).count
+        for (const [table, column] of [['verse_reads', 'person_id'], ['activity_log', 'person_id'], ['activity_log', 'actor_id'], ['prayers', 'person_id']]) {
+          expect(await guess(table, column, 'joel'), `${who} ${table} ${column}`).toBe(await guess(table, column, 'hannah'))
+        }
+      }
+    } finally {
+      await sql(read)
+    }
+  })
   test('nobody can list the file stores, make one or use one that is not there', async () => {
     expect((await as('joel').storage.listBuckets()).data).toEqual([])
     expect((await as('joel').storage.from('any').upload('a.txt', 'hello')).error).not.toBeNull()
@@ -106,7 +126,7 @@ describe('outside the tables', () => {
     expect(await callable('anon')).toEqual(['answer_event_link', 'answer_parent_link', 'free_unjoined_email', 'read_event_link', 'read_parent_link', 'read_password_link', 'use_password_link'])
     expect(await callable('authenticated')).toEqual(['answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone', 'check_payment',
       'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link', 'event_people', 'follow_up_list', 'free_unjoined_email', 'give_leader_area', 'join_with_invite',
-      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'note_look', 'open_quiz', 'prayer_wall', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'save_attendance', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code',
+      'mark_under_18', 'move_to_cell', 'my_quizzes', 'my_verse_days', 'note_guess', 'note_look', 'open_quiz', 'parent_links', 'prayer_wall', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'save_attendance', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code',
       'take_leader_area', 'use_password_link', 'who_asked', 'who_could_swap', 'worship_people', 'worship_schedule'])
   })
   test('set-up helpers cannot be called from the app', async () => {

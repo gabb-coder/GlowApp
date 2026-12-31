@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
 import sceneJoin from './art/scene-join.svg'
@@ -116,10 +116,28 @@ export const House = () => (
   </svg>
 )
 
+// Names the page, and after moving to another one puts focus on its title, so a screen reader reads it out.
+let path = location.pathname
+export function usePageTitle() {
+  const page = useRef(null)
+  useEffect(() => {
+    const h1 = page.current.querySelector('h1')
+    if (!h1) return
+    document.title = location.pathname === '/' || h1.textContent === 'Glow Gen' ? 'Glow Gen' : `${h1.textContent}, Glow Gen`
+    if (path === location.pathname) return
+    path = location.pathname
+    if (document.activeElement !== document.body) return
+    h1.tabIndex = -1
+    h1.focus({ preventScroll: true })
+  })
+  return page
+}
+
 export function Screen({ scene, children }) {
+  const page = usePageTitle()
   const [src, height] = scenes[scene]
   return (
-    <div className={`screen ${scene === 'verse' ? 'verse-screen' : ''}`}>
+    <div ref={page} className={`screen ${scene === 'verse' ? 'verse-screen' : ''}`}>
       <div className="scene" style={{ height: height ? `calc(var(--top) + ${height}px)` : '100%' }}><img src={src} alt="" /></div>
       {children}
     </div>
@@ -206,7 +224,8 @@ export function Dialog({ title, onClose, children }) {
   }, [])
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}
-      onClick={(e) => e.target === ref.current && onClose()}>
+      // A tap beside it closes it, unless that would throw away something typed.
+      onClick={(e) => e.target === ref.current && !ref.current.querySelector('input, textarea') && onClose()}>
       <div className="inside">
         <h2 id={id}>{title}</h2>
         {children}

@@ -35,9 +35,10 @@ export default function EventParent() {
         <div style={{ alignSelf: 'flex-end' }}><Languages /></div>
         <h1 style={{ maxWidth: 250, fontSize: 30 }}>Glow Gen</h1>
       </header>
-      <main className="sheet" style={{ paddingTop: 26 }}>
+      {/* Replaced whole when it changes: a browser that translates the page has moved the words inside. */}
+      <main key={dead ? 'dead' : answer ? 'answered' : event ? 'form' : 'loading'} className="sheet" style={{ paddingTop: 26 }}>
         {dead ? <><h2>{t('parentDeadTitle')}</h2><p>{t('eventParentDead')}</p></>
-          : answer ? <><h2>{t(answer === 'yes' ? 'eventParentThanksYes' : 'eventParentThanksNo', words)}</h2>{answer === 'yes' && event.fee_sen && <p>{t('eventParentPay')}</p>}<p className="muted">{t('eventParentAfter')}</p>{contact}</>
+          : answer ? <><h2>{t(answer === 'yes' ? 'eventParentThanksYes' : 'eventParentThanksNo', words)}</h2>{answer === 'yes' && event.fee_sen && <p>{t('eventParentPay', words)}</p>}<p className="muted">{t('eventParentAfter')}</p>{contact}</>
             : link.error && !event ? <LoadFailed again={link.reload} />
               : !event ? <Loading />
                 : <>

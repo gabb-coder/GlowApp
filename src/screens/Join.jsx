@@ -7,6 +7,7 @@ import { CONSENT_VERSION } from '../lib/consent.js'
 import { passwordFits } from '../lib/password.js'
 import { useAction } from '../lib/useAction.js'
 import { Field, Icon, Languages, Loading, Password, Problem, Screen } from '../ui.jsx'
+import { SheetForm } from './FormPage.jsx'
 
 const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', password: '', phone: '', agreed: false, saved: false }
 // Kept while the app is open, so reading the privacy notice or being signed in part way loses nothing.
@@ -119,12 +120,13 @@ export default function Join() {
   const cta = submit.busy ? t(joining ? 'joining' : 'signingIn') : !joining ? t('signIn') : under18 ? t('askParent') : t('createAccount')
   return (
     <Screen scene="join">
-      <header className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24, gap: 6 }}>
+      {/* Replaced whole when it changes: a browser that translates the page has moved the words inside. */}
+      <header key={joining ? 'join' : 'signIn'} className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24, gap: 6 }}>
         <div className="corner"><Languages /></div>
         <h1 style={{ fontSize: 38, lineHeight: 1.08, maxWidth: 230 }}>{joining ? <>{t('joinTitle1')}<br />{t('joinTitle2')}</> : t('signInTitle')}</h1>
         <span className="sub" style={{ maxWidth: 170 }}>{t(joining ? 'joinHint' : 'signInHint')}</span>
       </header>
-      <form className="sheet" style={{ paddingTop: 22 }} noValidate
+      <SheetForm key={joining ? 'joining' : 'signingIn'} style={{ paddingTop: 22 }} noValidate
         onSubmit={(e) => { e.preventDefault(); submit.run() }}>
         {signedIn && !notice && !submit.problem && <p className="note">{t('notJoined')}</p>}
         {!joining && form.saved && !notice && !submit.problem && <p className="note">{t('passwordSaved')}</p>}
@@ -159,7 +161,7 @@ export default function Join() {
             {t(joining ? 'alreadyJoined' : 'newHere')}
           </button>
         )}
-      </form>
+      </SheetForm>
     </Screen>
   )
 }

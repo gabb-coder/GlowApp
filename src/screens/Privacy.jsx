@@ -1,8 +1,11 @@
+import { useLayoutEffect } from 'react'
 import { useApp } from '../lib/app.jsx'
 import { Icon, Screen } from '../ui.jsx'
 
 export default function Privacy() {
   const { t } = useApp()
+  // Opened from the foot of a form, so it would otherwise start part-way down.
+  useLayoutEffect(() => { scrollTo(0, 0) }, [])
   return (
     <Screen scene="form">
       <header className="form-top">

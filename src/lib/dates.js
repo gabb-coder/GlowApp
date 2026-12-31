@@ -37,6 +37,12 @@ export function meetingTime(date, lang) {
   return `${when}${time(date, lang)}`
 }
 
+// "Fri, 8:00 pm", with the date once it is not in the next week: "Fri 15 January, 8:00 pm".
+export function meetingShort(date, lang) {
+  const day = daysFromNow(date) < 7 ? weekday(date, lang) : shortDate(date, lang)
+  return `${day}${lang === 'en' ? ', ' : ''}${time(date, lang)}`
+}
+
 export function today(lang) {
   const now = Date.now()
   return lang === 'en' ? `${weekday(now, lang)}, ${longDay(now, lang)}` : `${longDay(now, lang)}，${weekday(now, lang)}`
@@ -69,10 +75,13 @@ export function dayTitle(day, lang) {
 // "4 to 6 June", "30 June to 2 July", or "Fri 4 June, 8:00 pm" for something over in a day.
 export function dateRange(start, end, lang) {
   const [from, to] = [inputDate(start), inputDate(end)]
+  // An evening that runs past midnight is still one evening.
+  const oneDay = inputDate(Date.parse(end) - 6 * 36e5) <= from
   // The year is said only when it is far enough away to wonder.
   const year = Math.abs(daysFromNow(start)) < 300 ? '' : lang === 'en' ? ` ${from.slice(0, 4)}` : `${from.slice(0, 4)} 年 `
-  if (from === to) return lang === 'en' ? `${shortDate(start, lang)}${year}, ${time(start, lang)}` : `${year}${shortDate(start, lang)}${time(start, lang)}`
+  if (oneDay || from === to) return lang === 'en' ? `${shortDate(start, lang)}${year}, ${time(start, lang)}` : `${year}${shortDate(start, lang)}${time(start, lang)}`
   const sameMonth = from.slice(0, 7) === to.slice(0, 7)
+  if (lang === 'en' && year && from.slice(0, 4) !== to.slice(0, 4)) return `${longDay(start, lang)}${year} to ${longDay(end, lang)} ${to.slice(0, 4)}`
   if (lang === 'en') return `${sameMonth ? dayNumber(start) : longDay(start, lang)} to ${longDay(end, lang)}${year}`
   return `${year}${longDay(start, lang)}至 ${sameMonth ? `${dayNumber(end)} 日` : longDay(end, lang)}`
 }
@@ -86,6 +95,9 @@ export function endDay(date, lang) {
   if (days > 1 && days < 7) return fmt(lang, { weekday: lang === 'en' ? 'long' : 'short' })(date)
   return longDay(date, lang)
 }
+
+// With the time when that is today or tomorrow, for something still to end: "today, 9:00 pm".
+export const endsAt = (date, lang) => `${endDay(date, lang)}${daysFromNow(date) > 1 ? '' : `${lang === 'en' ? ', ' : ''}${time(date, lang)}`}`
 
 // "Today", "Yesterday" or "20 December".
 function dayAgo(date, lang) {

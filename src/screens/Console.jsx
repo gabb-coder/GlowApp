@@ -7,7 +7,7 @@ import { inputDate, logTime, mayBeUnder18, shortDate, shortDay } from '../lib/da
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle } from '../ui.jsx'
 import { Copy } from './Cell.jsx'
 import { changed } from './MeetingForm.jsx'
 import { SendToParent } from './SendToParent.jsx'
@@ -37,21 +37,23 @@ async function everyone() {
 
 export default function Console() {
   const { t, language, me } = useApp()
+  const page = usePageTitle()
   const [open, setOpen] = useState(null)
   const [section, setSection] = useState(location.hash.slice(1) || 'people')
   const [logSize, setLogSize] = useState(LOG_PAGE)
   const { data, error, reload } = useLoad(async () => {
-    const [people, cells, owners, codes, switches] = await Promise.all([
+    const [people, cells, owners, codes, switches, links] = await Promise.all([
       everyone(),
       ask(supabase.from('cells').select('*').order('name')),
       ask(supabase.from('owner').select('person_id')),
       ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
       ask(supabase.from('feature_switches').select('*')),
+      ask(supabase.rpc('parent_links')),
     ])
     const owner = owners[0]?.person_id
     // The owner always comes first.
     people.sort((a, b) => (b.id === owner) - (a.id === owner))
-    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches }
+    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches, links }
   }, [])
   const log = useLoad(() => ask(supabase.from('activity_log').select('*').order('id', { ascending: false }).limit(logSize + 1)), [logSize])
   // Keep showing the shorter list while a longer one loads.
@@ -66,7 +68,7 @@ export default function Console() {
   const person = data?.people.find((p) => p.id === open?.id)
 
   return (
-    <div className="console">
+    <div ref={page} className="console">
       <aside className="side">
         <div className="side-top">
           <span className="serif">Glow Gen</span>
@@ -109,8 +111,9 @@ export default function Console() {
         </>}
       </main>
       {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'person' && person && <Person person={person} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={refresh} onClose={() => setOpen(null)} />}
+      {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
+      {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={refresh} onClose={() => setOpen(null)}
+        onDone={() => setOpen(open.level === 'leader' ? { kind: 'person', id: person.id } : null)} />}
     </div>
   )
 }
@@ -131,7 +134,7 @@ function People({ data, cellName, refresh, onOpen, children }) {
   const area = (p) => {
     if (p.level === 'developer') return t('everything')
     const leads = p.leader_areas.map((a) => (a.area === 'cell' ? cellName(a.cell_id) : t(a.area)))
-    if (p.level === 'leader' && leads.length) return leads.join(language === 'en' ? ', ' : '、')
+    if (p.level === 'leader') return leads.join(language === 'en' ? ', ' : '、') || <span className="alert">{t('leadsNothing')}</span>
     return p.cell_id ? cellName(p.cell_id) : t('none')
   }
 
@@ -229,7 +232,7 @@ function Features({ switches, refresh }) {
   )
 }
 
-function Level({ person, level, refresh, onClose }) {
+function Level({ person, level, refresh, onClose, onDone }) {
   const { t } = useApp()
   const up = level === 'developer'
   const down = person.level === 'developer'
@@ -238,7 +241,7 @@ function Level({ person, level, refresh, onClose }) {
   const go = useAction(async () => {
     await run('set_level', { p_person: person.id, p_level: level })
     await refresh()
-    onClose()
+    onDone()
   }, whyNot(t))
   return (
     <Dialog title={t(title, { name: person.name })} onClose={onClose}>
@@ -249,7 +252,7 @@ function Level({ person, level, refresh, onClose }) {
   )
 }
 
-function Person({ person, owner, cells, cellName, refresh, onClose }) {
+function Person({ person, made, owner, cells, cellName, refresh, onClose }) {
   const { t, me, reloadMe } = useApp()
   const self = person.id === me.id
   // Only the owner changes a developer, and nobody changes the owner.
@@ -282,7 +285,7 @@ function Person({ person, owner, cells, cellName, refresh, onClose }) {
         </fieldset>
       )}
       {person.status === 'waiting_for_parent' && (
-        <div className="divided"><span className="label">{t('waitingPeople')}</span><SendToParent plain person={person} approval={person.parent_approvals} reload={refresh} /></div>
+        <div className="divided"><span className="label">{t('waitingPeople')}</span><SendToParent plain person={person} approval={person.parent_approvals} made={made} reload={refresh} /></div>
       )}
       {!locked && person.status !== 'waiting_for_parent' && !person.parent_approvals && <MarkUnder18 person={person} refresh={refresh} />}
       <Problem>{act.problem}</Problem>

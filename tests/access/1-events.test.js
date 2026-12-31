@@ -236,6 +236,16 @@ describe("a parent's yes", () => {
     for (const who of ['esther', 'mei']) expect(await made(who)).toMatch(/^[0-9a-f]{64}$/)
     expect(JSON.stringify(await sql('select * from private.event_links'))).not.toContain(await made())
   })
+  test('the list says when a link was made and whether it works, and never the link', async () => {
+    const olive = async () => (await people('esther', camp)).find((p) => p.name === 'olive')
+    expect(await olive()).toMatchObject({ link_made_at: null, link_works: false })
+    const token = await made()
+    expect(await olive()).toMatchObject({ link_made_at: expect.any(String), link_works: true })
+    expect(Math.abs(Date.now() - Date.parse((await olive()).link_made_at))).toBeLessThan(6e4)
+    expect(JSON.stringify(await olive())).not.toContain(token)
+    await sql(`update private.event_links set expires_at = now() - interval '1 minute' where event_id = $1`, [camp])
+    expect(await olive()).toMatchObject({ link_works: false })
+  })
   test('nobody makes one for themselves', async () => {
     await makeTeen(sql, id('esther'))
     try {
