@@ -10,16 +10,25 @@ const clear = async () => { for (const table of ['worship_services', 'worship_pa
 const chinese = { locale: 'zh-CN' }
 const inChinese = (page) => page.route('**/rest/v1/profiles*', async (route) => {
   if (route.request().method() !== 'GET') return route.continue()
-  const reply = await route.fetch()
-  await route.fulfill({ response: reply, body: (await reply.text()).replaceAll('"language":"en"', '"language":"zh-Hans"') })
+  const reply = await route.fetch().catch(() => null) // the phone was closed meanwhile
+  if (reply) await route.fulfill({ response: reply, body: (await reply.text()).replaceAll('"language":"en"', '"language":"zh-Hans"') })
 })
 const fits = async (page, where) => {
   await page.waitForLoadState('networkidle')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBeLessThanOrEqual(0)
 }
+const rows = (page) => page.locator('.part', { hasText: 'Vocals' }).evaluateAll((all) => all.map((el) => [el.querySelector('label').textContent, el.querySelector('select').selectedOptions[0].text]))
+const inFocus = (page) => page.evaluate(() => document.activeElement.closest('.part')?.querySelector('label').textContent ?? document.activeElement.tagName)
+const told = async (page) => new URL(await page.getByRole('link', { name: /WhatsApp/ }).getAttribute('href')).searchParams.get('text')
 let service, later
 afterEach(closePhones)
-beforeAll(() => switched(true))
+beforeAll(async () => {
+  await switched(true)
+  // The file before this one leaves Olive under 18 and waiting for a parent.
+  await sql('delete from parent_approvals where person_id = $1', [id('olive')])
+  await sql('update person_details set birth_year = 2000 where person_id = $1', [id('olive')])
+  await sql(`update profiles set status = 'active' where id = $1`, [id('olive')])
+})
 beforeEach(async () => {
   await clear()
   for (const [who, parts] of [['joel', ['vocals', 'guitar']], ['ivy', ['vocals']], ['hannah', ['vocals', 'keyboard']], ['rachel', ['leader']], ['daniel', ['leader', 'drums']]]) await giveParts(sql, id(who), parts)
@@ -60,6 +69,61 @@ describe('planning', () => {
     await press(page, 'Save changes')
     await see(page, 'The team can see it')
     await stored(inPart, [service.id, 'vocals'], [{ place: 2, person_id: id('ivy'), coming: null }])
+  })
+
+  test('someone taken away by mistake and chosen again keeps their place and answer', async () => {
+    await addPlace(sql, service, 'vocals', id('ivy'))
+    const page = await phone('esther', `/worship/${service.id}/roster`)
+    await press(page, 'Take away Vocals')
+    await press(page, 'Add another, Vocals')
+    await page.getByLabel('Vocals 2', { exact: true }).selectOption('joel')
+    expect(await inFocus(page)).toBe('Vocals 2')
+    await page.locator('.part', { hasText: 'Vocals 2' }).getByText('Coming').waitFor()
+    // Back as it was, so there is nothing to lose.
+    await page.getByRole('link', { name: 'Back' }).click()
+    await see(page, 'Plan the roster')
+
+    // The same when someone else was put in their place in between.
+    await page.goto(`${app}/worship/${service.id}/roster`)
+    await page.getByLabel('Vocals', { exact: true }).selectOption('hannah')
+    await press(page, 'Add another, Vocals')
+    await page.getByLabel('Vocals 3', { exact: true }).selectOption('joel')
+    await page.locator('.part', { hasText: 'Vocals 3' }).getByText('Coming').waitFor()
+    await press(page, 'Save changes')
+    await see(page, 'The team can see it')
+    await stored(inPart, [service.id, 'vocals'], [{ place: 1, person_id: id('joel'), coming: true }, { place: 2, person_id: id('ivy'), coming: null }, { place: 3, person_id: id('hannah'), coming: null }])
+  })
+
+  test('a place added stays last, and focus stays in the part when one goes', async () => {
+    for (const who of ['ivy', 'hannah', 'olive', 'mei', 'daniel']) await addPlace(sql, service, 'vocals', id(who))
+    const page = await phone('esther', `/worship/${service.id}/roster`)
+    await page.getByRole('button', { name: 'Take away Vocals', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByLabel('Vocals 6', { exact: true }).waitFor({ state: 'detached' })
+    expect(await inFocus(page)).toBe('Vocals')
+    await press(page, 'Add another, Vocals')
+    expect(await rows(page)).toEqual([['Vocals', 'ivy'], ['Vocals 2', 'hannah'], ['Vocals 3', 'olive'], ['Vocals 4', 'mei'], ['Vocals 5', 'daniel'], ['Vocals 6', 'Choose someone']])
+    // The last one has none after it.
+    await press(page, 'Take away Vocals 6')
+    await page.getByLabel('Vocals 6', { exact: true }).waitFor({ state: 'detached' })
+    expect(await inFocus(page)).toBe('Vocals 5')
+    await press(page, 'Save changes')
+    await see(page, 'The team can see it')
+    await stored('select place from worship_roster where service_id = $1 and part = $2 order by 1', [service.id, 'vocals'], [2, 3, 4, 5, 6].map((place) => ({ place })))
+  })
+
+  test('the message says how many are needed, and does not name who cannot come', async () => {
+    await addPlace(sql, service, 'vocals', id('ivy'), false)
+    for (const _ of [1, 2]) await addPlace(sql, service, 'vocals')
+    await sql(`insert into worship_roster (service_id, part, person_id, coming) values ($1, 'drums', $2, false)`, [service.id, id('daniel')])
+    const page = await phone('esther', `/worship/${service.id}/roster`)
+    await press(page, 'Save changes')
+    expect(await told(page)).toContain('Leader: rachel\nVocals: joel, 3 needed\nDrums: Needed\n')
+    const zh = await phone('esther', `/worship/${service.id}/roster`, chinese)
+    await inChinese(zh)
+    await zh.reload()
+    await press(zh, '保存更改')
+    expect(await told(zh)).toContain('歌手: joel、还需要 3 人\n鼓: 需要人\n')
   })
 
   test('places added go away with a question, and are saved empty when nobody is chosen', async () => {
@@ -144,6 +208,14 @@ describe('serving with someone else in the same part', () => {
     expect(await friend.getByText("joel can't make").count()).toBe(0)
   })
 
+  test('whoever waits for an answer still sees that, after the same person said no to the other', async () => {
+    await sql(`update worship_roster set coming = false where service_id = $1 and part = 'vocals'`, [service.id])
+    await sql(`insert into private.worship_swaps (service_id, part, place, person_id, refused) values ($1, 'vocals', 1, $2, false), ($1, 'vocals', 2, $2, true)`, [service.id, id('hannah')])
+    const page = await phone('joel', `/worship/${service.id}`)
+    await see(page, 'Waiting for hannah to say yes')
+    expect(await page.getByText('Nobody else who does this is free').count()).toBe(0)
+  })
+
   test('two leaders, and a card that fits everyone', async () => {
     await addPlace(sql, service, 'leader', id('daniel'))
     await sql(`update worship_roster set coming = false where service_id = $1 and part = 'leader' and place = 1`, [service.id])
@@ -189,6 +261,24 @@ describe('serving with someone else in the same part', () => {
       }
     }
   })
+})
+
+test('two people with long names can be told apart on a small phone', async () => {
+  await addPlace(sql, service, 'vocals', id('ivy'))
+  const names = [['joel', 'Christopher Alexander Wong'], ['ivy', 'Christopher Alexander Lim']]
+  try {
+    for (const [who, name] of names) await sql('update profiles set name = $1 where id = $2', [name, id(who)])
+    for (const width of [320, 360, 390]) {
+      const page = await phone('esther', `/worship/${service.id}/roster`, { viewport: { width, height: 640 } })
+      await page.getByLabel('Vocals 2', { exact: true }).waitFor()
+      const [needs, has] = await page.getByLabel('Vocals', { exact: true }).evaluate((el) => {
+        const look = getComputedStyle(el)
+        const pen = Object.assign(document.createElement('canvas').getContext('2d'), { font: `${look.fontWeight} ${look.fontSize} ${look.fontFamily}` })
+        return [pen.measureText(el.selectedOptions[0].text).width, el.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight)]
+      })
+      expect(needs, String(width)).toBeLessThanOrEqual(has)
+    }
+  } finally { for (const [who] of names) await sql('update profiles set name = $1 where id = $2', [who, id(who)]) }
 })
 
 test('one person in each part looks as it did', async () => {

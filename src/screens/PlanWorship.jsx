@@ -7,7 +7,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { badFile, FILES } from '../lib/files.js'
-import { MOST, PARTS, placesOf, started, useService } from '../lib/worship.js'
+import { isEmpty, MOST, PARTS, placesOf, started, useService } from '../lib/worship.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
@@ -114,7 +114,8 @@ export function Roster({ id }) {
 const NONE = 'none' // this service does without it
 const NEEDED = ''
 const NUMBERS = Array.from({ length: MOST }, (_, i) => i + 1)
-const inOrder = (a, b) => a.place - b.place
+// A row on the screen: who it is for, and whether it was just added. Its place is worked out when the roster is saved.
+const row = (who, isNew) => ({ key: crypto.randomUUID(), who, isNew })
 
 function RosterForm({ service, services, everyone, away, back }) {
   const { t, language } = useApp()
@@ -124,58 +125,60 @@ function RosterForm({ service, services, everyone, away, back }) {
   // They have said they cannot come to this service, in whichever part.
   const refused = (person) => service.team.some((p) => p.id === person && p.coming === false)
   // The places of each part, in order: [{ place, who }].
-  const picksOf = (s) => Object.fromEntries(PARTS.map((part) => {
+  const placesIn = (s) => Object.fromEntries(PARTS.map((part) => {
     const places = s.team.filter((p) => p.part === part).map((p) => ({ place: p.place, who: p.id ?? NEEDED }))
     return [part, places.length ? places : [{ place: 1, who: NONE }]]
   }))
-  const [stored, setStored] = useState(() => picksOf(service))
-  const [picks, setPicks] = useState(stored)
-  useUnsaved(JSON.stringify(picks) !== JSON.stringify(stored))
+  const rowsOf = (places) => Object.fromEntries(PARTS.map((part) => [part, places[part].map((p) => row(p.who))]))
+  const [stored, setStored] = useState(() => placesIn(service))
+  const [picks, setPicks] = useState(() => rowsOf(stored))
   const [sent, setSent] = useState(service.sent)
-  const [telling, setTelling] = useState(false)
-  const [added, setAdded] = useState('')
+  const [telling, setTelling] = useState(null) // the roster as it was saved
   const last = services.findLast((s) => s.day < service.day)
   const others = services.filter((s) => s.id !== service.id && s.day >= dayBefore(service.day, 14) && s.day <= dayAfter(service.day, 14))
   const can = (person, part) => team.some((p) => p.id === person && p.parts.includes(part))
 
   const copy = () => {
-    const before = picksOf(last)
-    setPicks(Object.fromEntries(PARTS.map((part) => {
-      const wanted = before[part].map(({ who }) => (who === NONE || (can(who, part) && !isAway(who) && !refused(who)) ? who : NEEDED))
-      // Whoever is in the part already keeps their place, and so their answer.
-      const kept = wanted.map((who) => who && stored[part].find((p) => p.who === who)?.place)
-      const free = NUMBERS.filter((n) => !kept.includes(n))
-      return [part, wanted.map((who, i) => ({ place: kept[i] || free.shift(), who })).sort(inOrder)]
-    })))
+    const before = placesIn(last)
+    setPicks(Object.fromEntries(PARTS.map((part) => [part, before[part].map(({ who }) => row(who === NONE || (can(who, part) && !isAway(who) && !refused(who)) ? who : NEEDED))])))
   }
-  const change = (part, places) => setPicks({ ...picks, [part]: places.sort(inOrder) })
-  // At the end if there is room, so nobody moves down.
-  const add = (part) => {
-    const used = picks[part].map((p) => p.place)
-    const place = NUMBERS.find((n) => n > Math.max(...used)) ?? NUMBERS.find((n) => !used.includes(n))
-    change(part, [...picks[part], { place, who: NEEDED }])
-    setAdded(part + place)
-  }
+  const change = (part, rows) => setPicks({ ...picks, [part]: rows })
+  const add = (part) => change(part, [...picks[part], row(NEEDED, true)])
+  // Whoever has a place in the part already gets it back, and with it their answer. The rest come after the one above them
+  // if there is room, first where a place was before.
+  const placed = Object.fromEntries(PARTS.map((part) => {
+    const kept = picks[part].map(({ who }) => who && stored[part].find((p) => p.who === who)?.place)
+    let free = [...new Set([...stored[part].map((p) => p.place), ...NUMBERS])].filter((n) => !kept.includes(n))
+    let above = 0
+    return [part, picks[part].map(({ who }, i) => {
+      above = kept[i] || (free.find((n) => n > above) ?? free[0])
+      free = free.filter((n) => n !== above)
+      return { place: above, who }
+    })]
+  }))
   // Only what changed is sent, with what was there before, so a swap two people agreed on meanwhile is left alone.
+  const at = (all, part, n) => { const found = all[part].find((p) => p.place === n); return found ? found.who || null : NONE }
+  const changes = PARTS.flatMap((part) => NUMBERS.map((place) => ({ part, place, was: at(stored, part, place), who: at(placed, part, place) }))).filter((c) => c.was !== c.who)
+  useUnsaved(changes.length > 0)
   const save = useAction(async (send) => {
-    const at = (all, part, n) => { const found = all[part].find((p) => p.place === n); return found ? found.who || null : NONE }
-    const changes = PARTS.flatMap((part) => NUMBERS.map((place) => ({ part, place, was: at(stored, part, place), who: at(picks, part, place) }))).filter((c) => c.was !== c.who)
     await run('save_roster', { p_service: service.id, p_changes: changes, p_send: send })
     if (!send) return go(back)
     // Read back, so the message names whoever is on it now, swaps included.
     const [now] = await run('worship_schedule', { p_from: service.day, p_to: service.day })
-    setStored(picksOf(now))
-    setPicks(picksOf(now))
+    setStored(placesIn(now))
+    setPicks(rowsOf(placesIn(now)))
     setSent(true)
-    setTelling(true)
+    setTelling(now)
   }, (error) => (error.message === 'Not on the team' ? t('leftTeam') : ['22023', '23505'].includes(error.code) ? t('rosterChanged') : ''))
 
-  const message = [
+  const message = telling && [
     `${t('worshipRoster')}: ${serviceTitle(service.day, language)}`,
     service.rehearsal_at ? t('serviceAndRehearsal', { at: time(service.starts_at, language), rehearsal: time(service.rehearsal_at, language) }) : t('serviceAt', { at: time(service.starts_at, language) }),
-    '', ...PARTS.filter((part) => picks[part][0].who !== NONE).map((part) => {
-      const names = picks[part].map(({ who }) => firstName(everyone.find((p) => p.id === who)?.name)).filter(Boolean)
-      return `${t(`part_${part}`)}: ${[...names, ...(names.length < picks[part].length ? [t('neededPart')] : [])].join(language === 'en' ? ', ' : '、')}`
+    '', ...PARTS.filter((part) => telling.team.some((p) => p.part === part)).map((part) => {
+      const places = telling.team.filter((p) => p.part === part)
+      const names = places.filter((p) => !isEmpty(p)).map((p) => firstName(p.name))
+      const n = places.length - names.length
+      return `${t(`part_${part}`)}: ${[...names, ...(n ? [t(n === 1 ? 'neededPart' : 'nNeeded', { n })] : [])].join(language === 'en' ? ', ' : '、')}`
     }),
     '', t('tellTeam'), `${location.origin}/worship/${service.id}`,
   ].join('\n')
@@ -184,8 +187,8 @@ function RosterForm({ service, services, everyone, away, back }) {
     <SheetForm onSubmit={(e) => { e.preventDefault(); save.run(true) }}>
       {!team.length && <p className="note"><span>{t('noTeamYet')}</span><Link href="/worship/team" className="button white">{t('worshipTeam')}</Link></p>}
       <div className="rows">
-        {PARTS.flatMap((part) => picks[part].map(({ place: n, who }, i) => {
-          const taken = picks[part].filter((p) => p.place !== n)
+        {PARTS.flatMap((part) => picks[part].map(({ key, who, isNew }, i) => {
+          const taken = picks[part].filter((r) => r.key !== key)
           const place = service.team.find((p) => p.part === part && p.id === who)
           const person = everyone.find((p) => p.id === who)
           const busy = person ? others.filter((s) => placesOf(s, person).some((p) => p.coming !== false)) : []
@@ -200,9 +203,13 @@ function RosterForm({ service, services, everyone, away, back }) {
                       : busy.length > 1 ? [t('alsoOn', { days: listDays(busy.map((s) => s.day), language) }), 'alert']
                         : sent && place ? [t('saidNothing'), 'muted'] : []
           const label = i ? t('partN', { part: t(`part_${part}`), n: i + 1 }) : t(`part_${part}`)
-          return <Fragment key={part + n}>
-            <Part label={label} person={person} pick={who} onPick={(pick) => change(part, [...taken, { place: n, who: pick }])} note={note} look={look} autoFocus={added === part + n}
-              onTakeAway={taken.length > 0 && (() => change(part, taken))}
+          return <Fragment key={key}>
+            <Part label={label} labelId={key} person={person} pick={who} onPick={(pick) => change(part, picks[part].map((r) => (r.key === key ? { ...r, who: pick } : r)))} note={note} look={look} autoFocus={isNew}
+              onTakeAway={taken.length > 0 && (() => {
+                // On to the row that comes up in its place. Its label, not its list, which some phones would open.
+                document.getElementById((picks[part][i + 1] ?? picks[part][i - 1]).key).focus()
+                change(part, taken)
+              })}
               options={everyone.filter((p) => p.id === who || (p.parts.includes(part) && taken.every((q) => q.who !== p.id))).map((p) => [p.id, isAway(p.id) ? t('nameAway', { name: p.name }) : p.name])} />
             {i === picks[part].length - 1 && i < MOST - 1 && picks[part].every((p) => p.who && p.who !== NONE) && (
               <button type="button" className="link add-place" aria-label={`${t('addAnother')}, ${t(`part_${part}`)}`} onClick={() => add(part)}>
@@ -236,13 +243,13 @@ function listDays(days, language) {
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 
-function Part({ label, person, pick, onPick, onTakeAway, options, note, look, autoFocus }) {
+function Part({ label, labelId, person, pick, onPick, onTakeAway, options, note, look, autoFocus }) {
   const { t } = useApp()
   const id = useId()
   return (
     <div className={`part ${pick === NEEDED ? 'empty' : ''}`}>
       {person ? <Face person={person} size={42} /> : <span className="nobody" style={{ width: 42, height: 42 }}>{pick === NEEDED && <Icon name="plus" weight={2.4} />}</span>}
-      <label htmlFor={id}>{label}</label>
+      <label id={labelId} htmlFor={id} tabIndex={-1}>{label}</label>
       <span>
         <select id={id} autoFocus={autoFocus} value={pick} onChange={(e) => onPick(e.target.value)} aria-describedby={note ? `${id}n` : undefined}>
           <option value={NEEDED}>{t('chooseSomeone')}</option>
