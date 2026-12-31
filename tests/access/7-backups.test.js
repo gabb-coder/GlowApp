@@ -1,7 +1,12 @@
 // Backups: only the owner downloads one, what is private stays out, and what was lost comes back.
 import { afterAll, describe, expect, test } from 'vitest'
 import { lock, unlock } from '../../src/lib/backup.js'
-import { as, expectRefused, id, ok, sql } from './world.js'
+import { as, expectRefused, id, ok, sql, world } from './world.js'
+
+const download = async (password = world.password) => {
+  await ok(as('gabriel').rpc('note_guess', { p_kind: 'password', p_guess: password }))
+  return ok(as('gabriel').rpc('download_backup', { p_password: password }))
+}
 
 const counts = async () => Object.fromEntries((await sql(`select name, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from %s', tbl), false, true, '')))[1]::text::int n from private.backed_up()`)).map((r) => [r.name, r.n]))
 afterAll(() => sql('delete from private.backups'))
@@ -9,15 +14,21 @@ afterAll(() => sql('delete from private.backups'))
 describe('downloading', () => {
   test('only the owner: not another developer, a leader, a member or anyone else', async () => {
     for (const who of ['mei', 'rachel', 'esther', 'joel', 'sam', 'pat', 'stranger', 'nobody']) {
-      await expectRefused(as(who).rpc('download_backup'))
+      await as(who).rpc('note_guess', { p_kind: 'password', p_guess: world.password })
+      await expectRefused(as(who).rpc('download_backup', { p_password: world.password }))
       await expectRefused(as(who).rpc('backup_state'))
     }
     expect((await ok(as('gabriel').rpc('backup_state'))).downloaded).toBeNull()
     expect((await as('gabriel').schema('private').from('backups').select()).error).not.toBeNull()
   })
+  test('the owner has to give their own password again, and guesses are counted', async () => {
+    await expectRefused(as('gabriel').rpc('download_backup', { p_password: 'never noted' }))
+    expect(await download('wrong password')).toBeNull()
+    expect(await sql(`select 1 from activity_log where action = 'backup_downloaded'`)).toEqual([])
+  })
   test('it holds what the owner can already see, is logged, and leaves out what is private to each person', async () => {
     await sql(`insert into meeting_replies (meeting_id, person_id, answer) select id, $1, 'coming' from cell_meetings where cancelled_at is null and starts_at > now() limit 1 on conflict do nothing`, [id('hannah')])
-    const { tables } = await ok(as('gabriel').rpc('download_backup'))
+    const { tables } = await download()
     expect(tables['public.profiles'].length).toBe((await sql('select count(*)::int n from profiles'))[0].n)
     expect(tables['public.cells'].length).toBeGreaterThan(1)
     expect(Object.keys(tables).every((name) => name.startsWith('public.'))).toBe(true)
@@ -84,7 +95,7 @@ describe('the nightly copy', () => {
     await sql('select * from private.put_back_from((select max(taken_at) from private.backups))')
   })
   test('a downloaded file can be put back too, and those people choose a new password with a link', async () => {
-    const { tables } = await ok(as('gabriel').rpc('download_backup'))
+    const { tables } = await download()
     await sql('delete from auth.users where id = $1', [id('olive')])
     await sql('select * from private.put_back($1)', [JSON.stringify(tables)])
     expect(await sql('select name from profiles where id = $1', [id('olive')])).toEqual([{ name: 'olive' }])

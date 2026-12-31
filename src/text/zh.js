@@ -423,7 +423,7 @@ export default {
   backupLast: '你上次下载备份：{at}。', backupNever: '你还没有下载过备份。请在应用以外保存一份，以防整个数据库丢失。',
   backupGet: '下载备份', backupWhat: '这个文件包含每个人的资料、小组、活动、付款和出席记录。请设一个密码把它锁上。把文件放在安全的地方，旧的要删掉。',
   backupLeftOut: '不包括照片和文件、代祷内容、健康资料，以及只有本人看得到的内容，例如讲道笔记和问答答案。',
-  backupPassword: '这个文件的密码', backupPasswordHint: '至少 12 个字符。请记下来：没有密码，谁也打不开这个文件。', backupPasswordAgain: '再输入一次密码',
+  backupYours: '你自己的 Glow Gen 密码', backupPassword: '给这个文件设的新密码', backupPasswordHint: '至少 12 个字符。请记下来：没有密码，谁也打不开这个文件。', backupPasswordAgain: '再输入一次密码',
   backupShort: '至少要 12 个字符。', backupDiffer: '两次输入的密码不一样。', backupMake: '制作文件', backupMaking: '正在制作…',
   backupReady: '文件已做好并锁上。', backupSave: '保存文件', backupSaved: '完成了。请确认文件已保存到你要的地方。',
   log_backup_downloaded: '{person} 下载了一份备份',

@@ -542,3 +542,4 @@ summary.label { cursor: pointer; padding: 12px 0; }
 /* Notifications */
 
 /* Backups */
+.backups { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

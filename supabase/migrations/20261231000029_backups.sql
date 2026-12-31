@@ -80,20 +80,26 @@ $$;
 ------------------------------------------------------------------------------
 -- A copy to download, for the owner only
 ------------------------------------------------------------------------------
-create function private.start_download() returns void
+-- Asks for the owner's own password again, so a phone left open is not enough to walk away with everyone's details.
+-- The app notes the guess first (note_guess), which allows five different ones an hour.
+create function private.start_download(p_password text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_active() or not private.is_owner(auth.uid()) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not private.guess_noted('password', p_password) then raise exception 'Note the password first' using errcode = '42501'; end if;
+  if not exists (select 1 from auth.users where id = auth.uid() and encrypted_password = extensions.crypt(p_password, encrypted_password)) then return false; end if;
   perform private.log('backup_downloaded', auth.uid());
+  return true;
 end $$;
 
 -- Runs as the owner, under the same rules as every screen. So what is private to each person stays out of the file:
 -- their own sermon notes, verse days, quiz answers, medical details, and who asked for or offered prayer.
-create function public.download_backup() returns json
+-- Nothing comes back for a wrong password.
+create function public.download_backup(p_password text) returns json
 language plpgsql set search_path = '' as $$
 declare t record; columns text; rows jsonb; everything jsonb := '{}';
 begin
-  perform private.start_download();
+  if not private.start_download(p_password) then return null; end if;
   for t in select c.oid::regclass as tbl, c.oid, 'public.' || c.relname as name from pg_catalog.pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by c.relname loop
     select string_agg(format('%L, r.%I', attname, attname), ', ') into columns from pg_catalog.pg_attribute
@@ -118,6 +124,6 @@ end $$;
 select cron.schedule('nightly backup', '20 19 * * *', 'select private.take_backup()'); -- 3:20 am in Malaysia
 
 revoke execute on function private.not_backed_up(), private.backed_up(), private.take_backup(), private.put_back(jsonb, uuid),
-  private.put_back_from(timestamptz, uuid), private.start_download() from public, anon, authenticated;
-revoke execute on function public.download_backup(), public.backup_state() from public, anon, authenticated;
-grant execute on function private.start_download(), public.download_backup(), public.backup_state() to authenticated;
+  private.put_back_from(timestamptz, uuid), private.start_download(text) from public, anon, authenticated;
+revoke execute on function public.download_backup(text), public.backup_state() from public, anon, authenticated;
+grant execute on function private.start_download(text), public.download_backup(text), public.backup_state() to authenticated;

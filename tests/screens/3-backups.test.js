@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, test } from 'vitest'
 import { unlock } from '../../src/lib/backup.js'
+import { world } from '../access/world.js'
 import { closePhones, phone, press, see } from './browser.js'
 
 afterEach(closePhones)
@@ -10,14 +11,18 @@ test('the owner makes, saves and can open the file', async () => {
   const page = await phone('gabriel', '/console')
   await press(page, 'Download a backup')
   const box = page.getByRole('dialog')
-  await box.getByRole('textbox', { name: 'Password for this file' }).fill('short')
+  await box.getByRole('textbox', { name: 'Your own Glow Gen password' }).fill('not this one')
+  await box.getByRole('textbox', { name: 'New password for this file' }).fill('short')
   await press(page, 'Make the file')
   await see(page, 'Use 12 characters or more.')
-  await box.getByRole('textbox', { name: 'Password for this file' }).fill('a long password 1')
+  await box.getByRole('textbox', { name: 'New password for this file' }).fill('a long password 1')
   await box.getByRole('textbox', { name: 'The same password again' }).fill('a long password 2')
   await press(page, 'Make the file')
   await see(page, "The two passwords aren't the same.")
   await box.getByRole('textbox', { name: 'The same password again' }).fill('a long password 1')
+  await press(page, 'Make the file')
+  await see(page, "That isn't your current password.")
+  await box.getByRole('textbox', { name: 'Your own Glow Gen password' }).fill(world.password)
   await press(page, 'Make the file')
   await see(page, 'The file is ready and locked.')
   const waiting = page.waitForEvent('download')

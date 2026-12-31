@@ -3,7 +3,7 @@ import { useApp } from '../lib/app.jsx'
 import { lock } from '../lib/backup.js'
 import { inputDate, logTime } from '../lib/dates.js'
 import { giveFile } from '../lib/file.js'
-import { ask, supabase } from '../lib/supabase.js'
+import { ask, noteGuess, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Icon, Loading, LoadFailed, Password, Problem } from '../ui.jsx'
@@ -17,7 +17,7 @@ export function Backups() {
   const { data, error, reload } = useLoad(() => ask(supabase.rpc('backup_state')), [])
   const old = data && !(Date.now() - Date.parse(data.downloaded) < MONTH)
   return (
-    <section className="panel" id="backups">
+    <section className="panel backups" id="backups">
       <h2>{t('backups')}</h2>
       {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
         <p className="muted small">{t(data.nightly ? 'backupNightly' : 'backupNone', { at: data.nightly && logTime(data.nightly, language) })}</p>
@@ -31,15 +31,19 @@ export function Backups() {
 
 function Download({ onClose }) {
   const { t } = useApp()
+  const [mine, setMine] = useState('')
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   // A phone shares a file only right after a tap, so it is made first and saved with a second tap.
   const [ready, setReady] = useState(null)
   const [saved, setSaved] = useState(false)
   const make = useAction(async () => {
+    if (!mine) return make.setProblem(t('needYourPassword'))
     if (password.length < 12) return make.setProblem(t('backupShort'))
     if (password !== again) return make.setProblem(t('backupDiffer'))
-    const copy = await ask(supabase.rpc('download_backup'))
+    if (!await noteGuess('password', mine)) return make.setProblem(t('tooManyTries'))
+    const copy = await ask(supabase.rpc('download_backup', { p_password: mine }))
+    if (!copy) return make.setProblem(t('wrongCurrent'))
     setReady({ name: `glow-gen-${inputDate(copy.taken_at)}.backup`, content: await lock(JSON.stringify(copy), password) })
   })
   const save = useAction(async () => { if (await giveFile(ready.name, 'application/octet-stream', ready.content)) setSaved(true) })
@@ -53,6 +57,7 @@ function Download({ onClose }) {
         <form className="fields" noValidate onSubmit={(e) => { e.preventDefault(); make.run() }}>
           <p>{t('backupWhat')}</p>
           <p className="muted small">{t('backupLeftOut')}</p>
+          <Password label={t('backupYours')} value={mine} onChange={(e) => setMine(e.target.value)} autoComplete="current-password" />
           <Password label={t('backupPassword')} hint={t('backupPasswordHint')} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
           <Password label={t('backupPasswordAgain')} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="off" />
           <Problem>{make.problem}</Problem>
