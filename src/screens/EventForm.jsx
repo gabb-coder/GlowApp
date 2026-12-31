@@ -14,11 +14,16 @@ const WRITTEN = ['title', 'title_zh', 'venue', 'venue_zh', 'about', 'about_zh', 
 const NEW = { is_camp: false, needs_parent: true, signup_until: null, fee_sen: null, places: null, receipts_on: null, event_signups: [], ...Object.fromEntries(WRITTEN.map((key) => [key, ''])) }
 
 export default function EventForm({ id }) {
-  const { t } = useApp()
+  const { t, me } = useApp()
   // Keeps what was loaded first, so coming back to the app never wipes what was typed.
   const [first, setFirst] = useState(null)
   const { data, error, reload } = useLoad(async () => {
-    if (id) return (await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since, parent_answer)').eq('id', id).is('cancelled_at', null)))[0] ?? null
+    if (id) {
+      const [event = null] = await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since, parent_answer)').eq('id', id).is('cancelled_at', null))
+      // Only for a warning, so the form opens without it too.
+      const medical = event?.is_camp && me.on('camp_medical') ? (await supabase.rpc('camp_medical_states', { p_event: id })).data : null
+      return event && { ...event, medical: Boolean(medical?.some((m) => m.state !== 'empty')) }
+    }
     const starts_at = nextSaturday()
     return { ...NEW, starts_at, ends_at: fromInputs(inputDate(starts_at), '20:00') }
   }, [id])
@@ -128,6 +133,7 @@ function Form({ first }) {
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
         <Field as="select" label={t('kind')} value={form.camp} onChange={setKind}><option value="event">{t('anEvent')}</option><option value="camp">{t('aCamp')}</option></Field>
+        {first.medical && !camp && <p className="note">{t('medicalNotCamp')}</p>}
         {both('title', { maxLength: 80 })}
         {both('venue', { maxLength: 120 })}
       </section>

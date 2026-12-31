@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
-import { addPhoto, clearLoose, deletePhoto, useLinks } from '../lib/album.js'
+import { addPhoto, clearLoose, deletePhoto, useNear, usePicture } from '../lib/album.js'
 import { begun, hasPlace, parentSays, useEvent } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
@@ -15,7 +15,8 @@ const FIRST = 24
 // Whoever had a place, with a parent's yes where one was needed. The database decides it the same way.
 const sees = (event, me) => me.on('camp_album') && event.opened_at && event.signup_until && begun(event)
   && (me.leadsCamp || (hasPlace(event.mine) && ['none', 'approved'].includes(parentSays(event))))
-const adds = (event, me) => me.leadsCamp && !event.cancelled_at && Date.parse(event.ends_at) > Date.now() - 60 * 864e5
+// Until 60 days after the end.
+export const takesPhotos = (event) => !event.cancelled_at && Date.parse(event.ends_at) > Date.now() - 60 * 864e5
 
 export function AlbumRow({ event }) {
   const { t, me } = useApp()
@@ -56,28 +57,23 @@ export default function Album({ id }) {
   const [adding, setAdding] = useState(false)
   const down = album.data?.filter((p) => p.hidden_at) ?? []
   const up = album.data?.filter((p) => !p.hidden_at) ?? []
-  const links = useLinks([...down, ...up.slice(0, shown)])
   if (event === null || (event && !sees(event, me))) return <Redirect to={event ? `/events/${id}` : '/'} replace />
-  const { link, failed } = links
   const error = rest.error ?? album.error
-  const grid = (list) => list.map((p, i) => (
-    <button key={p.id} type="button" aria-label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} onClick={() => setOpen(p.id)}>
-      {link(p) && <img src={link(p)} alt="" loading="lazy" onError={() => failed(p)} />}</button>
-  ))
+  const grid = (list) => list.map((p, i) => <Tile key={p.id} photo={p} label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} onOpen={() => setOpen(p.id)} />)
   return (
     <FormPage title={t('photosTitle')} sub={event && eventName(event, language)} back={`/events/${id}`}>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!event || !album.data ? error ? <LoadFailed again={() => { rest.reload(); album.reload() }} /> : <Loading /> : <>
           {error && <LoadFailed again={() => { rest.reload(); album.reload() }} />}
           <p className="muted">{t('albumKeep')}</p>
-          {adds(event, me) ? <button type="button" className="button main" onClick={() => setAdding(true)}><Icon name="plus" weight={2.3} />{t('albumAdd')}</button>
+          {me.leadsCamp && takesPhotos(event) ? <button type="button" className="button main" onClick={() => setAdding(true)}><Icon name="plus" weight={2.3} />{t('albumAdd')}</button>
             : me.leadsCamp && !event.cancelled_at && <p className="muted small">{t('albumClosed')}</p>}
           {down.length > 0 && <section className="rows" aria-labelledby="taken-down"><h2 id="taken-down">{t('albumDown')}</h2><p className="muted small">{t('albumDownHint')}</p><div className="album">{grid(down)}</div></section>}
           {up.length ? <section className="rows"><div className="album">{grid(up.slice(0, shown))}</div></section>
             : <section className="card"><strong>{t('albumEmpty')}</strong>{!me.leadsCamp && <span className="muted">{t('albumEmptyHint')}</span>}</section>}
           {up.length > shown && <button type="button" className="button" onClick={(e) => { const last = e.currentTarget.previousElementSibling.querySelector('.album').lastElementChild; showMore({ currentTarget: { previousElementSibling: last } }, () => setShown(shown + FIRST)) }}>{t('albumMore')}</button>}
           {adding && <Add event={event} reload={album.reload} onClose={() => setAdding(false)} />}
-          {open && <Viewer key={open} photo={album.data.find((p) => p.id === open)} list={[...down, ...up]} count={up.length} links={links} reload={album.reload}
+          {open && <Viewer key={open} photo={album.data.find((p) => p.id === open)} list={[...down, ...up]} count={up.length} reload={album.reload}
             onOpen={(p) => { setShown(Math.max(shown, up.indexOf(p) + 1)); setOpen(p.id) }} onClose={() => setOpen(null)} />}
         </>}
       </main>
@@ -85,7 +81,21 @@ export default function Album({ id }) {
   )
 }
 
-function Viewer({ photo, list, count, links: { link, failed, retry }, reload, onOpen, onClose }) {
+// Those off the screen are let go again, because a whole album would fill the phone's memory.
+function Tile({ photo, label, onOpen }) {
+  const box = useRef(null)
+  const { src, failed } = usePicture(photo, useNear(box))
+  return <button ref={box} type="button" aria-label={label} onClick={onOpen}>{src && <img src={src} alt="" onError={failed} />}</button>
+}
+
+function Big({ photo, alt }) {
+  const { t } = useApp()
+  const { src, failed, retry } = usePicture(photo)
+  if (src) return <img className="big-photo" src={src} alt={alt} onError={failed} />
+  return src === null ? <><Problem>{t('photoNoOpen')}</Problem><button type="button" className="button" onClick={retry}>{t('tryAgain')}</button></> : <Loading />
+}
+
+function Viewer({ photo, list, count, reload, onOpen, onClose }) {
   const { t, me } = useApp()
   const [asking, setAsking] = useState('')
   const act = useAction(async (what) => {
@@ -96,7 +106,6 @@ function Viewer({ photo, list, count, links: { link, failed, retry }, reload, on
   }, (error) => (error.hint === 'enough' ? t('photoEnough') : ''))
   // Taken down by someone else while it was open.
   if (!photo) return <Dialog title={t('photosTitle')} onClose={onClose}><p>{t('photoNoOpen')}</p></Dialog>
-  const url = link(photo)
   // Those taken down come first, and are counted on their own.
   const at = list.indexOf(photo)
   const hidden = list.length - count
@@ -113,7 +122,7 @@ function Viewer({ photo, list, count, links: { link, failed, retry }, reload, on
   const to = (step, words) => <button type="button" className="button" disabled={!list[at + step]} onClick={() => onOpen(list[at + step])}>{t(words)}</button>
   return (
     <Dialog key="see" title={t(photo.hidden_at ? 'albumDown' : 'photosTitle')} onClose={onClose}>
-      {url ? <img className="big-photo" src={url} alt={t('albumPhoto', place)} onError={() => failed(photo)} /> : url === null ? <><Problem>{t('photoNoOpen')}</Problem><button type="button" className="button" onClick={() => retry(photo)}>{t('tryAgain')}</button></> : <Loading />}
+      <Big photo={photo} alt={t('albumPhoto', place)} />
       <p className="muted small">{t('albumPhoto', place)}</p>
       <div className="two">{to(-1, 'photoBefore')}{to(1, 'photoAfter')}</div>
       <Problem>{act.problem}</Problem>
@@ -138,6 +147,7 @@ function Add({ event, reload, onClose }) {
   const [left, setLeft] = useState([])
   const [total, setTotal] = useState(0)
   const [bad, setBad] = useState(0)
+  const [asking, setAsking] = useState(false)
   const add = useAction(async (items) => {
     let rest = items
     try {
@@ -156,8 +166,17 @@ function Add({ event, reload, onClose }) {
   }
   const done = total > 0 && !left.length
   useEffect(() => { if (done && !bad) onClose() }, [done, bad])
+  // It goes on adding while it asks.
+  if (asking && left.length > 0) {
+    return (
+      <Dialog key="ask" title={t('albumStop')} onClose={() => setAsking(false)}>
+        <p>{t('albumStopSure', { n: left.length })}</p>
+        <button type="button" className="button coral" onClick={onClose}>{t('albumStop')}</button>
+      </Dialog>
+    )
+  }
   return (
-    <Dialog title={t('albumAdd')} onClose={onClose}>
+    <Dialog key="add" title={t('albumAdd')} onClose={() => (left.length ? setAsking(true) : onClose())}>
       {!out ? error ? <LoadFailed again={again} /> : <Loading /> : <>
         {out.length ? <><strong>{t('albumLeaveOut')}</strong><p>{t('albumLeaveOutHint')}</p><ul className="names">{out.map((p) => <li key={p.id}>{p.name}</li>)}</ul></> : <p>{t('albumAllYes')}</p>}
         {add.busy && left.length > 0 && <p role="status"><strong>{t('albumAdding', { n: total - left.length + 1, total })}</strong><br /><span className="muted small">{t('albumStay')}</span></p>}

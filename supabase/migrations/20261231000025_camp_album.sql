@@ -70,8 +70,11 @@ create policy "see photos of an event you were at" on public.camp_photos for sel
 -- The app makes each photo smaller before it sends it.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('camp-photos', 'camp-photos', false, 2097152, array['image/jpeg']);
+-- Only while signed in. A link to a file would open for anyone who has it, for years, even once the photo is taken down.
+-- Camp leaders also need to list and clear away files.
 create policy "open photos of an event you were at" on storage.objects for select to authenticated
-  using (bucket_id = 'camp-photos' and (((select private.leads_camp()) and (select private.can_use_album())) or private.opens_camp_photo(name)));
+  using (bucket_id = 'camp-photos' and case when (select private.leads_camp()) and (select private.can_use_album()) then storage.operation() not like '%sign%'
+    else storage.allow_only_operation('object.get_authenticated') and private.opens_camp_photo(name) end);
 -- Only a plain upload. A link to upload with later would skip these rules.
 create policy "camp leaders add photos" on storage.objects for insert to authenticated
   with check (bucket_id = 'camp-photos' and storage.allow_only_operation('object.upload') and private.may_add_camp_photo(name));

@@ -8,6 +8,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { takesPhotos } from './Album.jsx'
 import { eventName } from './Events.jsx'
 import { FormPage } from './FormPage.jsx'
 import { medicalOpen, TheirMedical } from './Medical.jsx'
@@ -39,6 +40,8 @@ export default function EventPeople({ id }) {
   if (event === null) return <Redirect to="/events" replace />
   const chosen = people.data?.find((p) => p.id === open)
   const food = people.data?.filter((p) => p.food && !p.waiting_since) ?? []
+  // Someone paused is passed over, so they are not counted in anyone's turn.
+  const inLine = people.data?.filter((p) => p.waiting_since && p.active).map((p) => p.id) ?? []
   const error = rest.error ?? people.error
   const reload = () => Promise.all([rest.reload(), people.reload(), medical.reload()])
   return (
@@ -51,9 +54,9 @@ export default function EventPeople({ id }) {
           {GROUPS.map((key) => [key, people.data.filter((p) => group(p, event) === key)]).filter(([, list]) => list.length).map(([key, list]) => (
             <section key={key} className="rows" aria-labelledby={key}>
               <div className="heading"><h2 id={key}>{t(`group_${key}`)}</h2><strong>{list.length}</strong></div>
-              {list.map((p, i) => (
+              {list.map((p) => (
                 <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p.id)}><Face person={p} size={42} />
-                  <span><strong>{p.name}</strong><span className="muted small">{[key === 'line' && t('inLine', { nth: nth(i + 1, language) }), p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), key === 'waiting' && linkSaid(p, t, language), p.medical && t('medicalIs', { state: t(`medical_${p.medical}`) })].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
+                  <span><strong>{p.name}</strong><span className="muted small">{[inLine.includes(p.id) && t('inLine', { nth: nth(inLine.indexOf(p.id) + 1, language) }), p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), key === 'waiting' && linkSaid(p, t, language), p.medical && t('medicalIs', { state: t(`medical_${p.medical}`) })].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
               ))}
             </section>
           ))}
@@ -61,14 +64,14 @@ export default function EventPeople({ id }) {
             <h2>{t('foodList')}</h2>
             <section className="card"><dl className="facts">{food.map((p) => <div key={p.id}><dt>{p.name}</dt><dd>{p.food}</dd></div>)}</dl></section>
           </>}
-          {chosen && <Person key={chosen.id} event={event} person={chosen} reload={reload} onClose={() => setOpen(null)} />}
+          {chosen && <Person key={chosen.id} event={event} person={chosen} first={chosen.id === inLine[0]} reload={reload} onClose={() => setOpen(null)} />}
         </>}
       </main>
     </FormPage>
   )
 }
 
-function Person({ event, person, reload, onClose }) {
+function Person({ event, person, first, reload, onClose }) {
   const { t, language, me } = useApp()
   const [removing, setRemoving] = useState(false)
   const waiting = Boolean(person.waiting_since)
@@ -98,27 +101,27 @@ function Person({ event, person, reload, onClose }) {
         {me.on('camp_album') && !waiting && <div><dt>{t('photosShort')}</dt><dd>{t(person.photo_ok ? 'photosYes' : person.photo_ok === false ? 'photosNo' : 'photosNotAsked')}</dd></div>}
         {person.medical && <div><dt>{t('medicalShort')}</dt><dd>{t(`medical_${person.medical}`)}</dd></div>}
       </dl>
-      {waiting && <NextPlace event={event} person={person} reload={reload} />}
+      {waiting && <NextPlace event={event} person={person} first={first} reload={reload} />}
       {person.medical && person.medical !== 'empty' && <TheirMedical event={event} person={person} />}
       {!waiting && parentWords && person.id !== me.id && !event.cancelled_at && <Parent event={event} person={person} reload={reload} />}
       {!waiting && (event.fee_sen || person.receipt || person.paid_at) && <Payment event={event} person={person} reload={reload} day={day} />}
-      {me.on('camp_album') && person.photo_ok && <PhotosNo event={event} person={person} reload={reload} />}
+      {me.on('camp_album') && (person.photo_ok ? <PhotosNo event={event} person={person} reload={reload} />
+        : person.parent === 'approved' && person.id !== me.id && takesPhotos(event) && <PhotoLink event={event} person={person} reload={reload} />)}
       {(person.parent !== 'declined' || me.isDeveloper) && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('removeFromEvent')}</button>}
     </Dialog>
   )
 }
 
 // Out of turn. It never makes a place: that is done by changing how many there are.
-function NextPlace({ event, person, reload }) {
+function NextPlace({ event, person, first, reload }) {
   const { t, me } = useApp()
   const give = useAction(async () => {
     try { await ask(supabase.rpc('give_place', { p_event: event.id, p_person: person.id })) } finally { await reload() }
   })
   if (begun(event) || event.cancelled_at) return null
   if (person.id === me.id) return <p className="muted small">{t('ownPlace')}</p>
-  const first = event.event_signups.every((s) => !s.waiting_since || s.waiting_since >= person.waiting_since)
   return <>
-    <p className="muted small">{t(first ? 'firstInLine' : 'givePlaceHint')}</p>
+    <p className="muted small">{t(!person.active ? 'passedOver' : first ? 'firstInLine' : 'givePlaceHint')}</p>
     {!first && person.active && <button type="button" className="button yes" disabled={give.busy} onClick={give.run}>{t('givePlace')}</button>}
     <Problem>{give.problem}</Problem>
   </>
@@ -139,20 +142,32 @@ function PhotosNo({ event, person, reload }) {
 
 // Asks the parent with a one-time link, or once they have answered, opens a plain chat.
 function Parent({ event, person, reload }) {
-  const { t, language, me } = useApp()
+  const { t, me } = useApp()
+  const phone = person.parent_phone
+  if (person.parent === 'approved') return phone && <a className="button green" href={whatsApp(phone)} target="_blank" rel="noreferrer"><Icon name="chat" />{t('messageParent')}</a>
+  if (begun(event) || !event.opened_at || (person.parent === 'declined' && !me.isDeveloper)) return null
+  return <OneTimeLink event={event} person={person} reload={reload} rpc="create_event_link" message="eventParentMessage" send={person.parent === 'declined' ? 'askAgain' : 'sendToParent'} />
+}
+
+// For a parent who has said yes to going, but not to photos. It asks nothing else, and works for as long as photos can be added.
+function PhotoLink(of) {
+  const { t } = useApp()
+  return <div className="divided"><strong>{t('photosAskParent')}</strong><OneTimeLink {...of} rpc="create_photo_link" message="photosParentMessage" send="sendToParent" /></div>
+}
+
+function OneTimeLink({ event, person, reload, rpc, message: words, send }) {
+  const { t, language } = useApp()
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
   const make = useAction(async () => {
-    const token = await ask(supabase.rpc('create_event_link', { p_event: event.id, p_person: person.id }))
+    const token = await ask(supabase.rpc(rpc, { p_event: event.id, p_person: person.id }))
     // After the # so the key in the link is never sent to the web host or its logs.
     setLink(`${location.origin}/parent/event#${token}`)
     setCopied(false)
     await reload()
-  }, (error) => (error.hint === 'full' ? t('askAgainFull') : ''))
+  }, (error) => (error.hint === 'full' ? t('askAgainFull') : error.hint === 'adult' ? t('photosGrownUp') : ''))
   const phone = person.parent_phone
-  if (person.parent === 'approved') return phone && <a className="button green" href={whatsApp(phone)} target="_blank" rel="noreferrer"><Icon name="chat" />{t('messageParent')}</a>
-  if (begun(event) || !event.opened_at || (person.parent === 'declined' && !me.isDeveloper)) return null
-  const message = t('eventParentMessage', { name: person.name, event: event.title, event_zh: event.title_zh || event.title, link,
+  const message = t(words, { name: person.name, event: event.title, event_zh: event.title_zh || event.title, link,
     dates: dateRange(event.starts_at, event.ends_at, 'en'), dates_zh: dateRange(event.starts_at, event.ends_at, 'zh-Hans'), venue: event.venue, venue_zh: event.venue_zh || event.venue })
   return (
     <div className="rows">
@@ -161,8 +176,8 @@ function Parent({ event, person, reload }) {
         {phone && <a className="button green" target="_blank" rel="noreferrer" href={whatsApp(phone, message)}><Icon name="chat" />{t('openWhatsApp')}</a>}
         <button type="button" className="button" lang={language} onClick={async () => { await navigator.clipboard.writeText(message); setCopied(true) }}>{t(copied ? 'copied' : 'copyMessage')}</button>
       </> : <>
-        {person.parent !== 'declined' && <LinkMade made={linkOf(person)} />}
-        <button type="button" className={`button ${person.link_works ? '' : 'yes'}`} disabled={make.busy} onClick={make.run}>{t(person.parent === 'declined' ? 'askAgain' : person.link_works ? 'newLink' : 'sendToParent')}</button>
+        {send !== 'askAgain' && <LinkMade made={linkOf(person)} />}
+        <button type="button" className={`button ${person.link_works ? '' : 'yes'}`} disabled={make.busy} onClick={make.run}>{t(person.link_works && send !== 'askAgain' ? 'newLink' : send)}</button>
         <p className="muted small">{t('newLinkHint')}</p>
       </>}
       <Problem>{make.problem}</Problem>

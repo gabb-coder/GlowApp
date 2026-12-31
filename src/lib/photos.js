@@ -65,6 +65,14 @@ export async function savePhoto(me, file) {
   await clearPhotos(me.id, name)
 }
 
+// A picture as an address of its own, the only kind the site's rules allow for one that is not from a server.
+export const asAddress = (file) => new Promise((go, fail) => {
+  const reader = new FileReader()
+  reader.onload = () => go(reader.result)
+  reader.onerror = fail
+  reader.readAsDataURL(file)
+})
+
 const load = (src) => new Promise((go, fail) => {
   const image = new Image()
   image.onload = () => go(image)
@@ -85,12 +93,7 @@ function draw(image, [x, y, w, h], width, height) {
 
 // Opens the file and makes it no longer than 1600 on either side. Throws if it is not a picture this phone can open.
 async function smaller(file) {
-  const image = await load(await new Promise((go, fail) => {
-    const reader = new FileReader()
-    reader.onload = () => go(reader.result)
-    reader.onerror = fail
-    reader.readAsDataURL(file)
-  }))
+  const image = await load(await asAddress(file))
   const { naturalWidth: w, naturalHeight: h } = image
   const scale = Math.min(1, 1600 / Math.max(w, h))
   return draw(image, [0, 0, w, h], Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))

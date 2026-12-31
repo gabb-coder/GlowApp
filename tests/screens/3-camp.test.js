@@ -47,6 +47,7 @@ describe('Places and the waiting list', () => {
     await page.getByRole('link', { name: /Glow Generation 2027 Full. Join the waiting list/ }).click()
     await press(page, 'Join the waiting list')
     await see(page, 'Until then you have nothing to pay')
+    expect(await page.getByText('your parent is not asked').count()).toBe(0) // he is an adult
     await inDialog(page, 'Join the waiting list')
     await see(page, "You're on the waiting list")
     await see(page, '1st in line')
@@ -81,10 +82,28 @@ describe('Places and the waiting list', () => {
     const leader = await phone('esther', `/events/${camp}/edit`)
     await leader.getByLabel('Number of places').fill('1')
     await see(leader, '2 people have a place already. Nobody loses theirs.')
+    const teen = await phone('ivy', `/events/${camp}`)
+    await see(teen, 'and your parent is not asked')
     const begun = await putEvent(sql, { places: 1, days: -1 })
     await putSignup(sql, begun, id('hannah')); await putSignup(sql, begun, id('rachel'))
     await see(await phone('rachel', `/events/${begun}`), 'No place came free this time')
   })
+})
+
+test('someone paused is passed over in line, and the leader is told so', async () => {
+  const camp = await putEvent(sql, { places: 1 })
+  for (const who of ['joel', 'hannah', 'rachel']) await putSignup(sql, camp, id(who))
+  await sql(`update profiles set status = 'paused' where id = $1`, [id('hannah')])
+  try {
+    const leader = await phone('esther', `/events/${camp}/people`)
+    await leader.getByRole('button', { name: /hannah.*Paused/ }).click()
+    await see(leader, 'Paused, so they are passed over for now.')
+    expect(await leader.getByText('First in line').count()).toBe(0)
+    await press(leader, 'Close')
+    await leader.getByRole('button', { name: /rachel 1st in line/ }).click()
+    await see(leader, 'First in line. They get the next free place.')
+    await see(await phone('rachel', `/events/${camp}`), '1st in line')
+  } finally { await sql(`update profiles set status = 'active' where id = $1`, [id('hannah')]) }
 })
 
 describe('Medical details', () => {
@@ -154,6 +173,39 @@ describe('Medical details', () => {
     await see(page, 'This list opens on the day the camp starts')
   })
 
+  test('someone who wrote only medicines is never listed as having nothing', async () => {
+    const camp = await putEvent(sql, { days: -1 })
+    for (const who of ['joel', 'hannah', 'rachel']) { await putSignup(sql, camp, id(who)); await putMedical(sql, camp, id(who), who === 'rachel' ? '' : 'Asthma') }
+    await sql(`update camp_medical set conditions = '', medicines = 'Insulin' where event_id = $1 and person_id = $2`, [camp, id('joel')])
+    await sql(`update camp_medical set medicines = 'Inhaler' where event_id = $1 and person_id = $2`, [camp, id('hannah')])
+    const page = await phone('esther', `/events/${camp}/contacts`)
+    await press(page, 'Show the list')
+    const card = (name) => page.locator('section.card', { has: page.getByRole('heading', { name }) })
+    await card('joel').getByText('Nothing written here').waitFor()
+    await card('joel').getByText('Takes medicines. To see which, open their medical details under Sign-ups.').waitFor()
+    await card('hannah').getByText('Asthma').waitFor()
+    await card('hannah').getByText('Takes medicines').waitFor()
+    await card('rachel').getByText('Nothing to tell').waitFor()
+    expect(await card('rachel').getByText('Takes medicines').count()).toBe(0)
+    for (const text of ['Insulin', 'Inhaler']) expect(await page.getByText(text).count()).toBe(0)
+    expect(await page.getByText('None', { exact: true }).count()).toBe(0)
+  })
+
+  test('a leader is warned before a camp becomes something else and the details go', async () => {
+    const camp = await putEvent(sql)
+    await putSignup(sql, camp, id('joel'))
+    const page = await phone('esther', `/events/${camp}/edit`)
+    await page.getByLabel('What is it?').selectOption('event')
+    expect(await page.getByText('Medical details are only for camps').count()).toBe(0)
+    await putMedical(sql, camp, id('joel'))
+    await page.getByLabel('What is it?').selectOption('camp')
+    await page.reload()
+    await page.getByLabel('What is it?').selectOption('event')
+    await see(page, 'the ones people have filled in are deleted')
+    await press(page, 'Save')
+    await stored('select 1 from camp_medical where event_id = $1', [camp], [])
+  })
+
   test('a parent is told, and answers about photos on its own', async () => {
     const camp = await putEvent(sql)
     await putSignup(sql, camp, id('ivy')); await putMedical(sql, camp, id('ivy'))
@@ -173,8 +225,25 @@ describe('Medical details', () => {
     const leader = await phone('esther', `/events/${camp}/people`)
     await leader.getByRole('button', { name: /ivy/ }).click()
     await press(leader, 'Take back the yes to photos')
-    await see(leader, 'No yes yet')
+    await see(leader, "Hasn't said yes yet")
     await stored('select photo_ok from event_signups where event_id = $1', [camp], [{ photo_ok: null }])
+    // And asks again, about photos only.
+    await leader.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } })
+    await see(leader, 'Ask the parent about photos')
+    await press(leader, 'Send to parent')
+    await press(leader, 'Copy the message')
+    const message = await leader.evaluate(() => window.copied)
+    expect(message).toContain('Can ivy be in them?')
+    const again = await phone(null, `/parent/event#${message.split('#').at(-1)}`)
+    await see(again, 'Can ivy be in photos in the album for Glow Generation 2027?')
+    await see(again, "You've already said yes to ivy going.")
+    expect(await again.getByRole('button', { name: 'No, not this time' }).count()).toBe(0)
+    await press(again, "Yes, that's fine")
+    await see(again, "We've kept your answer")
+    await stored('select parent_answer, parent_name, photo_ok from event_signups where event_id = $1', [camp], [{ parent_answer: true, parent_name: 'Mrs Tan', photo_ok: true }])
+    await see(await phone('gabriel', '/console'), "ivy's parent said yes to photos, Glow Generation 2027")
+    await again.reload()
+    await see(again, 'It may have been used')
   })
 })
 
@@ -188,7 +257,7 @@ describe('The album', () => {
     await stored('select photo_ok from event_signups where event_id = $1 and person_id = $2', [camp, id('joel')], [{ photo_ok: true }])
 
     const leader = await phone('esther', `/events/${camp}`)
-    await leader.getByRole('link', { name: /Photos From the people who were there/ }).click()
+    await leader.getByRole('link', { name: /Photos For the people who were there/ }).click()
     await press(leader, 'Add photos')
     const names = leader.getByRole('dialog').getByRole('listitem')
     await names.first().waitFor()
@@ -200,7 +269,7 @@ describe('The album', () => {
     const [file] = await sql(`select metadata->>'mimetype' as type from storage.objects where bucket_id = 'camp-photos' and name like $1 limit 1`, [`${camp}/%`])
     expect(file.type).toBe('image/jpeg')
 
-    await joel.getByRole('link', { name: /Photos From/ }).click()
+    await joel.getByRole('link', { name: /Photos For/ }).click()
     await see(joel, "Please don't share these outside Glow Gen.")
     expect(await joel.getByRole('button', { name: 'Add photos' }).count()).toBe(0)
     await joel.getByRole('button', { name: 'Photo 1 of 2' }).click()
@@ -236,17 +305,72 @@ describe('The album', () => {
     page.problems.length = 0
   })
 
+  test('closing while photos are still being added asks first', async () => {
+    const camp = await putEvent(sql, { days: -1 })
+    const page = await phone('esther', `/events/${camp}/album`)
+    await press(page, 'Add photos')
+    await page.getByRole('button', { name: 'Choose photos' }).waitFor()
+    let go
+    const wait = new Promise((done) => { go = done })
+    await page.route('**/rpc/add_camp_photo', async (route) => { await wait; await route.continue() })
+    const files = ['1.png', '2.png', '3.png'].map(picture)
+    await page.locator('input[type=file]').setInputFiles(files)
+    await see(page, 'Adding 1 of 3')
+    for (const close of [() => press(page, 'Close'), () => page.keyboard.press('Escape')]) {
+      await close()
+      await see(page, 'Not added yet: 3.')
+      await press(page, 'Close')
+      await see(page, 'Adding 1 of 3')
+    }
+    // It goes on behind the question, and closes by itself once all are in.
+    await press(page, 'Close')
+    go()
+    await page.getByRole('button', { name: 'Photo 3 of 3' }).waitFor()
+    expect(await page.getByRole('dialog').count()).toBe(0)
+    // Said yes to, it stops.
+    await press(page, 'Add photos')
+    await page.getByRole('button', { name: 'Choose photos' }).waitFor()
+    await page.route('**/rpc/add_camp_photo', async (route) => { await new Promise((done) => setTimeout(done, 500)); await route.continue() })
+    await page.locator('input[type=file]').setInputFiles(files)
+    await see(page, 'Adding 1 of 3')
+    await press(page, 'Close')
+    await inDialog(page, 'Stop adding photos')
+    await page.getByRole('button', { name: 'Photo 4 of 4' }).waitFor()
+    await page.waitForTimeout(700)
+    expect(await sql('select 1 from camp_photos where event_id = $1', [camp])).toHaveLength(4)
+  })
+
+  test('only the pictures near the screen are kept, and one taken down is gone when the page is looked at again', async () => {
+    const camp = await putEvent(sql, { days: -1 })
+    await putSignup(sql, camp, id('joel'))
+    const all = []
+    for (let i = 0; i < 48; i++) all.push(await putPhoto(camp))
+    const page = await phone('joel', `/events/${camp}/album`)
+    const tile = (n) => page.getByRole('button', { name: `Photo ${n} of 48`, exact: true }).locator('img')
+    await tile(1).waitFor()
+    expect(await tile(1).evaluate((img) => [img.src.slice(0, 11), img.naturalWidth > 0])).toEqual(['data:image/', true])
+    await press(page, 'Show more photos')
+    expect(await page.locator('.album img').count()).toBeLessThan(40)
+    await page.getByRole('button', { name: 'Photo 48 of 48' }).scrollIntoViewIfNeeded()
+    await tile(48).waitFor()
+    await expect.poll(() => tile(1).count()).toBe(0)
+    await ok(as('esther').rpc('take_down_camp_photo', { p_photo: all[47] }))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.getByRole('button', { name: 'Photo 47 of 47' }).waitFor()
+    expect(await page.locator('.album button').count()).toBe(47)
+  }, 40000)
+
   test('nobody else reaches it, and switched off nothing of these parts shows', async () => {
     const camp = await putEvent(sql, { days: -1 })
     await putSignup(sql, camp, id('joel')); await putPhoto(camp)
     const other = await phone('rachel', `/events/${camp}/album`)
     await other.getByRole('heading', { name: 'Glow Generation 2027' }).waitFor()
-    expect(await other.getByText('From the people who were there').count()).toBe(0)
+    expect(await other.getByText('For the people who were there').count()).toBe(0)
     await switched(false, ['camp_medical', 'camp_album'])
     try {
       const page = await phone('joel', `/events/${camp}`)
       await see(page, 'Your sign-up')
-      for (const text of ['Medical details', 'Photos of you', 'From the people who were there']) expect(await page.getByText(text).count(), text).toBe(0)
+      for (const text of ['Medical details', 'Photos of you', 'For the people who were there']) expect(await page.getByText(text).count(), text).toBe(0)
       await page.goto(`${app}/events/${camp}/album`)
       await see(page, 'Your week')
     } finally { await switched(true) }
@@ -282,6 +406,9 @@ test('it all fits a small phone, in either language, with nothing too small to t
       for (const path of ['medical', 'album']) { await joel.goto(`${app}/events/${on}/${path}`); await joel.locator('main button').first().waitFor(); await fits(joel) }
       const ivy = await phone('ivy', `/events/${ahead}`, small)
       await ivy.locator('.sheet .card').first().waitFor(); await fits(ivy)
+      await sql('update event_signups set parent_answer = true, parent_answered_at = now() where event_id = $1 and person_id = $2', [ahead, id('ivy')])
+      const parent = await phone(null, `/parent/event#${await ok(as('esther').rpc('create_photo_link', { p_event: ahead, p_person: id('ivy') }))}`, { ...small, locale: language === 'en' ? 'en-GB' : 'zh-CN' })
+      await parent.locator('main button').nth(1).waitFor(); await fits(parent)
       const leader = await phone('esther', `/events/${on}/contacts`, small)
       await leader.locator('main .button.main').click()
       await leader.getByText('Mother').or(leader.getByText(long).first()).first().waitFor(); await fits(leader)
@@ -295,4 +422,4 @@ test('it all fits a small phone, in either language, with nothing too small to t
       await closePhones()
     }
   } finally { await sql(`update profiles set language = 'en'`); await sql(`update profiles set name = 'hannah' where id = $1`, [id('hannah')]) }
-})
+}, 40000)

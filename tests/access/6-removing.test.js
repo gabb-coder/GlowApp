@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { joinWith } from './guess.js'
 import { putAnswers, putQuiz } from './mark2.js'
-import { putEvent, putMedical, putSignup } from './events.js'
+import { putEvent, putMedical, putSignup, together } from './events.js'
 import { putPrayer } from './prayers.js'
 import { putWeeks } from './weeks.js'
 import { giveParts, putService } from './worship.js'
@@ -159,6 +159,27 @@ describe('what goes with them', () => {
     await sql(`delete from follow_up_notes where note = 'By them'`)
     await sql('delete from prayer_requests where id = $1', [other])
     await sql('delete from cell_meetings where id = $1', [meeting])
+  })
+
+  test('their place at a camp goes to the first in line, also when others change it at that moment', async () => {
+    const camp = await putEvent(sql, { places: 1 })
+    const inPlace = async () => (await sql('select person_id from event_signups where event_id = $1 and waiting_since is null', [camp])).map((s) => s.person_id)
+    const them = await someone()
+    for (const person of [them.id, id('joel'), id('hannah')]) await putSignup(sql, camp, person)
+    expect(await inPlace()).toEqual([them.id])
+    await ok(remove('mei', them.id))
+    expect(await inPlace()).toEqual([id('joel')])
+    // Signing up on their own phone while they are being removed: both go through or are refused, and neither gets stuck.
+    for (const first of [true, false]) {
+      const late = await someone()
+      const both = [() => late.client.from('event_signups').insert({ event_id: camp }), () => remove('mei', late.id)]
+      const all = await together(sql, world.db, camp, ...(first ? both : both.reverse()))
+      expect(all.map((r) => r.error?.code)).not.toContain('40P01')
+      expect((first ? all[1] : all[0]).error).toBeNull()
+      expect(await exists(late.id)).toBe(0)
+    }
+    expect(await inPlace()).toEqual([id('joel')])
+    await sql('delete from events where id = $1', [camp])
   })
 
   test('their place on a roster is left empty, and nobody is still asked to take it', async () => {
