@@ -22,7 +22,7 @@ export function usePicture(photo, wanted = true, list) {
   const [seen, setSeen] = useState(list)
   if (seen !== list) {
     setSeen(list)
-    if (src === null) setTries(tries + 1)
+    if (src === null) { setSrc(undefined); setTries(tries + 1) }
   }
   return { src, failed: () => setSrc(null), retry: () => setTries(tries + 1) }
 }

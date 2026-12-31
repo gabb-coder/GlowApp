@@ -110,6 +110,8 @@ describe('Birthdays', () => {
 
   test('someone paused while it is open is told they are, not that it is gone', async () => {
     await put('joel', today)
+    // Pausing takes back what they said about coming.
+    const said = await sql('select meeting_id, answer from meeting_replies where person_id = $1', [id('joel')])
     const page = await phone('joel', '/settings')
     await press(page, 'My birthday')
     await page.getByRole('button', { name: 'Remove my birthday' }).waitFor()
@@ -118,7 +120,10 @@ describe('Birthdays', () => {
       await press(page, 'Remove my birthday')
       await see(page, 'Your account is paused')
       await stored('select 1 as n from birthdays where person_id = $1', [id('joel')], [{ n: 1 }])
-    } finally { await sql(`update profiles set status = 'active' where id = $1`, [id('joel')]) }
+    } finally {
+      await sql(`update profiles set status = 'active' where id = $1`, [id('joel')])
+      for (const r of said) await sql('insert into meeting_replies (meeting_id, person_id, answer) values ($1, $2, $3) on conflict do nothing', [r.meeting_id, id('joel'), r.answer])
+    }
   })
 
   test('a birthday that could not be saved says so, and nothing picked is lost', async () => {
