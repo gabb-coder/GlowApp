@@ -203,7 +203,7 @@ function Change({ entry, people, cellName }) {
   const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.actor_id ? t('someone') : t('bySetup'))
   let key = entry.action
   if (key === 'feature_switched') key += d.on ? '_on' : '_off'
-  if (['moved_cell', 'code_made', 'code_stopped'].includes(key) && !entry.cell_id) key += '_none'
+  if (['moved_cell', 'code_made', 'code_stopped', 'news_changed', 'news_removed', 'plan_made', 'plan_ended'].includes(key) && !entry.cell_id) key += '_none'
   const area = d.area === 'cell' ? cellName(entry.cell_id) : t(`area_${d.area}`)
   return (
     <li>

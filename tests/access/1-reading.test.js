@@ -10,6 +10,10 @@ const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals'
   'events', 'event_signups', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers', 'birthdays']
 // The rest of these two cannot be read at all, by anyone.
 const COLUMNS = { prayer_requests: 'id', prayers: 'request_id' }
+  'events', 'event_signups', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers',
+  'announcements', 'sermons', 'sermon_notes', 'reading_plans', 'reading_plan_days', 'plan_reads']
+// The rest of these cannot be read at all, by anyone.
+const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', announcements: 'id' }
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -114,7 +118,7 @@ describe('outside the tables', () => {
       expect(await sql(`select tablename from pg_stats where schemaname = 'public'`)).toEqual([])
       for (const who of ['stranger', 'sam', 'olive']) {
         const guess = async (table, column, about) => (await as(who).from(table).select('*', { count: 'planned', head: true }).eq(column, id(about))).count
-        for (const [table, column] of [['verse_reads', 'person_id'], ['activity_log', 'person_id'], ['activity_log', 'actor_id'], ['prayers', 'person_id']]) {
+        for (const [table, column] of [['verse_reads', 'person_id'], ['activity_log', 'person_id'], ['activity_log', 'actor_id'], ['prayers', 'person_id'], ['sermon_notes', 'person_id'], ['plan_reads', 'person_id']]) {
           expect(await guess(table, column, 'joel'), `${who} ${table} ${column}`).toBe(await guess(table, column, 'hannah'))
         }
       }
@@ -133,11 +137,11 @@ describe('outside the tables', () => {
     expect(await callable('anon')).toEqual(['answer_event_link', 'answer_parent_link', 'free_unjoined_email', 'read_event_link', 'read_parent_link', 'read_password_link', 'use_password_link'])
     expect(await callable('authenticated')).toEqual(['answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'change_my_name', 'change_my_password',
       'change_my_picture', 'change_parent_phone', 'check_payment', 'choose_notices', 'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link',
-      'download_backup', 'event_people', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'join_with_invite', 'move_to_cell', 'my_notices',
-      'my_quizzes', 'my_verse_days', 'note_guess', 'note_look', 'open_quiz', 'parent_links', 'prayer_wall', 'quiz_results', 'read_event_link', 'read_parent_link',
-      'read_password_link', 'remove_person', 'remove_photo', 'save_attendance', 'save_phone', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level',
-      'set_paused', 'set_worship_parts', 'stop_invite_code', 'take_leader_area', 'test_notice', 'use_my_photo', 'use_password_link', 'who_asked', 'who_could_swap',
-      'worship_people', 'worship_schedule'])
+      'download_backup', 'end_reading_plan', 'event_people', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'join_with_invite', 'make_reading_plan',
+      'move_to_cell', 'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_guess', 'note_look', 'open_quiz', 'parent_links', 'prayer_wall',
+      'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance', 'save_phone', 'save_quiz_question',
+      'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code', 'take_leader_area', 'test_notice', 'use_my_photo',
+      'use_password_link', 'who_asked', 'who_could_swap', 'worship_people', 'worship_schedule'])
   })
   test('set-up helpers cannot be called from the app', async () => {
     await expectRefused(as('nobody').rpc('set_level', { p_person: id('joel'), p_level: 'leader' }))

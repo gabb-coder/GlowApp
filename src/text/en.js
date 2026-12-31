@@ -439,8 +439,42 @@ export default {
   privacyAskTitle: 'Your choices', privacyAsk: 'You or your parent can ask your cell leader to see, correct or remove what we keep. A developer can also remove you from Glow Gen. That deletes your account and what we keep about you. Only the list of changes made in the app keeps your name, and only developers see it.',
 
   // Announcements
+  newsPost: 'Post an announcement', newsSeeAll: 'See all', newsFrom: 'from {name}',
+  newsNone: 'Nothing right now', newsNoneHint: 'New announcements show here and on Home.',
+  newsEarlier: 'Earlier', newsEarlierHint: 'Only people who can post here still see these.',
+  newsShows: 'Shows until {date}', newsShowed: 'Showed until {date}',
+  newsRemoveTitle: 'Take down this announcement?', newsRemoveSure: "Everyone stops seeing it, and it can't be brought back.",
+  newsChange: 'Change announcement', newsWho: 'Who is it for?', newsSeenCell: "People in this cell, its leaders and the app's developers can see it.", newsSeenAll: 'Everyone in Glow Gen can see it.',
+  newsTitle: 'Title', newsWords: 'What do you want to say?', newsWordsHint: 'A web address that starts with https:// can be tapped. Leave out private things about people.',
+  newsLast: 'Last day it shows', newsLastHint: 'Up to 60 days from today.', newsTell: "The app doesn't send messages. If it can't wait, tell people on WhatsApp too.", newsGo: 'Post it',
+  newsNeedWords: 'Write a title and a few words first.', newsBadDay: 'Choose a last day from today up to 60 days from now.',
+  log_news_changed: "Changed {person}'s announcement, {cell}", log_news_changed_none: "Changed {person}'s announcement for everyone",
+  log_news_removed: "Took down {person}'s announcement, {cell}", log_news_removed_none: "Took down {person}'s announcement for everyone",
+
   // Sermon notes
+  sermonWriteFirst: 'Write a message', sermonNone: 'No messages yet', sermonNoneHint: 'The next one shows here once it is published.',
+  sermonNew: 'New message', sermonChange: 'Change this message', sermonDraft: 'Draft', sermonDraftHint: "A draft. Only people who write sermon notes and the app's developers can see it.",
+  sermonNoted: 'You wrote notes', sermonUnsent: 'Your notes are not saved yet', sermonNoOutline: 'No outline for this one.',
+  sermonMine: 'Your notes', sermonMineHint: 'Only you can read these. Leaders and developers have no way to see them in the app.',
+  sermonSaved: 'Saved', sermonEmpty: 'Saves as you type.', sermonNotSaved: "Not saved yet. Your words are kept on this phone, and the app keeps trying while this page is open.", sermonTooLong: 'Not saved. Notes can have up to {n} characters, so make them shorter.',
+  sermonTitle: 'Title of the message', sermonSpeaker: 'Speaker', sermonOutline: 'Outline', sermonOutlineHint: 'One point on each line. Start a line with "- " to put it under the point above.',
+  sermonPublish: 'Publish', sermonKeepDraft: 'Save as a draft', sermonPublishHint: "Once it is published, everyone in Glow Gen can read it. You can still correct it, but it can't go back to a draft.",
+  sermonNeeds: 'Fill in the title and the date.', sermonDelete: 'Delete this message', sermonDeleteSure: "Delete this message? This can't be undone.",
+  sermonHasNotes: "Someone has written notes on this message, so it can't be deleted. You can still correct it.",
+  log_sermon_published: 'Published the sermon notes, {date}', log_sermon_changed: 'Changed the sermon notes, {date}', log_sermon_deleted: 'Deleted the sermon notes, {date}',
+
   // Reading plan
+  planStart: 'Start a plan', planStarts: 'Starts {date}', planFar: '{n} of {total} days read', planDates: '{from} to {to}',
+  planNone: 'No plan right now', planNoneHint: 'When your leader starts one, each day shows here and on Home.', planOthers: 'Plans of other cells',
+  planToday: 'Today, day {n} of {total}', planPast: 'Earlier days', planLater: '{n} days to come', planLaterOne: '1 day to come', planOtherReaders: '{n} others have read it',
+  planRead: "I've read {passage}", planNotSaved: 'That could not be saved. The plan may have ended.',
+  planEnd: 'End this plan', planEndTitle: 'End this plan early?', planEndSure: "Everyone stops seeing it, with the days they marked. It can't be started again.",
+  planTaken: 'There is a plan already', planTakenHint: 'Each cell has one plan at a time. End it first, or wait for its last day.',
+  planReady: 'Ready to use', planDays: '{book} in {n} days', planOneDay: '{book} in 1 day', planFrom: 'First chapter', planEach: 'Chapters a day', planFirstDay: 'First day',
+  planList: 'What to read, {n} days', planListOne: 'What to read, 1 day', planStops: 'A plan has {n} days at most, so it stops at {passage}.', planFixed: "Check the list first. A plan can't be changed once it starts, only ended.",
+  planGo: 'Start this plan', planNeedsTitle: 'Give the plan a title first.', planBadDay: 'Choose a first day from today up to 60 days from now.',
+  log_plan_made: 'Started a reading plan, {cell}', log_plan_made_none: 'Started a reading plan for everyone', log_plan_ended: 'Ended a reading plan, {cell}', log_plan_ended_none: 'Ended the reading plan for everyone',
+
   // Attendance trends
   seeTrends: 'How many come, week by week', percentCame: '{n}% came', lastMeetings: 'Over the last {n} meetings.', fourBefore: 'In the 4 before, {n}%.',
   cameShort: 'Came', onTheList: 'On the list', countCame: '{n} of {total} came', chartOf: 'Chart of {n} meetings, from {from} to {to}', seeNumbers: 'See the numbers', showFewer: 'Show fewer',

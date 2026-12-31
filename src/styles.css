@@ -525,10 +525,52 @@ summary.label { cursor: pointer; padding: 12px 0; }
 }
 
 /* Announcements */
+.see-all { margin: -10px -4px; padding: 12px 4px; }
+.news-card { gap: 4px; line-height: 1.35; overflow-wrap: anywhere; }
+.news-card strong { font-size: 17px; }
+.few { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.news { gap: 10px; }
+.news h2 { overflow-wrap: anywhere; }
+.news .written { font-size: 16px; line-height: 1.45; }
+.written a { color: var(--blue-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Sermon notes */
+.tile.sermon-tile { background: var(--sun); }
+/* Alone on its line, it fills it. */
+.sermon-tile:nth-child(odd):is(:last-child, :has(+ .across)) { grid-column: 1 / -1; }
+.sermon-tile span span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sermon-line > span:nth-child(2) { overflow-wrap: anywhere; }
+.sermon-line > span:nth-child(2) > span { display: block; }
+.noted { color: var(--green-ink); font-weight: 600; }
+.form-top:has(+ .sermon) h1 { overflow-wrap: anywhere; }
+.sermon-by { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.outline, .outline ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.outline ul { margin-top: 6px; gap: 5px; color: var(--muted-blue); }
+.saved { color: var(--sun-ink); font-weight: 600; }
 
 /* Reading plan */
+.tile.plan-tile { background: var(--blue); flex-wrap: wrap; }
+.plan-tile > a { flex: 1; min-width: 0; min-height: 62px; display: flex; align-items: center; gap: 11px; }
+.plan-tile > a > span { min-width: 0; overflow-wrap: anywhere; }
+:is(.plan-tile, .plan-days li) > .problem { flex: 1 1 100%; }
+.done-tick { width: 48px; height: 48px; flex: none; border: 2px solid var(--field); border-radius: 50%; background: #fff; color: var(--field); display: flex; align-items: center; justify-content: center; }
+.done-tick[aria-pressed='true'] { border-color: var(--green-ink); background: var(--green-ink); color: #fff; }
+.how-far { display: flex; align-items: center; gap: 12px; }
+.how-far > span:first-child { flex: 1; height: 10px; border-radius: 5px; background: #e5e9f6; overflow: hidden; }
+.how-far i { display: block; height: 100%; border-radius: 5px; background: #f0a33c; }
+.plan-today { gap: 6px; }
+.plan-today .serif { font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
+.plan-today .button { margin-top: 8px; }
+.plan-end { align-self: center; min-height: 44px; }
+.plan-days { gap: 6px; padding: 4px 16px; }
+.plan-days:not([open]) { gap: 0; }
+.plan-days summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; }
+.plan-days summary::-webkit-details-marker { display: none; }
+.plan-days summary::after { content: ''; width: 9px; height: 9px; margin: -5px 6px 0 0; border: solid var(--muted); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+.plan-days[open] summary::after { margin-top: 5px; transform: rotate(225deg); }
+.plan-days ol { list-style: none; padding: 0; gap: 0; }
+.plan-days li { min-height: 60px; padding: 7px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; line-height: 1.35; }
+.plan-days li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 
 /* Attendance trends */
 .lately { display: flex; flex-direction: column; line-height: 1.35; }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { forgetHere, refresh } from './push.js'
 import { ask, hasSavedSession, supabase } from './supabase.js'
+import { clearOtherNotes } from './notes.js'
 import en from '../text/en.js'
 import zh from '../text/zh.js'
 
@@ -103,6 +104,7 @@ export function AppProvider({ children }) {
     }
   }, [userId, saveLanguage])
 
+  useEffect(() => { if (userId) clearOtherNotes(userId) }, [userId])
   useEffect(() => {
     picked.current = null
     setMe(undefined)

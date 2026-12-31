@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { AppProvider, useApp } from './lib/app.jsx'
+import { canPost } from './lib/news.js'
 import { Loading, LoadFailed, Screen } from './ui.jsx'
 import { mayLeave } from './screens/FormPage.jsx'
 import Join, { forgetForm } from './screens/Join.jsx'
@@ -28,6 +29,9 @@ import Attendance from './screens/Attendance.jsx'
 import FollowUp from './screens/FollowUp.jsx'
 import Trends from './screens/Trends.jsx'
 import Prayer from './screens/Prayer.jsx'
+import News, { NewsForm } from './screens/News.jsx'
+import Sermons, { Sermon, SermonForm } from './screens/Sermons.jsx'
+import Plan, { NewPlan } from './screens/Plan.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -91,6 +95,15 @@ function Inside() {
       {me.leadsCamp && <Route path="/events/:id/edit">{({ id }) => <EventForm id={id} />}</Route>}
       {me.leadsCamp && <Route path="/events/:id/people">{({ id }) => <EventPeople id={id} />}</Route>}
       {me.on('events_and_camp') && <Route path="/events/:id">{({ id }) => <Event id={id} />}</Route>}
+      {me.on('announcements') && <Route path="/news" component={News} />}
+      {canPost(me) && <Route path="/news/new"><NewsForm /></Route>}
+      {canPost(me) && <Route path="/news/:id/edit">{({ id }) => <NewsForm key={id} id={id} />}</Route>}
+      {me.on('sermon_notes') && <Route path="/sermons" component={Sermons} />}
+      {me.writesSermons && <Route path="/sermons/new"><SermonForm /></Route>}
+      {me.writesSermons && <Route path="/sermons/:id/edit">{({ id }) => <SermonForm key={id} id={id} />}</Route>}
+      {me.on('sermon_notes') && <Route path="/sermons/:id">{({ id }) => <Sermon key={id} id={id} />}</Route>}
+      {me.on('reading_plan') && <Route path="/plan" component={Plan} />}
+      {me.on('reading_plan') && <Route path="/plan/new" component={NewPlan} />}
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>

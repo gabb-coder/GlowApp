@@ -12,6 +12,9 @@ import { QuizTile } from './Quizzes.jsx'
 import { EventTiles } from './Events.jsx'
 import { PrayerTile } from './Prayer.jsx'
 import { NoticesOffer } from './Notices.jsx'
+import { NewsCards } from './News.jsx'
+import { SermonTile } from './Sermons.jsx'
+import { PlanTiles } from './Plan.jsx'
 import { ToDo } from './ToDo.jsx'
 import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
@@ -29,6 +32,7 @@ export default function Home() {
       </header>
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
+        {me.on('announcements') && <NewsCards />}
         {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
         {me.on('notifications') && <NoticesOffer />}
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
@@ -95,7 +99,7 @@ function CellTile() {
 // Side by side, in the order of the design: cell, quiz, prayer wall, events.
 function Tiles({ children }) {
   const { me } = useApp()
-  const more = <>{me.on('prayer_wall') && <PrayerTile />}{me.on('events_and_camp') && <EventTiles />}</>
+  const more = <>{me.on('prayer_wall') && <PrayerTile />}{me.on('sermon_notes') && <SermonTile />}{me.on('events_and_camp') && <EventTiles />}{me.on('reading_plan') && <PlanTiles />}</>
   return me.on('quiz') ? <QuizNow after={more}>{children}</QuizNow> : <div className="tiles">{children}{more}</div>
 }
 
