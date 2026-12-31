@@ -1,5 +1,5 @@
 // Backups: only the owner downloads one, what is private stays out, and what was lost comes back.
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { lock, unlock } from '../../src/lib/backup.js'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
 
@@ -8,6 +8,11 @@ const download = async (password = world.password) => {
   return ok(as('gabriel').rpc('download_backup', { p_password: password }))
 }
 
+// Other files change passwords and use up guesses.
+beforeAll(async () => {
+  await sql(`update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 4)) where id = $2`, [world.password, id('gabriel')])
+  await sql('delete from private.guesses')
+})
 const counts = async () => Object.fromEntries((await sql(`select name, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from %s', tbl), false, true, '')))[1]::text::int n from private.backed_up()`)).map((r) => [r.name, r.n]))
 afterAll(() => sql('delete from private.backups'))
 

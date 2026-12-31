@@ -135,7 +135,7 @@ describe('outside the tables', () => {
     expect(await callable('authenticated')).toEqual(['add_camp_photo', 'answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'camp_contacts',
       'camp_medical_of', 'camp_medical_states', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone', 'check_payment', 'choose_notices',
       'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link', 'delete_camp_photo', 'download_backup', 'end_reading_plan', 'event_people',
-      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'move_to_cell',
+      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'mark_under_18', 'move_to_cell',
       'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_contacts_look', 'note_guess', 'note_look', 'note_medical_look', 'open_quiz', 'parent_links',
       'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance',
       'save_camp_medical', 'save_phone', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_photo_ok', 'set_worship_parts',
