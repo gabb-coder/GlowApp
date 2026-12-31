@@ -529,6 +529,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .news { gap: 10px; }
 .news h2 { overflow-wrap: anywhere; }
 .news .written { font-size: 16px; line-height: 1.45; }
+.news-cut { margin-top: 10px; overflow-wrap: anywhere; }
 .written a { color: var(--blue-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Sermon notes */
@@ -544,6 +545,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .outline, .outline ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .outline ul { margin-top: 6px; gap: 5px; color: var(--muted-blue); }
 .saved { color: var(--sun-ink); font-weight: 600; }
+.left-over { max-height: 40vh; overflow: auto; padding: 12px 14px; border-radius: 16px; background: #fff; }
 
 /* Reading plan */
 .tile.plan-tile { background: var(--blue); flex-wrap: wrap; }

@@ -1,7 +1,7 @@
 // The Bible reading plan: who makes one, who reads it, and that nobody can find out who has read.
 // It runs before the files that pause people and open accounts, and leaves everything as it was.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
-import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
+import { as, expectRefused, id, inside, ok, rows, sql, world } from './world.js'
 import { books } from '../../src/text/books.js'
 import { putPlan, putRead } from './news.js'
 
@@ -120,6 +120,53 @@ describe('making and ending one', () => {
     await sql('update reading_plans set starts_on = starts_on - 9, ends_on = ends_on - 9 where cell_id = $1', [Lantern])
     await ok(make('rachel', Lantern))
   })
+  test('a second try of the same form that says something else replaces the first, while nobody has read', async () => {
+    const again = { p_id: crypto.randomUUID() }
+    const before = (await logged()).length
+    await ok(make('rachel', Lantern, again))
+    for (const more of [{ p_title: 'Another' }, { p_title_zh: '另一个' }, { p_starts_on: await day(1) }, { p_days: JOHN.slice(0, 2) }]) {
+      await ok(make('rachel', Lantern, { ...again, ...more }))
+      const [plan, ...none] = await plans('joel')
+      expect(none).toEqual([])
+      expect(plan).toMatchObject({ id: again.p_id, title: more.p_title ?? 'John together', title_zh: more.p_title_zh ?? '一起读约翰福音', starts_on: more.p_starts_on ?? await day(0) })
+      expect(plan.days).toHaveLength(more.p_days?.length ?? 3)
+    }
+    // For another cell: it moves there, and only by someone who may start one in both.
+    await expectRefused(make('daniel', Cedar, again))
+    expect(await seen('joel', again.p_id)).toBeDefined()
+    await ok(make('mei', Cedar, again))
+    expect(await plans('joel')).toEqual([])
+    expect(await seen('olive', again.p_id)).toMatchObject({ title: 'John together' })
+    expect((await logged()).slice(before + 9)).toEqual([
+      { action: 'plan_ended', actor_id: id('mei'), cell_id: Lantern }, { action: 'plan_made', actor_id: id('mei'), cell_id: Cedar }])
+    // Where there is one already, both stay as they are.
+    await ok(make('rachel', Lantern))
+    expect((await make('mei', Lantern, again)).error).toMatchObject({ code: '22023', hint: 'taken' })
+    expect(await seen('olive', again.p_id)).toBeDefined()
+    // Two tries at once for different cells.
+    await clear()
+    const both = await Promise.all([make('mei', Cedar, again), make('mei', Lantern, again)])
+    expect(both.map((r) => r.error)).toEqual([null, null])
+    expect(await sql('select 1 from reading_plans where id = $1', [again.p_id])).toHaveLength(1)
+  })
+  test('once someone has read, or after an hour, a different second try is refused and changes nothing', async () => {
+    const again = { p_id: crypto.randomUUID() }
+    await ok(make('rachel', Lantern, again))
+    await ok(read('joel', again.p_id, 1))
+    for (const [who, cell, more] of [['rachel', Lantern, { p_title: 'Another' }], ['mei', Cedar, {}]]) {
+      expect((await make(who, cell, { ...again, ...more })).error).toMatchObject({ code: '22023', hint: 'started' })
+    }
+    await ok(make('rachel', Lantern, again))
+    expect(await readers(again.p_id, 1)).toEqual(['joel'])
+    expect(await seen('joel', again.p_id)).toMatchObject({ title: 'John together' })
+    // Otherwise trying each day would tell a leader when the first person has read.
+    await sql('delete from plan_reads where plan_id = $1', [again.p_id])
+    await sql(`update reading_plans set created_at = now() - interval '61 minutes' where id = $1`, [again.p_id])
+    expect((await make('rachel', Lantern, { ...again, p_title: 'Another' })).error).toMatchObject({ code: '22023', hint: 'started' })
+    // The same again is still fine the next day.
+    await sql('update reading_plans set starts_on = starts_on - 1, ends_on = ends_on - 1 where id = $1', [again.p_id])
+    await ok(make('rachel', Lantern, { ...again, p_starts_on: await day(-1) }))
+  })
   test('only real chapters, 60 days at most, starting today or up to 60 days from now', async () => {
     const days = (n) => Array.from({ length: n }, () => ({ book: 'PSA', first: 1, last: 1 }))
     for (const [more, hint] of [[{ p_days: [] }, 'days'], [{ p_days: days(61) }, 'days'], [{ p_days: {} }, 'days'], [{ p_days: null }, 'days'], [{ p_starts_on: await day(-1) }, 'first_day'], [{ p_starts_on: await day(61) }, 'first_day'], [{ p_starts_on: null }, 'first_day']]) {
@@ -169,6 +216,22 @@ describe('marking a day', () => {
     for (let i = 0; i < 2; i++) await ok(as('joel').from('plan_reads').upsert({ plan_id: plan, n: 1 }, { ignoreDuplicates: true }))
     expect(await readers(plan, 1)).toEqual(['joel'])
   })
+  test('someone paused, or anyone but a developer while it is switched off, cannot take back a mark', async () => {
+    const plan = await putPlan(sql, null)
+    await putRead(sql, plan, 1, id('pat'), id('joel'), id('gabriel'))
+    const back = (who) => as(who).from('plan_reads').delete().eq('plan_id', plan)
+    await back('pat')
+    await inside('pat', 'delete from plan_reads')
+    expect(await readers(plan, 1)).toEqual(['gabriel', 'joel', 'pat'])
+    await switched(false)
+    try {
+      for (const who of ['joel', 'gabriel']) await back(who)
+      await inside('joel', 'delete from plan_reads')
+      expect(await readers(plan, 1)).toEqual(['joel', 'pat'])
+    } finally { await switched(true) }
+    await ok(back('joel'))
+    expect(await readers(plan, 1)).toEqual(['pat'])
+  })
   test("nobody marks for someone else, takes theirs back, or marks another cell's plan", async () => {
     const plan = await putPlan(sql, Lantern)
     await ok(read('joel', plan, 1))
@@ -211,11 +274,30 @@ describe('nobody can find out who has read', () => {
     expect(await others('mei', plan, 1)).toBe(4)
     expect(await others('joel', plan, 2)).toBe(null)
   })
-  test('people who left the cell or are paused are not counted', async () => {
+  test('pausing or moving someone changes no count, so it never shows whether they had read', async () => {
     const plan = await putPlan(sql, Lantern)
-    await putRead(sql, plan, 1, id('hannah'), id('rachel'), id('gabriel'), id('pat'), id('olive'))
-    expect(await others('joel', plan, 1)).toBe(3)
-    await sql('update profiles set cell_id = $2 where id = $1', [id('hannah'), Cedar])
-    try { expect(await others('joel', plan, 1)).toBe(null) } finally { await sql('update profiles set cell_id = $2 where id = $1', [id('hannah'), Lantern]) }
+    await putRead(sql, plan, 1, id('hannah'), id('rachel'), id('gabriel'))
+    // Hannah has read day 1 and not day 2. Either way the numbers stay as they were.
+    await putRead(sql, plan, 2, id('rachel'), id('gabriel'), id('pat'))
+    const counts = async () => [await others('joel', plan, 1), await others('joel', plan, 2), await others('mei', plan, 1)]
+    expect(await counts()).toEqual([3, 3, 3])
+    for (const change of [`status = 'paused'`, `cell_id = '${Cedar}'`]) {
+      await sql(`update profiles set ${change} where id = $1`, [id('hannah')])
+      try { expect(await counts(), change).toEqual([3, 3, 3]) } finally { await sql(`update profiles set status = 'active', cell_id = $2 where id = $1`, [id('hannah'), Lantern]) }
+    }
+  })
+  test('in a cell that has become small, marks of people who moved away do not give away the one who is left', async () => {
+    const plan = await putPlan(sql, Lantern)
+    await putRead(sql, plan, 1, id('hannah'), id('pat'), id('olive'))
+    expect(await others('gabriel', plan, 1)).toBe(3)
+    await sql('update profiles set cell_id = $2 where id = any($1)', [[id('hannah'), id('pat')], Cedar])
+    try {
+      // Only joel and rachel are left with gabriel, so the next to read would be one of two.
+      expect(await others('gabriel', plan, 1)).toBe(null)
+      await ok(read('joel', plan, 1))
+      expect(await others('gabriel', plan, 1)).toBe(null)
+      // Mei looks after it from outside, and there are three people for her.
+      expect(await others('mei', plan, 1)).toBe(4)
+    } finally { await sql('update profiles set cell_id = $2 where id = any($1)', [[id('hannah'), id('pat')], Lantern]) }
   })
 })

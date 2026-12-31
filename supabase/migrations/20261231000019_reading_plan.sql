@@ -118,9 +118,21 @@ create function public.make_reading_plan(p_id uuid, p_cell uuid, p_title text, p
 language plpgsql security definer set search_path = '' as $$
 declare
   days int := case when jsonb_typeof(p_days) = 'array' then jsonb_array_length(p_days) else 0 end;
+  old public.reading_plans;
 begin
   if not private.makes_plan_for(p_cell) then
     raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  -- The same id is a second try of the same form, after the answer to the first was lost. They wait for each other.
+  perform pg_advisory_xact_lock(hashtextextended('reading plan ' || p_id::text, 0));
+  select * into old from public.reading_plans where id = p_id;
+  if old.id is not null then
+    if not private.makes_plan_for(old.cell_id) then
+      raise exception 'Not allowed' using errcode = '42501';
+    end if;
+    if old.cell_id is not distinct from p_cell and old.title = btrim(p_title) and old.title_zh = coalesce(btrim(p_title_zh), '') and old.starts_on = p_starts_on
+        and p_days = (select jsonb_agg(jsonb_build_object('book', d.book, 'first', d.first_chapter, 'last', d.last_chapter) order by d.n)
+          from public.reading_plan_days d where d.plan_id = p_id) then return; end if;
   end if;
   if p_id is null or p_starts_on is null or p_starts_on not between private.today() and private.today() + 60 then
     raise exception 'Check the first day' using errcode = '22023', hint = 'first_day';
@@ -128,10 +140,18 @@ begin
   if days not between 1 and 60 then
     raise exception 'Check the days' using errcode = '22023', hint = 'days';
   end if;
+  if old.id is not null then
+    -- Something was corrected in between, so it takes the place of the first, unless someone has read. Only within the hour:
+    -- otherwise a leader could find out when the first person has read by trying again.
+    perform 1 from public.reading_plan_days where plan_id = p_id for update;
+    if old.created_at < now() - interval '1 hour' or exists (select 1 from public.plan_reads where plan_id = p_id) then
+      raise exception 'It has started' using errcode = '22023', hint = 'started';
+    end if;
+    delete from public.reading_plans where id = p_id;
+    if old.ended_at is null then perform private.log('plan_ended', null, old.cell_id); end if;
+  end if;
   -- One at a time for each cell, so two leaders cannot both start one.
   perform pg_advisory_xact_lock(hashtextextended('reading plan ' || coalesce(p_cell::text, 'everyone'), 0));
-  -- A second try after the answer to the first was lost.
-  if exists (select 1 from public.reading_plans where id = p_id and cell_id is not distinct from p_cell) then return; end if;
   if exists (select 1 from public.reading_plans
       where cell_id is not distinct from p_cell and ended_at is null and ends_on >= private.today()) then
     raise exception 'There is a plan already' using errcode = '22023', hint = 'taken';
@@ -163,7 +183,9 @@ end $$;
 ------------------------------------------------------------------------------
 -- Every plan that is up, with its days. mine: it is for you. makes: you may end it.
 -- others: how many other people have read that day, and only from three up. Yourself is left out, so marking and
--- taking back your own day never shows that there were two.
+-- taking back your own day never shows that there were two. Every mark counts, also of someone who is paused or has moved
+-- away: a number that changed with them would show that they had read. But with fewer than three other people in a cell now,
+-- nothing shows, whatever they marked: a number that grew would point to one of the two.
 create function public.my_reading_plans() returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object('today', private.today(), 'plans', coalesce((
@@ -172,16 +194,16 @@ language sql stable security definer set search_path = '' as $$
         'days', (
           select json_agg(json_build_object('n', d.n, 'book', d.book, 'first', d.first_chapter, 'last', d.last_chapter,
               'read', exists (select 1 from public.plan_reads r where r.plan_id = p.id and r.n = d.n and r.person_id = auth.uid()),
-              'others', case when o.count >= 3 then o.count end) order by d.n)
+              'others', case when a.enough and o.count >= 3 then o.count end) order by d.n)
           from public.reading_plan_days d cross join lateral (
-            select count(*)::int as count from public.plan_reads r join public.profiles f on f.id = r.person_id
-            where r.plan_id = p.id and r.n = d.n and r.person_id <> auth.uid() and f.status = 'active'
-              and (p.cell_id is null or f.cell_id = p.cell_id or exists (
-                select 1 from public.leader_areas a where a.person_id = f.id and f.level = 'leader' and a.area = 'cell' and a.cell_id = p.cell_id))) o
+            select count(*)::int as count from public.plan_reads r where r.plan_id = p.id and r.n = d.n and r.person_id <> auth.uid()) o
           where d.plan_id = p.id))
       -- Your cell's own plan first, then the one for everyone, then those of other cells.
       order by private.reads_with(p.cell_id) desc, p.cell_id is null, c.name, p.starts_on)
-    from public.reading_plans p left join public.cells c on c.id = p.cell_id
+    from public.reading_plans p left join public.cells c on c.id = p.cell_id cross join lateral (
+      select count(*) >= 3 as enough from public.profiles f where f.id <> auth.uid() and f.status <> 'waiting_for_parent'
+        and (p.cell_id is null or f.cell_id = p.cell_id or exists (
+          select 1 from public.leader_areas l where l.person_id = f.id and f.level = 'leader' and l.area = 'cell' and l.cell_id = p.cell_id))) a
     where private.plan_is_up(p) and private.sees_plan(p.id)), '[]'::json))
 $$;
 

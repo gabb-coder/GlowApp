@@ -1,7 +1,7 @@
 // Sermon notes: who writes a message, who reads it, and that your own notes are yours alone.
 // It runs before the files that pause people and open accounts, and leaves everything as it was.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
-import { as, expectRefused, id, ok, rows, sql } from './world.js'
+import { as, expectRefused, id, inside, ok, rows, sql } from './world.js'
 import { putSermon } from './news.js'
 
 const LOCKED_OUT = ['nobody', 'stranger', 'sam', 'pat']
@@ -60,6 +60,17 @@ describe('messages', () => {
       await ok(sermons(who).delete().eq('id', mine))
       expect(await row(mine)).toBeUndefined()
     }
+  })
+  test('not once they are only a member, whatever areas they still have', async () => {
+    const draft = await putSermon(sql, { published: false })
+    await sql(`update profiles set level = 'member' where id = $1`, [id('esther')])
+    try {
+      await expectRefused(sermons('esther').insert(NEW))
+      expect(await sees('esther', draft)).toBe(false)
+      for (const call of [sermons('esther').update({ title: 'Changed' }), sermons('esther').delete()]) expect(await ok(call.eq('id', draft).select('id'))).toEqual([])
+    } finally { await sql(`update profiles set level = 'leader' where id = $1`, [id('esther')]) }
+    expect(await row(draft)).toMatchObject({ title: 'Built on the rock' })
+    await ok(sermons('esther').insert(NEW))
   })
   test('a published one never becomes a draft again, and can be corrected', async () => {
     const sermon = await putSermon(sql)
@@ -122,6 +133,23 @@ describe('your own notes', () => {
     expect(await written(sermon)).toEqual([{ name: 'joel', body: 'Two' }])
     await ok(notes('joel').delete().eq('sermon_id', sermon))
     expect(await written(sermon)).toEqual([])
+  })
+  test('stay as they are while you are paused, or while it is switched off', async () => {
+    const sermon = await putSermon(sql)
+    for (const who of ['pat', 'joel']) await sql('insert into sermon_notes (person_id, sermon_id, body) values ($1, $2, $3)', [id(who), sermon, 'Mine'])
+    const both = [{ name: 'joel', body: 'Mine' }, { name: 'pat', body: 'Mine' }]
+    const change = async (who) => {
+      await inside(who, `update sermon_notes set body = 'Changed'; delete from sermon_notes`)
+      await notes(who).update({ body: 'Changed' }).eq('sermon_id', sermon)
+      await notes(who).delete().eq('sermon_id', sermon)
+    }
+    await change('pat')
+    expect(await written(sermon)).toEqual(both)
+    await switched(false)
+    try { await change('joel') } finally { await switched(true) }
+    expect(await written(sermon)).toEqual(both)
+    await change('joel')
+    expect(await written(sermon)).toEqual([both[1]])
   })
   test('are only for a published message, and people with an open account', async () => {
     const [draft, open] = [await putSermon(sql, { published: false }), await putSermon(sql)]
