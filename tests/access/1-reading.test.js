@@ -19,6 +19,13 @@ test('every table is covered here', async () => {
 })
 
 describe.each(TABLES)('%s', (table) => {
+  test('nobody can read the hidden columns, which show what was saved together', async () => {
+    for (const who of ['joel', 'gabriel', 'nobody']) for (const column of ['xmin', 'xmax', 'cmin', 'cmax', 'ctid', 'tableoid']) {
+      expect((await as(who).from(table).select(column)).error?.code, `${who} ${column}`).toBe('42501')
+      // Nor guess at them.
+      if (column === 'xmax') expect((await as(who).from(table).select(COLUMNS[table] ?? '*').eq(column, 0)).error?.code, `${who} by ${column}`).toBe('42501')
+    }
+  })
   test('a developer sees rows', async () => expect(await rows('gabriel', table, COLUMNS[table])).not.toEqual([]))
   test('someone not signed in gets nothing', async () => expect(await rows('nobody', table, COLUMNS[table])).toEqual([]))
   test('someone who signed in without an invite code gets nothing', async () =>
