@@ -56,7 +56,7 @@ There are three private file stores. The first is `chord-sheets`, for PDFs and p
 
 The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, and never more than ten that no sign-up uses. A receipt in use cannot be replaced or deleted.
 
-The third is `photos`, for people's own pictures: JPEG only, up to half a megabyte, because the app shrinks each one first. Everyone with an open account has a folder of their own, and nobody else can add to it. A photo opens only for someone the app shows that person to: whoever can read their profile, or finds them on a sent roster, a swap, a camp list, an attendance list, the youth pastor's list or a named prayer request. Knowing the file's name is not enough. The one in use cannot be replaced or deleted, and never more than five others can wait there.
+The third is `photos`, for people's own pictures: JPEG only, up to half a megabyte, because the app shrinks each one first. Everyone with an open account has a folder of their own, and nobody else can add to it. A photo opens only for someone the app shows that person to: whoever can read their profile, worship leaders, who choose from everyone, or someone who finds them on a sent roster, a swap, a camp list, an attendance list, the youth pastor's list or a named prayer request. Knowing the file's name is not enough. The one in use cannot be replaced or deleted, and never more than five others can wait there.
 
 None of the three gives out links to upload with later, because those skip the rules.
 
@@ -176,7 +176,7 @@ None of the three gives out links to upload with later, because those skip the r
 
 ## What the app may ask the database to do
 
-Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
+Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`, `remove_photo`.
 
 A cell's leader or a developer: `parent_links`, `create_parent_link`, `change_parent_phone`, `attendance_people`, `save_attendance`.
 
@@ -190,7 +190,7 @@ A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_ro
 
 A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `use_my_photo`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
 
 Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`.
 

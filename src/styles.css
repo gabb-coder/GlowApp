@@ -413,9 +413,10 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px; justify-items: center; }
 .pictures button { padding: 4px; border: 3px solid transparent; border-radius: 50%; background: none; }
 .pictures button[aria-pressed='true'] { border-color: #f0a33c; }
-.place-photo { position: relative; align-self: center; overflow: hidden; border-radius: 50%; background: var(--quiet); cursor: grab; touch-action: none; }
+.place-photo { position: relative; align-self: center; overflow: hidden; border-radius: 50%; background: var(--quiet); cursor: grab; touch-action: none; -webkit-touch-callout: none; }
 .place-photo:active { cursor: grabbing; }
-.place-photo img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
+/* Touches land on the circle, so holding still does not open the phone's own menu for pictures. */
+.place-photo img { position: absolute; max-width: none; pointer-events: none; }
 .zoom { display: flex; align-items: center; gap: 14px; }
 .zoom input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
 .zoom input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--field); }

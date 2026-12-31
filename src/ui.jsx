@@ -234,8 +234,9 @@ export function Dialog({ title, onClose, children }) {
     if (!box.open) box.showModal()
     return () => box.close()
   }, [])
+  // Leaving the phone's file chooser is a cancel too, and must not close this.
   return (
-    <dialog ref={ref} aria-labelledby={id} onInput={() => { typed.current = true }} onCancel={(e) => { e.preventDefault(); onClose() }}
+    <dialog ref={ref} aria-labelledby={id} onInput={() => { typed.current = true }} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose() }}
       // A tap beside it closes it, unless that would throw away something typed.
       onClick={(e) => e.target === ref.current && !typed.current && onClose()}>
       <div className="inside">

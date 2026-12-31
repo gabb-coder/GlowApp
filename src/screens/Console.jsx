@@ -309,7 +309,8 @@ function PhotoDown({ person, refresh }) {
   const { t } = useApp()
   const take = useAction(async () => {
     await run('remove_photo', { p_person: person.id })
-    await clearPhotos(person.id)
+    // Until the file is gone the button stays, so they can try again.
+    if (!await clearPhotos(person.id)) throw new Error('offline')
     await refresh()
   })
   return (

@@ -29,8 +29,8 @@ language sql stable security definer set search_path = '' as $$
         where w.person_id = auth.uid() and not w.refused and r.person_id = p.id and r.coming = false
           and s.sent_at is not null and s.cancelled_at is null and s.starts_at > now())
       -- Someone who could take yours.
-      or exists (select 1 from public.worship_roster r join public.worship_parts a on a.part = r.part
-        where r.person_id = auth.uid() and a.person_id = p.id and private.needs_swap(r.service_id, r.part))))
+      or exists (select 1 from public.worship_roster r cross join lateral public.who_could_swap(r.service_id, r.part) w
+        where r.person_id = auth.uid() and r.coming = false and w.id = p.id)))
     or (private.leads_camp() and exists (select 1 from public.event_signups where person_id = p.id))
     -- Someone who came to a cell you lead, and has moved since.
     or exists (select 1 from public.attendance a join public.cell_meetings m on m.id = a.meeting_id

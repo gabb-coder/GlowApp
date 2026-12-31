@@ -108,6 +108,11 @@ describe('who opens a photo', () => {
       expect(await opens('joel', olives)).toBe(false)
       await giveParts(sql, id('olive'), ['keyboard'])
       await expectOpens(olives, [...CEDAR, 'joel', 'gabriel', 'mei'])
+      // Not if she is away that day, because her photo would give that away.
+      await sql('insert into worship_away select $1, day from worship_services where id = $2', [id('olive'), service.id])
+      expect(await opens('joel', olives)).toBe(false)
+      expect((await store('joel').list('')).data.map((f) => f.name)).not.toContain(id('olive'))
+      await sql('delete from worship_away where person_id = $1', [id('olive')])
       await sql('update worship_services set cancelled_at = now() where id = $1', [service.id])
       await expectOpens(olives, [...CEDAR, 'gabriel', 'mei'])
     } finally {

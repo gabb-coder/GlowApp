@@ -514,8 +514,9 @@ describe('Settings', () => {
     await file.setInputFiles(await fromPhone(page))
     const circle = page.getByRole('group', { name: 'Drag the photo to move it' })
     await circle.waitFor()
-    // A tap beside the box does not throw it away.
+    // A tap beside the box does not throw it away, and nor does leaving the phone's file chooser.
     await page.mouse.click(5, 5)
+    await file.evaluate((input) => input.dispatchEvent(new Event('cancel', { bubbles: true })))
     // Dragged right down, the top of the photo is in the circle and no gap shows above it.
     const box = await circle.boundingBox()
     await page.mouse.move(box.x + 120, box.y + 20)
@@ -547,11 +548,14 @@ describe('Settings', () => {
     await shown(mate, photo).waitFor()
     expect(await shown(mate, photo).evaluate((img) => img.complete && img.naturalWidth)).toBe(320)
 
-    // Another photo takes its place, and the old file goes.
+    // Another photo takes its place, and the old file goes. While it is being sent, no other can be chosen.
+    await page.route('**/storage/v1/object/photos/**', async (route) => { await new Promise((go) => setTimeout(go, 700)); await route.continue() })
     await press(page, 'Change picture')
     await page.getByRole('button', { name: 'Choose another photo' }).waitFor()
     await page.locator('input[type=file]').setInputFiles(await fromPhone(page))
     await press(page, 'Use this photo')
+    await see(page, 'Saving')
+    expect(await page.getByRole('button', { name: 'Choose another photo' }).isDisabled()).toBe(true)
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     const [{ photo: second }] = await sql('select photo from profiles where id = $1', [id('esther')])
     expect(second).not.toBe(photo)
@@ -570,6 +574,9 @@ describe('Settings', () => {
   })
 
   test('a photo that will not load leaves the drawing, and choosing a drawing deletes the photo', async () => {
+    // Open before the photo was added, so it does not know about it.
+    const old = await phone('ivy', '/settings')
+    await see(old, 'Change picture')
     const page = await phone('ivy', '/settings')
     await press(page, 'Change picture')
     await page.locator('input[type=file]').setInputFiles(await fromPhone(page))
@@ -583,8 +590,11 @@ describe('Settings', () => {
     other.problems.length = 0
     await press(page, 'Change picture')
     expect(await page.locator('.pictures [aria-pressed=true]').count()).toBe(0)
-    await press(page, 'Picture 3')
+    await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await press(old, 'Change picture')
+    await press(old, 'Picture 3')
+    await old.getByRole('dialog').waitFor({ state: 'detached' })
     await expect.poll(photos).toEqual([])
     await stored('select avatar, photo from profiles where id = $1', [id('ivy')], [{ avatar: 3, photo: null }])
   })

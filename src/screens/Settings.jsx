@@ -95,17 +95,23 @@ function Picture({ onClose }) {
   const choose = useAction(async (avatar) => {
     await ask(supabase.rpc('change_my_picture', { p_avatar: avatar }))
     if (await reloadMe() === false) throw new Error('offline')
-    if (me.photo) await clearPhotos(me.id)
+    // Always: another phone may have added a photo this one has not heard of.
+    await clearPhotos(me.id)
     onClose()
   })
   const open = useAction(async (file) => {
     try { setPhoto(await openPhoto(file)) } catch { open.setProblem(t('badPhoto')) }
   })
+  const save = useAction(async (circle) => {
+    await savePhoto(me, await cutPhoto(photo, circle))
+    if (await reloadMe() === false) throw new Error('offline')
+    onClose()
+  })
   return (
     <Dialog title={t('changePicture')} onClose={onClose}>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { const [file] = e.target.files; e.target.value = ''; if (file) open.run(file) }} />
-      {photo && <PlacePhoto key={photo.src} photo={photo} onClose={onClose} />}
-      <button type="button" className={photo ? 'button' : 'button main'} disabled={open.busy || choose.busy} onClick={() => input.current.click()}>
+      {photo && <PlacePhoto key={photo.src} photo={photo} save={save} busy={save.busy || open.busy} />}
+      <button type="button" className={photo ? 'button' : 'button main'} disabled={open.busy || choose.busy || save.busy} onClick={() => input.current.click()}>
         <Icon name="upload" />{t(open.busy ? 'opening' : photo || me.photo ? 'otherPhoto' : 'ownPhoto')}
       </button>
       <Problem>{open.problem}</Problem>
@@ -125,8 +131,8 @@ function Picture({ onClose }) {
 
 // Drag the photo, or use the arrow keys, until the face sits in the circle.
 const CIRCLE = 240
-function PlacePhoto({ photo, onClose }) {
-  const { t, me, reloadMe } = useApp()
+function PlacePhoto({ photo, save, busy }) {
+  const { t } = useApp()
   const { naturalWidth: w, naturalHeight: h } = photo
   const [at, setAt] = useState({ x: w / 2, y: h / 2, zoom: 1 })
   const box = useRef(null)
@@ -141,11 +147,6 @@ function PlacePhoto({ photo, onClose }) {
   })
   const move = (dx, dy) => put((now) => ({ x: now.x - dx / scale, y: now.y - dy / scale }))
   useEffect(() => { box.current.focus() }, [])
-  const save = useAction(async () => {
-    await savePhoto(me, await cutPhoto(photo, { x: at.x, y: at.y, side }))
-    if (await reloadMe() === false) throw new Error('offline')
-    onClose()
-  })
   const arrows = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }
   return (
     <>
@@ -164,7 +165,7 @@ function PlacePhoto({ photo, onClose }) {
         <input type="range" min="1" max="4" step=".05" value={at.zoom} onChange={(e) => { const zoom = Number(e.target.value); put(() => ({ zoom })) }} />
       </label>
       <Problem>{save.problem}</Problem>
-      <button type="button" className="button main" disabled={save.busy} onClick={save.run}>{t(save.busy ? 'saving' : 'savePhoto')}</button>
+      <button type="button" className="button main" disabled={busy} onClick={() => save.run({ x: at.x, y: at.y, side })}>{t(save.busy ? 'saving' : 'savePhoto')}</button>
     </>
   )
 }

@@ -32,7 +32,8 @@ function linkFor(name) {
 
 // The link to show, null for the drawn picture, or undefined while it is being asked for.
 export function usePhoto(name) {
-  const [found, setFound] = useState({})
+  // Kept from the start, so a photo already showing stays when its link gets old.
+  const [found, setFound] = useState(() => ({ name, url: known(name) }))
   const url = !name ? null : found.name === name ? found.url : known(name)
   useEffect(() => {
     if (url !== undefined) return
@@ -43,13 +44,15 @@ export function usePhoto(name) {
   return [url, () => setFound({ name, url: null })]
 }
 
-// Clears away the files in someone's folder that are not their picture. If it fails, the next change clears them.
+// Clears away the files in someone's folder that are not their picture. False if it failed: the next change clears them,
+// and until then only that person and developers can open them.
 export async function clearPhotos(person, keep) {
   try {
     const files = await ask(store().list(person))
     const old = files.map((f) => `${person}/${f.name}`).filter((name) => name !== keep)
     if (old.length) await ask(store().remove(old))
-  } catch { /* Nobody else can open them. */ }
+    return true
+  } catch { return false }
 }
 
 export async function savePhoto(me, file) {
