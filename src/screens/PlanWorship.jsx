@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayAfter, dayBefore, dayMonth, fromInputs, inputDate, inputTime, nextSaturday, serviceTitle, time } from '../lib/dates.js'
@@ -7,7 +7,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { badFile, FILES } from '../lib/files.js'
-import { PARTS, placesOf, started, useService } from '../lib/worship.js'
+import { MOST, PARTS, placesOf, started, useService } from '../lib/worship.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
@@ -113,6 +113,8 @@ export function Roster({ id }) {
 
 const NONE = 'none' // this service does without it
 const NEEDED = ''
+const NUMBERS = Array.from({ length: MOST }, (_, i) => i + 1)
+const inOrder = (a, b) => a.place - b.place
 
 function RosterForm({ service, services, everyone, away, back }) {
   const { t, language } = useApp()
@@ -121,26 +123,43 @@ function RosterForm({ service, services, everyone, away, back }) {
   const isAway = (person) => away.includes(person)
   // They have said they cannot come to this service, in whichever part.
   const refused = (person) => service.team.some((p) => p.id === person && p.coming === false)
+  // The places of each part, in order: [{ place, who }].
   const picksOf = (s) => Object.fromEntries(PARTS.map((part) => {
-    const place = s.team.find((p) => p.part === part)
-    return [part, !place ? NONE : place.id ?? NEEDED]
+    const places = s.team.filter((p) => p.part === part).map((p) => ({ place: p.place, who: p.id ?? NEEDED }))
+    return [part, places.length ? places : [{ place: 1, who: NONE }]]
   }))
   const [stored, setStored] = useState(() => picksOf(service))
   const [picks, setPicks] = useState(stored)
   useUnsaved(JSON.stringify(picks) !== JSON.stringify(stored))
   const [sent, setSent] = useState(service.sent)
   const [telling, setTelling] = useState(false)
+  const [added, setAdded] = useState('')
   const last = services.findLast((s) => s.day < service.day)
   const others = services.filter((s) => s.id !== service.id && s.day >= dayBefore(service.day, 14) && s.day <= dayAfter(service.day, 14))
   const can = (person, part) => team.some((p) => p.id === person && p.parts.includes(part))
 
   const copy = () => {
     const before = picksOf(last)
-    setPicks(Object.fromEntries(PARTS.map((part) => [part, before[part] === NONE || (can(before[part], part) && !isAway(before[part]) && !refused(before[part])) ? before[part] : NEEDED])))
+    setPicks(Object.fromEntries(PARTS.map((part) => {
+      const wanted = before[part].map(({ who }) => (who === NONE || (can(who, part) && !isAway(who) && !refused(who)) ? who : NEEDED))
+      // Whoever is in the part already keeps their place, and so their answer.
+      const kept = wanted.map((who) => who && stored[part].find((p) => p.who === who)?.place)
+      const free = NUMBERS.filter((n) => !kept.includes(n))
+      return [part, wanted.map((who, i) => ({ place: kept[i] || free.shift(), who })).sort(inOrder)]
+    })))
   }
-  // Only what changed is sent, so a swap two people agreed on meanwhile is left alone.
+  const change = (part, places) => setPicks({ ...picks, [part]: places.sort(inOrder) })
+  // At the end if there is room, so nobody moves down.
+  const add = (part) => {
+    const used = picks[part].map((p) => p.place)
+    const place = NUMBERS.find((n) => n > Math.max(...used)) ?? NUMBERS.find((n) => !used.includes(n))
+    change(part, [...picks[part], { place, who: NEEDED }])
+    setAdded(part + place)
+  }
+  // Only what changed is sent, with what was there before, so a swap two people agreed on meanwhile is left alone.
   const save = useAction(async (send) => {
-    const changes = Object.fromEntries(PARTS.filter((part) => picks[part] !== stored[part]).map((part) => [part, picks[part] || null]))
+    const at = (all, part, n) => { const found = all[part].find((p) => p.place === n); return found ? found.who || null : NONE }
+    const changes = PARTS.flatMap((part) => NUMBERS.map((place) => ({ part, place, was: at(stored, part, place), who: at(picks, part, place) }))).filter((c) => c.was !== c.who)
     await run('save_roster', { p_service: service.id, p_changes: changes, p_send: send })
     if (!send) return go(back)
     // Read back, so the message names whoever is on it now, swaps included.
@@ -149,12 +168,15 @@ function RosterForm({ service, services, everyone, away, back }) {
     setPicks(picksOf(now))
     setSent(true)
     setTelling(true)
-  }, (error) => (error.code === '22023' ? t('leftTeam') : ''))
+  }, (error) => (error.message === 'Not on the team' ? t('leftTeam') : ['22023', '23505'].includes(error.code) ? t('rosterChanged') : ''))
 
   const message = [
     `${t('worshipRoster')}: ${serviceTitle(service.day, language)}`,
     service.rehearsal_at ? t('serviceAndRehearsal', { at: time(service.starts_at, language), rehearsal: time(service.rehearsal_at, language) }) : t('serviceAt', { at: time(service.starts_at, language) }),
-    '', ...PARTS.filter((part) => picks[part] !== NONE).map((part) => `${t(`part_${part}`)}: ${firstName(everyone.find((p) => p.id === picks[part])?.name) || t('neededPart')}`),
+    '', ...PARTS.filter((part) => picks[part][0].who !== NONE).map((part) => {
+      const names = picks[part].map(({ who }) => firstName(everyone.find((p) => p.id === who)?.name)).filter(Boolean)
+      return `${t(`part_${part}`)}: ${[...names, ...(names.length < picks[part].length ? [t('neededPart')] : [])].join(language === 'en' ? ', ' : '、')}`
+    }),
     '', t('tellTeam'), `${location.origin}/worship/${service.id}`,
   ].join('\n')
 
@@ -162,23 +184,32 @@ function RosterForm({ service, services, everyone, away, back }) {
     <SheetForm onSubmit={(e) => { e.preventDefault(); save.run(true) }}>
       {!team.length && <p className="note"><span>{t('noTeamYet')}</span><Link href="/worship/team" className="button white">{t('worshipTeam')}</Link></p>}
       <div className="rows">
-        {PARTS.map((part) => {
-          const place = service.team.find((p) => p.part === part && p.id === picks[part])
-          const person = everyone.find((p) => p.id === picks[part])
+        {PARTS.flatMap((part) => picks[part].map(({ place: n, who }, i) => {
+          const taken = picks[part].filter((p) => p.place !== n)
+          const place = service.team.find((p) => p.part === part && p.id === who)
+          const person = everyone.find((p) => p.id === who)
           const busy = person ? others.filter((s) => placesOf(s, person).some((p) => p.coming !== false)) : []
-          const free = team.filter((p) => p.parts.includes(part) && !isAway(p.id) && !refused(p.id))
+          const free = team.filter((p) => p.parts.includes(part) && !isAway(p.id) && !refused(p.id) && !picks[part].some((q) => q.who === p.id))
           // The first of these that is true is what the leader needs to know. [text, colour]
-          const [note, look] = picks[part] === NONE ? []
+          const [note, look] = who === NONE ? []
             : !person ? [free.length ? t('isFree', { name: firstName(free[0].name) }) : t('nobodyForPart'), 'alert']
               : refused(person.id) ? [t('saidNo'), 'alert']
                 : isAway(person.id) ? [t('awayThatDay'), 'alert']
-                  : picks[part] !== stored[part] && busy.length < 2 ? [t('freeThatDay'), 'is-ready']
+                  : stored[part].every((p) => p.who !== who) && busy.length < 2 ? [t('freeThatDay'), 'is-ready']
                     : place?.coming ? [t('saidYes'), 'is-ready']
                       : busy.length > 1 ? [t('alsoOn', { days: listDays(busy.map((s) => s.day), language) }), 'alert']
                         : sent && place ? [t('saidNothing'), 'muted'] : []
-          return <Part key={part} part={part} person={person} pick={picks[part]} onPick={(pick) => setPicks({ ...picks, [part]: pick })} note={note} look={look}
-            options={everyone.filter((p) => p.parts.includes(part) || p.id === picks[part]).map((p) => [p.id, isAway(p.id) ? t('nameAway', { name: p.name }) : p.name])} />
-        })}
+          const label = i ? t('partN', { part: t(`part_${part}`), n: i + 1 }) : t(`part_${part}`)
+          return <Fragment key={part + n}>
+            <Part label={label} person={person} pick={who} onPick={(pick) => change(part, [...taken, { place: n, who: pick }])} note={note} look={look} autoFocus={added === part + n}
+              onTakeAway={taken.length > 0 && (() => change(part, taken))}
+              options={everyone.filter((p) => p.id === who || (p.parts.includes(part) && taken.every((q) => q.who !== p.id))).map((p) => [p.id, isAway(p.id) ? t('nameAway', { name: p.name }) : p.name])} />
+            {i === picks[part].length - 1 && i < MOST - 1 && picks[part].every((p) => p.who && p.who !== NONE) && (
+              <button type="button" className="link add-place" aria-label={`${t('addAnother')}, ${t(`part_${part}`)}`} onClick={() => add(part)}>
+                <Icon name="plus" size={16} weight={2.4} />{t('addAnother')}</button>
+            )}
+          </Fragment>
+        }))}
       </div>
       <p className="muted small push" style={{ textAlign: 'center' }}>{t('rosterHint')}</p>
       <Problem>{save.problem}</Problem>
@@ -205,22 +236,23 @@ function listDays(days, language) {
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 
-function Part({ part, person, pick, onPick, options, note, look }) {
+function Part({ label, person, pick, onPick, onTakeAway, options, note, look, autoFocus }) {
   const { t } = useApp()
   const id = useId()
   return (
     <div className={`part ${pick === NEEDED ? 'empty' : ''}`}>
       {person ? <Face person={person} size={42} /> : <span className="nobody" style={{ width: 42, height: 42 }}>{pick === NEEDED && <Icon name="plus" weight={2.4} />}</span>}
-      <label htmlFor={id}>{t(`part_${part}`)}</label>
+      <label htmlFor={id}>{label}</label>
       <span>
-        <select id={id} value={pick} onChange={(e) => onPick(e.target.value)} aria-describedby={note ? `${id}n` : undefined}>
+        <select id={id} autoFocus={autoFocus} value={pick} onChange={(e) => onPick(e.target.value)} aria-describedby={note ? `${id}n` : undefined}>
           <option value={NEEDED}>{t('chooseSomeone')}</option>
           {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          <option value={NONE}>{t('notThisTime')}</option>
+          {!onTakeAway && <option value={NONE}>{t('notThisTime')}</option>}
         </select>
         <Icon name="down" size={18} />
         <span id={`${id}n`} className={`small ${look ?? ''}`} aria-live="polite">{note}</span>
       </span>
+      {onTakeAway && <button type="button" className="round" aria-label={t('takeAway', { part: label })} onClick={onTakeAway}><Icon name="cross" /></button>}
     </div>
   )
 }

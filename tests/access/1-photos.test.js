@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { putEvent, putSignup } from './events.js'
 import { putPrayer } from './prayers.js'
-import { giveParts, putService } from './worship.js'
+import { addPlace, giveParts, putService } from './worship.js'
 import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
 
 const { Lantern, Cedar } = world.cells
@@ -106,6 +106,16 @@ describe('who opens a photo', () => {
       await expectOpens(photo, [...LANTERN, 'ivy', 'esther', 'gabriel', 'mei'])
       const olives = await put('olive')
       expect(await opens('joel', olives)).toBe(false)
+      // Ivy was asked for Joel's place. Someone else in the same part who cannot come has not asked her.
+      const daniels = await put('daniel')
+      await addPlace(sql, service, 'keyboard', id('daniel'), false)
+      await sql(`update profiles set cell_id = $2 where id = $1`, [id('daniel'), Lantern])
+      expect(await opens('ivy', daniels)).toBe(false)
+      await sql(`update private.worship_swaps set place = 2 where service_id = $1`, [service.id])
+      expect(await opens('ivy', daniels)).toBe(true)
+      expect(await opens('ivy', photo)).toBe(false)
+      await sql(`update profiles set cell_id = $2 where id = $1`, [id('daniel'), Cedar])
+      await sql(`delete from worship_roster where service_id = $1 and place = 2`, [service.id])
       await giveParts(sql, id('olive'), ['keyboard'])
       await expectOpens(olives, [...CEDAR, 'joel', 'gabriel', 'mei'])
       // Not if she is away that day, because her photo would give that away.

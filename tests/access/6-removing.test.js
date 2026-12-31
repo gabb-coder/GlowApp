@@ -6,7 +6,7 @@ import { putAnswers, putQuiz } from './mark2.js'
 import { putEvent, putSignup } from './events.js'
 import { putPrayer } from './prayers.js'
 import { putWeeks } from './weeks.js'
-import { giveParts, putService } from './worship.js'
+import { addPlace, giveParts, putService } from './worship.js'
 import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
 
 const { Lantern, Cedar } = world.cells
@@ -156,6 +156,17 @@ describe('what goes with them', () => {
     await sql(`delete from follow_up_notes where note = 'By them'`)
     await sql('delete from prayer_requests where id = $1', [other])
     await sql('delete from cell_meetings where id = $1', [meeting])
+  })
+
+  test('of two people in a part, only their own place is left empty', async () => {
+    const them = await someone()
+    await giveParts(sql, them.id, ['drums'])
+    const service = await putService(sql, { days: 12, roster: { drums: [id('joel'), true] } })
+    await addPlace(sql, service, 'drums', them.id, true)
+    await ok(remove('mei', them.id))
+    expect(await sql(`select place, person_id, coming from worship_roster where service_id = $1 and part = 'drums' order by place`, [service.id]))
+      .toEqual([{ place: 1, person_id: id('joel'), coming: true }, { place: 2, person_id: null, coming: null }])
+    await sql('delete from worship_services where id = $1', [service.id])
   })
 
   test('their place on a roster is left empty, and nobody is still asked to take it', async () => {

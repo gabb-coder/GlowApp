@@ -15,3 +15,6 @@ export async function putService(sql, { days = 3, roster = {}, sent = true, song
   return { id, day }
 }
 export const giveParts = (sql, person, parts) => sql('insert into worship_parts select $1, unnest($2::worship_part[]) on conflict do nothing', [person, parts])
+// One more place in a part that has one already.
+export const addPlace = (sql, service, part, person = null, coming = null) => sql(`insert into worship_roster (service_id, part, place, person_id, coming)
+  select $1, $2::worship_part, max(place) + 1, $3, $4 from worship_roster where service_id = $1 and part = $2 returning place`, [service.id, part, person, coming])
