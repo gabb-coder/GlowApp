@@ -402,8 +402,42 @@ export default {
   privacyAskTitle: '你的选择', privacyAsk: '你或家长可以请组长让你们查看、更正或删除我们保存的资料。开发者也可以把你移出 Glow Gen，这会删除你的账号和我们保存的关于你的资料。只有应用的更改记录会保留你的姓名，而且只有开发者看得到。',
 
   // Announcements
+  newsPost: '发布公告', newsSeeAll: '查看全部', newsFrom: '由 {name} 发布',
+  newsNone: '目前没有公告', newsNoneHint: '新的公告会显示在这里和主页。',
+  newsEarlier: '以前的公告', newsEarlierHint: '只有可以在这里发布公告的人还看得到。',
+  newsShows: '会显示到 {date}', newsShowed: '显示到 {date}为止',
+  newsRemoveTitle: '要撤下这个公告吗？', newsRemoveSure: '大家将看不到它，也不能恢复。',
+  newsChange: '更改公告', newsWho: '发给谁？', newsSeenCell: '这个小组的组员、组长和应用的开发者看得到。', newsSeenAll: 'Glow Gen 的所有人都看得到。',
+  newsTitle: '标题', newsWords: '你想说什么？', newsWordsHint: '以 https:// 开头的网址可以点开。请不要写别人的私事。',
+  newsLast: '显示到哪一天', newsLastHint: '最多从今天起 60 天。', newsTell: '应用不会发信息。如果是急事，请也在 WhatsApp 通知大家。', newsGo: '发布',
+  newsNeedWords: '请先写标题和内容。', newsBadDay: '请选择今天到 60 天内的日期。',
+  log_news_changed: '更改了 {person} 的公告，{cell}', log_news_changed_none: '更改了 {person} 发给所有人的公告',
+  log_news_removed: '撤下了 {person} 的公告，{cell}', log_news_removed_none: '撤下了 {person} 发给所有人的公告',
+
   // Sermon notes
+  sermonWriteFirst: '写一篇讲道', sermonNone: '还没有讲道', sermonNoneHint: '下一篇发布后会显示在这里。',
+  sermonNew: '新增讲道', sermonChange: '更改这篇讲道', sermonDraft: '草稿', sermonDraftHint: '草稿，只有编写讲道笔记的人和应用的开发者看得到。',
+  sermonNoted: '你写了笔记', sermonUnsent: '你的笔记还没保存', sermonNoOutline: '这篇没有大纲。',
+  sermonMine: '你的笔记', sermonMineHint: '只有你看得到。组长和开发者在应用里都无法查看。',
+  sermonSaved: '已保存', sermonEmpty: '边写边自动保存。', sermonNotSaved: '还没保存。你写的内容留在这部手机上，这一页打开时应用会继续尝试保存。', sermonTooLong: '还没保存。笔记最多 {n} 个字，请缩短一些。',
+  sermonTitle: '讲道题目', sermonSpeaker: '讲员', sermonOutline: '大纲', sermonOutlineHint: '每行一个要点。以“- ”开头的一行会放在上一个要点之下。',
+  sermonPublish: '发布', sermonKeepDraft: '保存为草稿', sermonPublishHint: '发布后，Glow Gen 的所有人都可以看。之后仍可更正，但不能变回草稿。',
+  sermonNeeds: '请填写题目和日期。', sermonDelete: '删除这篇讲道', sermonDeleteSure: '要删除这篇讲道吗？删除后无法恢复。',
+  sermonHasNotes: '已经有人在这篇讲道写了笔记，所以不能删除。你仍可以更正内容。',
+  log_sermon_published: '发布了 {date} 的讲道笔记', log_sermon_changed: '更改了 {date} 的讲道笔记', log_sermon_deleted: '删除了 {date} 的讲道笔记',
+
   // Reading plan
+  planStart: '开始一个计划', planStarts: '{date}开始', planFar: '共 {total} 天，已读 {n} 天', planDates: '{from}至 {to}',
+  planNone: '目前没有读经计划', planNoneHint: '组长开始计划后，每天的经文会显示在这里和主页。', planOthers: '其他小组的计划',
+  planToday: '今天，第 {n} 天，共 {total} 天', planPast: '之前的日子', planLater: '接下来还有 {n} 天', planLaterOne: '接下来还有 1 天', planOtherReaders: '另有 {n} 人读了',
+  planRead: '我读了{passage}', planNotSaved: '没有保存成功。这个计划可能已经结束。',
+  planEnd: '结束这个计划', planEndTitle: '要提前结束这个计划吗？', planEndSure: '大家将看不到它，也看不到自己标记的日子。结束后不能重新开始。',
+  planTaken: '已经有一个计划', planTakenHint: '每个小组一次只有一个计划。请先结束它，或等到最后一天之后。',
+  planReady: '现成的计划', planDays: '{n} 天读{book}', planOneDay: '1 天读{book}', planFrom: '从第几章开始', planEach: '每天几章', planFirstDay: '第一天',
+  planList: '每天读什么，共 {n} 天', planListOne: '读什么，共 1 天', planStops: '一个计划最多 {n} 天，所以读到{passage}为止。', planFixed: '请先看一遍。计划开始后不能更改，只能结束。',
+  planGo: '开始这个计划', planNeedsTitle: '请先给计划写个标题。', planBadDay: '请选择今天到 60 天内的日期作为第一天。',
+  log_plan_made: '开始了一个读经计划，{cell}', log_plan_made_none: '开始了给所有人的读经计划', log_plan_ended: '结束了一个读经计划，{cell}', log_plan_ended_none: '结束了给所有人的读经计划',
+
   // Attendance trends
   // Birthdays
   // Add to calendar

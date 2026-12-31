@@ -36,10 +36,11 @@ describe('your own profile', () => {
     ['profiles', { name: 'x' }], ['person_details', { birth_year: 1990 }], ['leader_areas', { area: 'camp' }],
     ['parent_approvals', { answer: 'approved' }], ['invite_codes', { max_uses: 200 }],
     ['owner', { person_id: '00000000-0000-0000-0000-000000000000' }], ['activity_log', { action: 'x' }],
+    ['reading_plans', { title: 'x' }], ['reading_plan_days', { book: 'GEN' }],
   ])(
     'nobody can add to, change or delete from %s directly, not even a developer', async (table, change) => {
-      const key = ['person_details', 'parent_approvals', 'owner'].includes(table) ? 'person_id' : 'id'
-      const all = () => sql(`select * from ${table} order by ${key}`)
+      const key = ['person_details', 'parent_approvals', 'owner'].includes(table) ? 'person_id' : table === 'reading_plan_days' ? 'plan_id' : 'id'
+      const all = () => sql(`select * from ${table} x order by ${key}, x::text`)
       const before = await all()
       expect(before.length).toBeGreaterThan(0)
       for (const who of ['nobody', 'joel', 'rachel', 'gabriel']) {

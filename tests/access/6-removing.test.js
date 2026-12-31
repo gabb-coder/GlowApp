@@ -5,6 +5,7 @@ import { joinWith } from './guess.js'
 import { putAnswers, putQuiz } from './mark2.js'
 import { putEvent, putSignup } from './events.js'
 import { putPrayer } from './prayers.js'
+import { putNews, putPlan, putRead, putSermon } from './news.js'
 import { putWeeks } from './weeks.js'
 import { giveParts, putService } from './worship.js'
 import { as, expectRefused, id, ok, rows, sql, world } from './world.js'
@@ -106,6 +107,11 @@ describe('what goes with them', () => {
     const theirs = await putPrayer(sql, me, Lantern)
     const other = await putPrayer(sql, id('joel'), Lantern)
     await sql('insert into prayers (request_id, person_id) values ($1, $2), ($3, $4)', [theirs, id('joel'), other, me])
+    const news = await putNews(sql, me, Lantern)
+    const sermon = await putSermon(sql)
+    await sql('insert into sermon_notes (person_id, sermon_id, body) values ($1, $2, $3), ($4, $2, $3)', [me, sermon, 'A note', id('joel')])
+    const plan = await putPlan(sql, Lantern)
+    await putRead(sql, plan, 1, me, id('joel'))
     await ok(as('gabriel').rpc('create_password_link', { p_person: me }))
     await sql(`insert into parent_approvals (person_id, parent_phone) values ($1, '+60123334444')`, [me])
     await ok(as('gabriel').rpc('set_level', { p_person: me, p_level: 'leader' }))
@@ -122,7 +128,7 @@ describe('what goes with them', () => {
     }
     const before = await holding()
     for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads',
-      'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'private.password_links', 'auth.users']) expect(before).toContain(table)
+      'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'announcements', 'sermon_notes', 'plan_reads', 'private.password_links', 'auth.users']) expect(before).toContain(table)
 
     const history = () => sql(`select 1 from auth.audit_log_entries where payload::text like '%' || $1 || '%' or payload::text like '%' || $2 || '%'`, [me, them.email])
     expect(await history()).not.toEqual([])
@@ -138,6 +144,9 @@ describe('what goes with them', () => {
     // What they did for others stays, without their name.
     expect(await sql(`select written_by from follow_up_notes where note = 'By them'`)).toEqual([{ written_by: null }])
     expect(await sql('select 1 from prayer_requests where id = $1', [other])).toHaveLength(1)
+    expect((await ok(as('joel').rpc('news'))).filter((n) => n.id === news)).toMatchObject([{ title: 'Bring a friend', by_name: null }])
+    expect(await sql('select person_id from sermon_notes where sermon_id = $1', [sermon])).toEqual([{ person_id: id('joel') }])
+    expect(await sql('select person_id from plan_reads where plan_id = $1', [plan])).toEqual([{ person_id: id('joel') }])
     expect(await sql('select 1 from attendance where meeting_id = $1 and person_id = $2', [meeting, id('joel')])).toHaveLength(1)
 
     // The app clears their files next. Only a developer can, apart from camp leaders with receipts.
@@ -156,6 +165,10 @@ describe('what goes with them', () => {
     await sql(`delete from follow_up_notes where note = 'By them'`)
     await sql('delete from prayer_requests where id = $1', [other])
     await sql('delete from cell_meetings where id = $1', [meeting])
+    await sql('delete from announcements where id = $1', [news])
+    await sql('delete from sermon_notes where sermon_id = $1', [sermon])
+    await sql('delete from sermons where id = $1', [sermon])
+    await sql('delete from reading_plans where id = $1', [plan])
   })
 
   test('their place on a roster is left empty, and nobody is still asked to take it', async () => {

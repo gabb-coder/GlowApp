@@ -7,6 +7,7 @@ import { putQuiz } from './mark2.js'
 import { putWeeks } from './weeks.js'
 import { putPrayer } from './prayers.js'
 import { putEvent, putSignup } from './events.js'
+import { putNews, putPlan, putRead, putSermon } from './news.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const YEAR = new Date().getFullYear()
@@ -121,6 +122,11 @@ export default async function setup({ provide }) {
   // Prayer requests long off the wall, and someone who prayed.
   await putPrayer(query, people.gabriel.id, cells.Lantern, { daysAgo: 200 })
   await query('insert into prayers (request_id, person_id) values ($1, $2)', [await putPrayer(query, people.mei.id, cells.Cedar, { daysAgo: 200 }), people.gabriel.id])
+
+  // An announcement and a reading plan over long ago, and a draft sermon with a note.
+  await putNews(query, people.gabriel.id, cells.Lantern, { title: 'Old news', days: -200, ago: 210 })
+  await query('insert into sermon_notes (person_id, sermon_id, body) values ($1, $2, $3)', [people.gabriel.id, await putSermon(query, { title: 'An old draft', ago: 400, published: false }), 'An old note'])
+  await putRead(query, await putPlan(query, cells.Lantern, { ago: 200, title: 'An old plan' }), 1, people.gabriel.id)
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

@@ -1,0 +1,172 @@
+import { useState } from 'react'
+import { Link, Redirect, useLocation } from 'wouter'
+import { useApp } from '../lib/app.jsx'
+import { inLang, ourName } from '../lib/cells.js'
+import { dayAfter, dayMonth, dayNear, inputDate } from '../lib/dates.js'
+import { pieces } from '../lib/links.js'
+import { audiences, canPost, useNews } from '../lib/news.js'
+import { ask, supabase } from '../lib/supabase.js'
+import { useAction } from '../lib/useAction.js'
+import { useLoad } from '../lib/useLoad.js'
+import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Both } from './Both.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { changed } from './MeetingForm.jsx'
+
+const forWhom = (cell, t, language) => (cell.name ? t('cellName', { name: ourName(cell, language) }) : t('everyone'))
+// "Today, Lantern cell, from Rachel"
+const about = (n, t, language) => [dayNear(n.posted_on, language), forWhom({ name: n.cell_name, name_zh: n.cell_name_zh }, t, language), n.by_name && t('newsFrom', { name: n.by_name })]
+  .filter(Boolean).join(language === 'en' ? ', ' : '，')
+
+const WithLinks = ({ text }) => pieces(text).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a> : <span key={i}>{p.text}</span>))
+
+// On Home: the two newest, or nothing at all.
+export function NewsCards() {
+  const { t, language, me } = useApp()
+  const { data } = useNews(me)
+  if (!data) return null
+  const now = data.filter((n) => !n.is_over)
+  if (!now.length) return canPost(me) ? <Link href="/news/new" className="button"><Icon name="plus" weight={2.3} />{t('newsPost')}</Link> : null
+  return (
+    <section className="rows" aria-labelledby="news">
+      <div className="heading"><h2 id="news" style={{ fontSize: 23 }}>{t('announcements')}</h2><Link href="/news" className="link see-all">{t('newsSeeAll')}</Link></div>
+      {now.slice(0, 2).map((n) => (
+        <Link key={n.id} href="/news" className="card news-card"><strong>{inLang(n, 'title', language)}</strong><span className="few">{inLang(n, 'words', language)}</span><span className="muted small">{about(n, t, language)}</span></Link>
+      ))}
+    </section>
+  )
+}
+
+export default function News() {
+  const { t, me } = useApp()
+  const { data, error, reload } = useNews(me)
+  const now = data?.filter((n) => !n.is_over) ?? []
+  const past = data?.filter((n) => n.is_over) ?? []
+  return (
+    <FormPage title={t('announcements')} back="/">
+      <main className="sheet" style={{ paddingTop: 22 }}>
+        {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
+          {error && <LoadFailed again={reload} />}
+          {!now.length && <section className="card"><strong>{t('newsNone')}</strong><span className="muted">{t('newsNoneHint')}</span></section>}
+          {now.map((n) => <Post key={n.id} news={n} reload={reload} />)}
+          {canPost(me) && <Link href="/news/new" className="button"><Icon name="plus" weight={2.3} />{t('newsPost')}</Link>}
+          {past.length > 0 && <section className="rows" style={{ marginTop: 8 }} aria-labelledby="earlier">
+            <h2 id="earlier">{t('newsEarlier')}</h2><p className="muted small">{t('newsEarlierHint')}</p>
+            {past.map((n) => <Post key={n.id} news={n} reload={reload} />)}
+          </section>}
+        </>}
+      </main>
+    </FormPage>
+  )
+}
+
+function Post({ news: n, reload }) {
+  const { t, language } = useApp()
+  const [asking, setAsking] = useState(false)
+  const title = inLang(n, 'title', language)
+  const remove = useAction(async () => {
+    // Gone already is what was wanted, whoever took it down.
+    await ask(supabase.from('announcements').delete().eq('id', n.id))
+    setAsking(false)
+    await reload()
+  })
+  return (
+    <article className="card news" aria-label={title}>
+      <h2>{title}</h2>
+      <p className="written"><WithLinks text={inLang(n, 'words', language)} /></p>
+      <span className="muted small">{about(n, t, language)}{n.minds && <><br />{t(n.is_over ? 'newsShowed' : 'newsShows', { date: dayMonth(n.shown_until, language) })}</>}</span>
+      {n.minds && <div className="two">
+        <Link href={`/news/${n.id}/edit`} className="button slim" aria-label={`${t('change')}: ${title}`}>{t('change')}</Link>
+        <button type="button" className="button slim" aria-label={`${t('takeDown')}: ${title}`} onClick={() => setAsking(true)}>{t('takeDown')}</button>
+      </div>}
+      {asking && (
+        <Dialog title={t('newsRemoveTitle')} onClose={() => setAsking(false)}>
+          <p style={{ overflowWrap: 'anywhere' }}>{title}</p>
+          <p className="muted small">{t('newsRemoveSure')}</p>
+          <Problem>{remove.problem}</Problem>
+          <button type="button" className="button coral" disabled={remove.busy} onClick={remove.run}>{t('takeDown')}</button>
+        </Dialog>
+      )}
+    </article>
+  )
+}
+
+const WRITTEN = ['title', 'title_zh', 'words', 'words_zh']
+const LONGEST = 60
+
+export function NewsForm({ id }) {
+  const { t, me } = useApp()
+  // Keeps what was loaded first, so coming back to the app never wipes what was typed.
+  const [first, setFirst] = useState(null)
+  const { data, error, reload } = useLoad(async () => {
+    if (id) {
+      const news = (await ask(supabase.rpc('news'))).find((n) => n.id === id && n.minds)
+      return news ? { news, places: [{ id: news.cell_id ?? '', name: news.cell_name, name_zh: news.cell_name_zh }] } : null
+    }
+    const places = await audiences(me)
+    return places.length ? { news: null, places } : null
+  }, [id, me.id])
+  if (data && !first) setFirst(data)
+  if (data === null && !first) return <Redirect to="/news" replace />
+  return (
+    <FormPage title={t(id ? 'newsChange' : 'newsPost')} back="/news">
+      {first ? <Form first={first.news} places={first.places} /> : <main className="sheet">{error ? <LoadFailed again={reload} /> : <Loading />}</main>}
+    </FormPage>
+  )
+}
+
+function Form({ first, places }) {
+  const { t, language } = useApp()
+  const [, go] = useLocation()
+  // Made here, so posting again after a lost connection finds the one already stored.
+  const [id] = useState(() => first?.id ?? crypto.randomUUID())
+  const [today] = useState(() => inputDate(Date.now()))
+  const [form, setForm] = useState(() => ({ ...Object.fromEntries(WRITTEN.map((key) => [key, first?.[key] ?? ''])), cell: places[0].id, until: first?.shown_until ?? dayAfter(today, 14) }))
+  const [start] = useState(form)
+  useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const save = useAction(async () => {
+    const row = { ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])), shown_until: form.until || null }
+    // Written only in Chinese still counts.
+    for (const key of ['title', 'words']) row[key] ||= row[`${key}_zh`]
+    if (!row.title || !row.words) return save.setProblem(t('newsNeedWords'))
+    if (row.shown_until !== first?.shown_until && !(row.shown_until >= today && row.shown_until <= dayAfter(today, LONGEST))) return save.setProblem(t('newsBadDay'))
+    if (!first) {
+      const { error } = await supabase.from('announcements').insert({ id, cell_id: form.cell || null, ...row })
+      const alreadyStored = error?.code === '23505'
+      if (error && !alreadyStored) throw error
+      // It cannot move to other people, so one stored for the wrong ones is taken down first.
+      if (alreadyStored) {
+        await ask(supabase.from('announcements').delete().eq('id', id))
+        await ask(supabase.from('announcements').insert({ id, cell_id: form.cell || null, ...row }))
+      }
+    } else {
+      // Only what was changed here, so two leaders cannot undo each other's changes.
+      const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key]))
+      if (Object.keys(more).length) await changed(supabase.from('announcements').update(more).eq('id', id).select('id'))
+    }
+    go('/news')
+  }, (error) => (error.hint === 'last_day' ? t('newsBadDay') : ''))
+  const whom = places.find((p) => p.id === form.cell)
+  return (
+    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <section className="card">
+        {places.length > 1
+          ? <Field as="select" label={t('newsWho')} value={form.cell} onChange={set('cell')}>{places.map((p) => <option key={p.id} value={p.id}>{forWhom(p, t, language)}</option>)}</Field>
+          : <p><span className="muted">{t('newsWho')}</span><br /><strong>{forWhom(whom, t, language)}</strong></p>}
+        <p className="muted small" aria-live="polite">{form.cell ? t('newsSeenCell') : t('newsSeenAll')}</p>
+      </section>
+      <section className="card">
+        <Both label={t('newsTitle')} name="title" form={form} set={set} maxLength={80} />
+        <Both label={t('newsWords')} name="words" form={form} set={set} as="textarea" rows={5} maxLength={1000} />
+        <p className="muted small">{t('newsWordsHint')}</p>
+      </section>
+      <section className="card">
+        <Field label={t('newsLast')} hint={t('newsLastHint')} type="date" value={form.until} min={today} max={dayAfter(today, LONGEST)} onChange={set('until')} />
+      </section>
+      <p className="muted small">{t('newsTell')}</p>
+      <Problem>{save.problem}</Problem>
+      <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : first ? 'save' : 'newsGo')}</button>
+    </SheetForm>
+  )
+}
