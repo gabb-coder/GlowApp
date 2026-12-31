@@ -178,7 +178,7 @@ describe('results', () => {
     // Esther leads the quizzes, not a cell. Developers see no scores in the app either.
     for (const who of ['joel', 'olive', 'esther', 'mei', 'gabriel']) expect(await scores(who)).toEqual([])
     // The leader gets a score, not which answers were wrong.
-    expect(Object.keys((await results('rachel', closed)).scores[0]).sort()).toEqual(['avatar', 'id', 'name', 'score'])
+    expect(Object.keys((await results('rachel', closed)).scores[0]).sort()).toEqual(['avatar', 'id', 'name', 'photo', 'score'])
   })
   test('with cell groups switched off, cells and their scores are left out', async () => {
     for (const who of ['joel', 'hannah', 'rachel']) await putAnswers(sql, id(who), closed)

@@ -15,7 +15,7 @@ export function useCell(cellId) {
         .eq('cell_id', cellId).is('cancelled_at', null)
         // Still "next" for three hours after it starts, so the questions stay up during cell.
         .gt('starts_at', new Date(Date.now() - 3 * 36e5).toISOString()).order('starts_at').limit(1)),
-      ask(supabase.from('profiles').select('id, name, avatar, status').eq('cell_id', cellId).order('name')),
+      ask(supabase.from('profiles').select('id, name, avatar, photo, status').eq('cell_id', cellId).order('name')),
     ])
     if (!cells.length) return null
     const meeting = meetings[0] ?? null

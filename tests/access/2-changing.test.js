@@ -403,7 +403,9 @@ describe('console actions', () => {
 
 describe('activity log', () => {
   test('actions are recorded with who did them', async () => {
-    const log = await ok(as('gabriel').from('activity_log').select())
+    // The database gives at most 1,000 at a time, and the files before this one do a lot.
+    const page = (from) => ok(as('gabriel').from('activity_log').select().order('id').range(from, from + 999))
+    const log = [...await page(0), ...await page(1000)]
     const has = (action, actor) => expect(log.some((l) => l.action === action && l.actor_id === actor), action).toBe(true)
     has('joined', id('joel')); has('level_changed', id('gabriel')); has('area_given', id('gabriel'))
     has('meeting_made', id('rachel')); has('questions_changed', id('rachel')); has('feature_switched', id('gabriel'))

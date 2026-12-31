@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
+import { usePhoto } from './lib/photos.js'
 import sceneJoin from './art/scene-join.svg'
 import sceneHome from './art/scene-home.svg'
 import sceneCell from './art/scene-cell.svg'
@@ -44,9 +45,16 @@ export const Icon = ({ name, size = 20, weight = 1.9 }) => (
     strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
 )
 
-export const Face = ({ person, size = 36, label = false }) => (
-  <img className="face" src={faces[((person?.avatar ?? 1) - 1) % faces.length]} width={size} height={size} alt={label ? person?.name ?? '' : ''} />
-)
+// Their own photo if they added one, or else the drawn picture. A plain circle holds the place until the photo is here.
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+export function Face({ person, size = 36, label = false }) {
+  const [photo, giveUp] = usePhoto(person?.photo)
+  const drawn = faces[((person?.avatar ?? 1) - 1) % faces.length]
+  return (
+    <img className={photo === null ? 'face' : 'face photo'} src={photo === null ? drawn : photo ?? EMPTY} onError={photo ? giveUp : undefined}
+      width={size} height={size} alt={label ? person?.name ?? '' : ''} />
+  )
+}
 
 export const Lantern = ({ lit, width }) => (
   <svg aria-hidden="true" width={width} viewBox="0 0 24 30">

@@ -19,7 +19,7 @@ export function ToDo() {
     const mine = (p) => (me.isDeveloper ? !p.cell_id || p.cell_id === me.cell_id : me.leads.includes(p.cell_id))
     const helps = me.isDeveloper || (me.on('cell_groups') && me.leads.length > 0)
     const [waiting, links, meetings, away, worship, quizzes] = await Promise.all([
-      helps ? ask(supabase.from('profiles').select('id, name, avatar, cell_id, parent_approvals(answer)').eq('status', 'waiting_for_parent').order('name')) : [],
+      helps ? ask(supabase.from('profiles').select('id, name, avatar, photo, cell_id, parent_approvals(answer)').eq('status', 'waiting_for_parent').order('name')) : [],
       helps ? ask(supabase.rpc('parent_links')) : [],
       cells.length ? pastMeetings(cells, 7) : [],
       me.followsUp ? followUpList() : [],

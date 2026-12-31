@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { passwordFits } from '../lib/password.js'
+import { clearPhotos, cutPhoto, openPhoto, savePhoto } from '../lib/photos.js'
 import { ask, noteGuess, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { Dialog, Face, faceCount, Field, Icon, Languages, Password, Problem } from '../ui.jsx'
@@ -89,22 +90,82 @@ function Name({ onClose }) {
 
 function Picture({ onClose }) {
   const { t, me, reloadMe } = useApp()
+  const input = useRef(null)
+  const [photo, setPhoto] = useState(null)
   const choose = useAction(async (avatar) => {
     await ask(supabase.rpc('change_my_picture', { p_avatar: avatar }))
     if (await reloadMe() === false) throw new Error('offline')
+    if (me.photo) await clearPhotos(me.id)
     onClose()
+  })
+  const open = useAction(async (file) => {
+    try { setPhoto(await openPhoto(file)) } catch { open.setProblem(t('badPhoto')) }
   })
   return (
     <Dialog title={t('changePicture')} onClose={onClose}>
-      <div className="pictures">
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { const [file] = e.target.files; e.target.value = ''; if (file) open.run(file) }} />
+      {photo && <PlacePhoto key={photo.src} photo={photo} onClose={onClose} />}
+      <button type="button" className={photo ? 'button' : 'button main'} disabled={open.busy || choose.busy} onClick={() => input.current.click()}>
+        <Icon name="upload" />{t(open.busy ? 'opening' : photo || me.photo ? 'otherPhoto' : 'ownPhoto')}
+      </button>
+      <Problem>{open.problem}</Problem>
+      {!photo && <p className="muted small">{t('photoSeen')}</p>}
+      {!photo && <span className="label">{t('orDrawn')}</span>}
+      {!photo && <div className="pictures">
         {Array.from({ length: faceCount }, (_, i) => i + 1).map((n) => (
-          <button key={n} type="button" aria-label={t('picture', { n })} aria-pressed={me.avatar === n} disabled={choose.busy} onClick={() => choose.run(n)}>
+          <button key={n} type="button" aria-label={t('picture', { n })} aria-pressed={!me.photo && me.avatar === n} disabled={choose.busy} onClick={() => choose.run(n)}>
             <Face person={{ avatar: n }} size={60} />
           </button>
         ))}
-      </div>
+      </div>}
       <Problem>{choose.problem}</Problem>
     </Dialog>
+  )
+}
+
+// Drag the photo, or use the arrow keys, until the face sits in the circle.
+const CIRCLE = 240
+function PlacePhoto({ photo, onClose }) {
+  const { t, me, reloadMe } = useApp()
+  const { naturalWidth: w, naturalHeight: h } = photo
+  const [at, setAt] = useState({ x: w / 2, y: h / 2, zoom: 1 })
+  const box = useRef(null)
+  const from = useRef([0, 0])
+  const side = Math.min(w, h) / at.zoom
+  const scale = CIRCLE / side
+  // The circle always stays full.
+  const put = (change) => setAt((now) => {
+    const next = { ...now, ...change(now) }
+    const half = Math.min(w, h) / next.zoom / 2
+    return { ...next, x: Math.min(w - half, Math.max(half, next.x)), y: Math.min(h - half, Math.max(half, next.y)) }
+  })
+  const move = (dx, dy) => put((now) => ({ x: now.x - dx / scale, y: now.y - dy / scale }))
+  useEffect(() => { box.current.focus() }, [])
+  const save = useAction(async () => {
+    await savePhoto(me, await cutPhoto(photo, { x: at.x, y: at.y, side }))
+    if (await reloadMe() === false) throw new Error('offline')
+    onClose()
+  })
+  const arrows = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }
+  return (
+    <>
+      <div ref={box} className="place-photo" role="group" aria-label={t('movePhoto')} tabIndex={0} style={{ width: CIRCLE, height: CIRCLE }}
+        onKeyDown={(e) => { if (arrows[e.key]) { e.preventDefault(); move(...arrows[e.key]) } }}
+        onPointerDown={(e) => { if (e.isPrimary) { e.currentTarget.setPointerCapture(e.pointerId); from.current = [e.clientX, e.clientY] } }}
+        onPointerMove={(e) => {
+          if (!e.isPrimary || !e.buttons) return
+          move(e.clientX - from.current[0], e.clientY - from.current[1])
+          from.current = [e.clientX, e.clientY]
+        }}>
+        <img src={photo.src} alt="" draggable={false} style={{ width: w * scale, height: h * scale, left: CIRCLE / 2 - at.x * scale, top: CIRCLE / 2 - at.y * scale }} />
+      </div>
+      <p className="muted small" style={{ textAlign: 'center' }}>{t('movePhoto')}</p>
+      <label className="zoom"><span className="label">{t('zoom')}</span>
+        <input type="range" min="1" max="4" step=".05" value={at.zoom} onChange={(e) => { const zoom = Number(e.target.value); put(() => ({ zoom })) }} />
+      </label>
+      <Problem>{save.problem}</Problem>
+      <button type="button" className="button main" disabled={save.busy} onClick={save.run}>{t(save.busy ? 'saving' : 'savePhoto')}</button>
+    </>
   )
 }
 

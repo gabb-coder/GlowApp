@@ -5,6 +5,7 @@ import { ourName } from '../lib/cells.js'
 import { quizName } from '../lib/quiz.js'
 import { inputDate, logTime, mayBeUnder18, shortDate, shortDay } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
+import { clearPhotos } from '../lib/photos.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle } from '../ui.jsx'
@@ -27,7 +28,7 @@ async function everyone() {
   const all = []
   for (;;) {
     const page = await ask(supabase.from('profiles')
-      .select('id, name, avatar, level, status, cell_id, person_details(email, birth_year), leader_areas(area, cell_id), parent_approvals(parent_phone, answer)')
+      .select('id, name, avatar, photo, level, status, cell_id, person_details(email, birth_year), leader_areas(area, cell_id), parent_approvals(parent_phone, answer)')
       .order('created_at').order('id').range(all.length, all.length + 999))
     all.push(...page)
     // Whoever has the most access comes first, as in the design.
@@ -288,6 +289,7 @@ function Person({ person, made, owner, cells, cellName, refresh, onClose }) {
         <div className="divided"><span className="label">{t('waitingPeople')}</span><SendToParent plain person={person} approval={person.parent_approvals} made={made} reload={refresh} /></div>
       )}
       {!locked && person.status !== 'waiting_for_parent' && !person.parent_approvals && <MarkUnder18 person={person} refresh={refresh} />}
+      {!locked && person.photo && <PhotoDown person={person} refresh={refresh} />}
       <Problem>{act.problem}</Problem>
       {!locked && <PasswordLink person={person} refresh={refresh} />}
       {!self && locked && <p className="divided muted small">{t('ownerOnly')}</p>}
@@ -299,6 +301,23 @@ function Person({ person, made, owner, cells, cellName, refresh, onClose }) {
         </div>
       )}
     </Dialog>
+  )
+}
+
+// For a photo that should not be there.
+function PhotoDown({ person, refresh }) {
+  const { t } = useApp()
+  const take = useAction(async () => {
+    await run('remove_photo', { p_person: person.id })
+    await clearPhotos(person.id)
+    await refresh()
+  })
+  return (
+    <div className="divided">
+      <span className="photo-down"><Face person={person} size={64} /><span className="muted small">{t('photoDownHint')}</span></span>
+      <button type="button" className="button coral" disabled={take.busy} onClick={take.run}>{t('photoDown')}</button>
+      <Problem>{take.problem}</Problem>
+    </div>
   )
 }
 

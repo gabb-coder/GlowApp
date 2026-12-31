@@ -481,6 +481,114 @@ describe('Settings', () => {
     await sql(`update profiles set name = 'olive' where id = $1`, [id('olive')])
   })
 
+  // A picture from a phone, with the place it was taken hidden inside.
+  const fromPhone = async (page) => {
+    const bytes = Buffer.from(await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 900 })
+      const pen = canvas.getContext('2d')
+      pen.fillStyle = '#c33'; pen.fillRect(0, 0, 600, 300)
+      pen.fillStyle = '#3c3'; pen.fillRect(0, 300, 600, 600)
+      return canvas.toDataURL('image/jpeg').split(',')[1]
+    }), 'base64')
+    const hidden = Buffer.from('Exif\0\0THE-PLACE-IT-WAS-TAKEN')
+    const mark = Buffer.from([0xff, 0xe1, 0, hidden.length + 2])
+    return { name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([bytes.subarray(0, 2), mark, hidden, bytes.subarray(2)]) }
+  }
+  const photos = () => sql(`select name from storage.objects where bucket_id = 'photos'`)
+  const shown = (page, name) => page.locator(`img.face.photo[src*="${name}"]`).first()
+  // The middle of what is in the circle.
+  const colour = (page, src) => page.evaluate(async (link) => {
+    const bitmap = await createImageBitmap(await (await fetch(link)).blob())
+    const pen = Object.assign(document.createElement('canvas'), { width: 320, height: 320 }).getContext('2d')
+    pen.drawImage(bitmap, 0, 0)
+    return { size: [bitmap.width, bitmap.height], top: [...pen.getImageData(160, 10, 1, 1).data.slice(0, 2)].map((n) => n > 128) }
+  }, src)
+
+  test('your own photo is cut to the circle, loses what was hidden in it, and shows to your cell', async () => {
+    const page = await phone('esther')
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await press(page, 'Change picture')
+    const file = page.locator('input[type=file]')
+    await file.setInputFiles({ name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no') })
+    await see(page, "That picture can't be opened")
+    await file.setInputFiles(await fromPhone(page))
+    const circle = page.getByRole('group', { name: 'Drag the photo to move it' })
+    await circle.waitFor()
+    // A tap beside the box does not throw it away.
+    await page.mouse.click(5, 5)
+    // Dragged right down, the top of the photo is in the circle and no gap shows above it.
+    const box = await circle.boundingBox()
+    await page.mouse.move(box.x + 120, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 120, box.y + 230, { steps: 4 })
+    await page.mouse.up()
+    expect(await circle.locator('img').evaluate((img) => [img.style.top, img.style.left])).toEqual(['0px', '0px'])
+    await page.getByLabel('Zoom').fill('2')
+    await circle.focus()
+    await page.keyboard.press('ArrowUp')
+    expect(await circle.locator('img').evaluate((img) => parseFloat(img.style.top))).toBeLessThan(0)
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown')
+    await press(page, 'Use this photo')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    const [{ photo }] = await sql('select photo from profiles where id = $1', [id('esther')])
+    expect((await photos()).map((f) => f.name)).toEqual([photo])
+    await shown(page, photo).waitFor()
+    const src = await shown(page, photo).getAttribute('src')
+    expect(await colour(page, src)).toEqual({ size: [320, 320], top: [true, false] })
+    const kept = Buffer.from(await (await fetch(src)).arrayBuffer())
+    expect(kept.length).toBeLessThan(60000)
+    expect(kept.includes('THE-PLACE')).toBe(false)
+    expect(kept.includes('Exif')).toBe(false)
+
+    // Someone in the same cell sees it, with one request for the links.
+    await sql(`insert into meeting_replies (meeting_id, person_id, answer) select m.id, $1, 'coming' from cell_meetings m where cell_id = $2 and starts_at > now() and cancelled_at is null
+      on conflict (meeting_id, person_id) do update set answer = 'coming'`, [id('esther'), world.cells.Cedar])
+    const mate = await phone('olive', '/cell')
+    await shown(mate, photo).waitFor()
+    expect(await shown(mate, photo).evaluate((img) => img.complete && img.naturalWidth)).toBe(320)
+
+    // Another photo takes its place, and the old file goes.
+    await press(page, 'Change picture')
+    await page.getByRole('button', { name: 'Choose another photo' }).waitFor()
+    await page.locator('input[type=file]').setInputFiles(await fromPhone(page))
+    await press(page, 'Use this photo')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    const [{ photo: second }] = await sql('select photo from profiles where id = $1', [id('esther')])
+    expect(second).not.toBe(photo)
+    await expect.poll(async () => (await photos()).map((f) => f.name)).toEqual([second])
+
+    // A developer takes it down.
+    const developer = await phone('gabriel', '/console')
+    await shown(developer, second).waitFor()
+    await developer.getByRole('row', { name: /esther/ }).getByRole('button').last().click()
+    await press(developer, 'Take down photo')
+    await expect.poll(photos).toEqual([])
+    await stored('select photo from profiles where id = $1', [id('esther')], [{ photo: null }])
+    await developer.getByRole('button', { name: 'Take down photo' }).waitFor({ state: 'detached' })
+    await press(developer, 'Close')
+    await see(developer, "Took down esther's photo")
+  })
+
+  test('a photo that will not load leaves the drawing, and choosing a drawing deletes the photo', async () => {
+    const page = await phone('ivy', '/settings')
+    await press(page, 'Change picture')
+    await page.locator('input[type=file]').setInputFiles(await fromPhone(page))
+    await press(page, 'Use this photo')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    expect(await photos()).toHaveLength(1)
+    const other = await phone('ivy')
+    await other.route('**/object/sign/photos/**', (route) => route.abort())
+    await other.reload()
+    await other.locator('img.face:not(.photo)').first().waitFor()
+    other.problems.length = 0
+    await press(page, 'Change picture')
+    expect(await page.locator('.pictures [aria-pressed=true]').count()).toBe(0)
+    await press(page, 'Picture 3')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await expect.poll(photos).toEqual([])
+    await stored('select avatar, photo from profiles where id = $1', [id('ivy')], [{ avatar: 3, photo: null }])
+  })
+
   test('the password changes only with the current one, even if the reply is lost', async () => {
     const page = await phone()
     await fillJoin(page, { year: 1999, name: 'Pia', email: 'pia@example.com' })

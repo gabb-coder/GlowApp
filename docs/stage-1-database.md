@@ -20,7 +20,7 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 
 | Table | Holds | Who sees it | Who changes it |
 | --- | --- | --- | --- |
-| `profiles` | Name, language, avatar, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language, name and picture. Everything else goes through the console actions below. |
+| `profiles` | Name, language, picture, photo, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language, name and picture. Everything else goes through the console actions below. |
 | `person_details` | Email, year of birth, privacy consent | Yourself and developers | Nobody directly |
 | `leader_areas` | Which areas a leader has: a cell, youth pastor, worship, quizzes, camp | Yourself and developers | Developers |
 | `parent_approvals` | Parent's phone, their answer, their name | That cell's leader until the parent says yes, and developers | Only the parent's link sets the answer |
@@ -52,9 +52,13 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 
 Five more tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
 
-There are two private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
+There are three private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
 
-The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, and never more than ten that no sign-up uses. A receipt in use cannot be replaced or deleted. Neither store gives out links to upload with later, because those skip the rules.
+The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, and never more than ten that no sign-up uses. A receipt in use cannot be replaced or deleted.
+
+The third is `photos`, for people's own pictures: JPEG only, up to half a megabyte, because the app shrinks each one first. Everyone with an open account has a folder of their own, and nobody else can add to it. A photo opens only for someone the app shows that person to: whoever can read their profile, or finds them on a sent roster, a swap, a camp list, an attendance list, the youth pastor's list or a named prayer request. Knowing the file's name is not enough. The one in use cannot be replaced or deleted, and never more than five others can wait there.
+
+None of the three gives out links to upload with later, because those skip the rules.
 
 ## Rules worth knowing
 
@@ -72,6 +76,14 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - Nobody else can change the owner in the app. The database also refuses to pause them, step them down or delete them.
 - Whoever joins with the owner code becomes the owner. The code is made in the Supabase dashboard, works once and lasts 7 days.
 - To hand over, make the new person a developer, then change `person_id` in the `owner` table in Supabase.
+
+**Photos**
+- You put up your own, and nobody can do it for you. Someone waiting for a parent or paused cannot.
+- The app cuts the photo to a small square on your phone before sending it. That also leaves behind what the phone hid in the file, such as where it was taken.
+- Choosing a drawing takes your photo down, and the app then deletes the file.
+- A developer can take down someone else's, and the log keeps who did. Only the owner can take down a developer's, and nobody else the owner's.
+- A request on the prayer wall without a name never gives out the photo.
+- A photo opens with a link that lasts an hour, so someone who loses access may still see one already on their screen until then.
 
 **Codes and sign-in**
 - Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess. Capitals, spaces and the dash do not matter when typing one.

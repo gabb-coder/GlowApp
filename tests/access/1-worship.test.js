@@ -79,7 +79,7 @@ describe('reading', () => {
     expect(await place('rachel', service, 'drums')).toBeUndefined()
     expect(await place('rachel', service, 'guitar')).toMatchObject({ id: null, name: null, coming: null })
     // Only this much is given away about someone in another cell.
-    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'id', 'name', 'part'])
+    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'id', 'name', 'part', 'photo'])
   })
   test('worship leaders and developers see drafts', async () => {
     for (const who of ['esther', 'mei', 'gabriel']) {
@@ -118,7 +118,7 @@ describe('reading', () => {
   test('the list of everyone is only for worship leaders', async () => {
     for (const who of ['joel', 'rachel', 'daniel']) expect(await ok(as(who).rpc('worship_people'))).toEqual([])
     const people = await ok(as('esther').rpc('worship_people'))
-    expect(people.find((p) => p.id === id('joel'))).toEqual({ id: id('joel'), name: 'joel', avatar: expect.any(Number), parts: ['keyboard', 'sound'] })
+    expect(people.find((p) => p.id === id('joel'))).toEqual({ id: id('joel'), name: 'joel', avatar: expect.any(Number), photo: null, parts: ['keyboard', 'sound'] })
     for (const locked of ['sam', 'pat']) expect(people.map((p) => p.id)).not.toContain(id(locked))
   })
   test('switched off, it is closed to everyone but developers, worship leaders too', async () => {
@@ -174,7 +174,7 @@ describe('swapping', () => {
 
   test('whoever cannot come sees who else does it and is free', async () => {
     expect(await swappers('joel', service)).toEqual([
-      { id: id('hannah'), name: 'hannah', avatar: expect.any(Number), state: 'free' }, { id: id('olive'), name: 'olive', avatar: expect.any(Number), state: 'free' }])
+      { id: id('hannah'), name: 'hannah', avatar: expect.any(Number), photo: null, state: 'free' }, { id: id('olive'), name: 'olive', avatar: expect.any(Number), photo: null, state: 'free' }])
     await sql(`insert into worship_away select $1, day from worship_services where id = $2`, [id('hannah'), service.id])
     await sql(`update worship_roster set person_id = $1 where service_id = $2 and part = 'guitar'`, [id('olive'), service.id])
     expect(await swappers('joel', service)).toEqual([])
@@ -204,7 +204,7 @@ describe('swapping', () => {
   test('only the one who was asked sees the ask and takes the place', async () => {
     await expectRefused(askTo('joel', service, 'ivy'))
     await ok(askTo('joel', service, 'hannah'))
-    expect((await one('hannah', service)).asked).toEqual([{ part: 'keyboard', name: 'joel', avatar: expect.any(Number) }])
+    expect((await one('hannah', service)).asked).toEqual([{ part: 'keyboard', name: 'joel', avatar: expect.any(Number), photo: null }])
     for (const who of ['joel', 'olive', 'rachel', 'esther', 'gabriel']) expect((await one(who, service)).asked).toEqual([])
     for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'olive', 'rachel', 'esther', 'gabriel']) await expectRefused(reply(who, service, true))
     await expectRefused(reply('hannah', service, null))

@@ -66,7 +66,7 @@ select private.make_password_link_for('their-email@example.com');
 
 ## Before under-18s join
 
-The owner approved the privacy notice, as version 1, on 31 December 2026.
+The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, and is waiting for the owner's approval.
 Its words are in `src/text/en.js` and `src/text/zh.js`. When they change, get them approved again
 and change the version in `src/lib/consent.js`.
 
