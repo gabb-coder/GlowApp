@@ -13,6 +13,8 @@ $$;
 create function public.set_photo_ok(p_event uuid, p_ok boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Being marked as under 18 holds this row too, so one waits for the other.
+  perform 1 from public.profiles where id = auth.uid() for key share;
   if p_ok is null or not private.can_use_album() or not private.signed_up(p_event)
     or coalesce((select private.may_be_under_18(birth_year) from public.person_details where person_id = auth.uid()), true) then
     raise exception 'Not allowed' using errcode = '42501';
@@ -57,10 +59,11 @@ create trigger forget_photo_ok before update of parent_answer on public.event_si
 ------------------------------------------------------------------------------
 alter table private.event_links add column photos_only boolean not null default false;
 
--- As before. One about photos works for as long as photos can be added.
+-- As before. One about photos works for as long as photos can be added, and while the parent is the one to ask.
 create or replace function private.event_link_is_good(l private.event_links) returns boolean
 language sql stable security definer set search_path = '' as $$
   select l.expires_at > now()
+    and (not l.photos_only or (select private.may_be_under_18(birth_year) from public.person_details where person_id = l.person_id))
     and exists (select 1 from public.events where id = l.event_id and opened_at is not null and cancelled_at is null
       and case when l.photos_only then ends_at > now() - interval '60 days' else starts_at > now() end)
     and exists (select 1 from public.profiles m where m.id = l.made_by and m.status = 'active'
@@ -75,6 +78,7 @@ declare
   theirs public.event_signups;
 begin
   perform private.require_camp_leader();
+  perform 1 from public.profiles where id in (auth.uid(), p_person) order by id for key share;
   perform 1 from public.events where id = p_event for no key update;
   select * into theirs from public.event_signups where event_id = p_event and person_id = p_person for update;
   if theirs.parent_answer is distinct from true or p_person = auth.uid() or not private.can_use_album() or not exists (select 1 from public.events
@@ -128,7 +132,8 @@ returns table (child_name text, is_camp boolean, title text, title_zh text, star
 language sql stable security definer set search_path = '' as $$
   select p.name, e.is_camp, e.title, e.title_zh, e.starts_at, e.ends_at, e.venue, e.venue_zh,
     e.about, e.about_zh, e.bring, e.bring_zh, e.fee_sen, e.contact_name, e.contact_phone,
-    e.is_camp and private.feature_on('camp_medical'), private.feature_on('camp_album'), l.photos_only
+    e.is_camp and private.feature_on('camp_medical'), 
+    private.feature_on('camp_album') and (select private.may_be_under_18(birth_year) from public.person_details where person_id = l.person_id), l.photos_only
   from private.event_links l join public.profiles p on p.id = l.person_id join public.events e on e.id = l.event_id
   where l.token_hash = extensions.digest(p_token, 'sha256') and private.event_link_is_good(l)
 $$;
@@ -161,7 +166,8 @@ begin
     return false;
   end if;
   update public.event_signups set parent_answer = p_approve, parent_name = btrim(p_parent_name), parent_consent = p_consent_version, parent_answered_at = now(),
-      photo_ok = case when p_approve and private.feature_on('camp_album') then p_photo_ok end
+      photo_ok = case when p_approve and private.feature_on('camp_album')
+        and (select private.may_be_under_18(birth_year) from public.person_details where person_id = link.person_id) then p_photo_ok end
     where event_id = link.event_id and person_id = link.person_id;
   insert into public.activity_log (action, person_id, details)
     select case when p_approve then 'event_parent_approved' else 'event_parent_declined' end, link.person_id,

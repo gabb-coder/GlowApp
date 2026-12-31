@@ -57,11 +57,11 @@ begin
 end $$;
 
 -- Leaving holds the sign-up before any rule about the row can run, so the event is held here, before that.
--- A delete doesn't say which event it is about yet, so this holds each one that is not over. There are only a few.
+-- A delete doesn't say which event it is about yet, so this holds each one that can still change: links about photos work until 60 days after the end. There are only a few.
 create function private.hold_events() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform 1 from public.events where ends_at > now() order by id for no key update;
+  perform 1 from public.events where ends_at > now() - interval '60 days' order by id for no key update;
   return null;
 end $$;
 create trigger hold_events before delete on public.event_signups
@@ -192,6 +192,7 @@ declare
   theirs public.event_signups;
 begin
   perform private.require_camp_leader();
+  perform 1 from public.profiles where id in (auth.uid(), p_person) order by id for key share;
   select places into most from public.events where id = p_event for no key update;
   select * into theirs from public.event_signups where event_id = p_event and person_id = p_person for update;
   if theirs.person_id is null or p_person = auth.uid() or not private.event_ahead(p_event) or theirs.waiting_since is not null then

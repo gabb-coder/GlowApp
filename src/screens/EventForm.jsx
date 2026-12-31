@@ -21,8 +21,9 @@ export default function EventForm({ id }) {
     if (id) {
       const [event = null] = await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since, parent_answer)').eq('id', id).is('cancelled_at', null))
       // Only for a warning, so the form opens without it too.
-      const medical = event?.is_camp && me.on('camp_medical') ? (await supabase.rpc('camp_medical_states', { p_event: id })).data : null
-      return event && { ...event, medical: Boolean(medical?.some((m) => m.state !== 'empty')) }
+      // If it can't be read, there may be some.
+      const { data: medical } = event?.is_camp && me.on('camp_medical') ? await supabase.rpc('camp_medical_states', { p_event: id }) : { data: [] }
+      return event && { ...event, medical: !medical || medical.some((m) => m.state !== 'empty') }
     }
     const starts_at = nextSaturday()
     return { ...NEW, starts_at, ends_at: fromInputs(inputDate(starts_at), '20:00') }

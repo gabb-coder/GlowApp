@@ -120,7 +120,7 @@ function Swap({ service, part, people, reload }) {
   return <>
     {people.map((p) => (
       <div key={p.id} className="swap"><Face person={p} size={38} />
-        <span>{t(p.state === 'refused' ? 'cantEither' : `can_${part}`, { name: firstName(p.name) })}</span>
+        <span>{t({ refused: 'cantEither', asked: 'waitingFor' }[p.state] ?? `can_${part}`, { name: firstName(p.name) })}</span>
         {p.state !== 'refused' && <button type="button" className="button slim" aria-disabled={p.state === 'asked' || askThem.busy}
           aria-label={`${t(p.state === 'asked' ? 'asked' : 'ask')} ${p.name}`} onClick={() => p.state === 'asked' || askThem.run(p)}>{t(p.state === 'asked' ? 'asked' : 'ask')}</button>}
       </div>

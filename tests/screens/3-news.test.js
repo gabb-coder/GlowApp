@@ -301,6 +301,39 @@ describe('Sermon notes', () => {
     await expect.poll(() => phoneNotes(page)).toEqual([])
     page.problems.length = 0
   })
+  test('what the phone kept when it ended the app is saved the next time, also over an earlier note', async () => {
+    const sermon = await putSermon(sql)
+    for (const text of ['Typed with no signal', 'And a second time']) {
+      const page = await phone('joel', `/sermons/${sermon}`)
+      await page.getByLabel('Your notes').waitFor()
+      await page.route('**/rest/v1/sermon_notes*', (route) => route.abort())
+      await page.getByLabel('Your notes').fill(text)
+      await see(page, 'Not saved yet')
+      const left = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('glow.note.')))
+      expect(left).toHaveLength(1)
+      page.problems.length = 0
+      // A new phone page with only what was stored then: the old one never gets to save.
+      const again = await phone('joel', '/settings')
+      await again.evaluate((all) => { for (const [k, v] of all) localStorage.setItem(k, v) }, left)
+      await again.goto(`${app}/sermons/${sermon}`)
+      await expect.poll(() => again.getByLabel('Your notes').inputValue()).toBe(text)
+      await stored('select body from sermon_notes', [], [{ body: text }])
+      await expect.poll(() => phoneNotes(again)).toEqual([])
+      await page.close()
+    }
+  })
+  test('switched off or paused while typing: it never says the sermon was deleted, and the words stay on the phone', async () => {
+    const sermon = await putSermon(sql)
+    const page = await phone('joel', `/sermons/${sermon}`)
+    await page.getByLabel('Your notes').waitFor()
+    await sql(`update feature_switches set is_on = false where key = 'sermon_notes'`)
+    try {
+      await page.getByLabel('Your notes').fill('Half a thought')
+      await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+      expect(await phoneNotes(page)).toHaveLength(1)
+    } finally { await sql(`update feature_switches set is_on = true where key = 'sermon_notes'`) }
+    page.problems.length = 0
+  })
   test('two phones at once lose nothing', async () => {
     const sermon = await putSermon(sql)
     const [one, two] = [await phone('joel', `/sermons/${sermon}`), await phone('joel', `/sermons/${sermon}`)]
@@ -323,7 +356,7 @@ describe('Sermon notes', () => {
     await ok(as('gabriel').from('sermons').delete().eq('id', sermon))
     await page.unroute('**/rest/v1/sermon_notes*')
     await looked(page)
-    await see(page, 'This sermon was deleted before your notes were saved.')
+    await see(page, "You can't open this sermon any more, and your notes on it were not saved.")
     expect(new URL(page.url()).pathname).toBe(`/sermons/${sermon}`)
     expect(await page.locator('.left-over').innerText()).toBe('Half an hour\nof typing')
     expect(await phoneNotes(page)).toHaveLength(1)
@@ -354,7 +387,7 @@ describe('Sermon notes', () => {
     await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('glow.note.')) throw new DOMException('Full', 'QuotaExceededError'); set.call(this, key, value) } })
     await ok(as('gabriel').from('sermons').delete().eq('id', sermon))
     await page.getByLabel('Your notes').fill('Only on this page')
-    await see(page, 'This sermon was deleted before your notes were saved.')
+    await see(page, "You can't open this sermon any more, and your notes on it were not saved.")
     expect(await page.locator('.left-over').innerText()).toBe('Only on this page')
     expect(await phoneNotes(page)).toEqual([])
     page.problems.length = 0

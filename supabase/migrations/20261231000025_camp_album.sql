@@ -88,6 +88,7 @@ create policy "clear away deleted camp photos" on storage.objects for delete to 
 create function public.add_camp_photo(p_event uuid, p_photo uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform 1 from public.profiles where id = auth.uid() for key share;
   perform 1 from public.events where id = p_event for no key update;
   if not private.adds_photos(p_event)
     or not exists (select 1 from storage.objects where bucket_id = 'camp-photos' and name = p_event || '/' || p_photo || '.jpg') then

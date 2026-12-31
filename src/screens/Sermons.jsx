@@ -83,7 +83,7 @@ function Leftover({ person, sermon, onGone }) {
 }
 
 export function Sermon({ id }) {
-  const { t, language, me } = useApp()
+  const { t, language, me, reloadMe } = useApp()
   const [, go] = useLocation()
   const { data: s, error, reload } = useLoad(() => loadSermon(id), [id, me.id])
   if (s === null) {
@@ -101,7 +101,7 @@ export function Sermon({ id }) {
             {outline.length ? <ul className="outline">{outline.map((p, i) => <li key={i}>{p.text}{p.under.length > 0 && <ul>{p.under.map((u, n) => <li key={n}>{u}</li>)}</ul>}</li>)}</ul>
               : <p className="muted">{t('sermonNoOutline')}</p>}
           </section>
-          {s.published_at && <Notes key={s.id} person={me.id} sermon={s.id} refused={reload} />}
+          {s.published_at && <Notes key={s.id} person={me.id} sermon={s.id} refused={() => { reloadMe(); reload() }} />}
           {me.writesSermons && <Link href={`/sermons/${s.id}/edit`} className="button">{t('sermonChange')}</Link>}
         </>}
       </main>

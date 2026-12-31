@@ -200,15 +200,18 @@ None of the four gives out links to upload with later, because those skip the ru
 **Medical details**
 - Only for a camp, and only from people with a place. An emergency contact is always needed.
 - Camp leaders and developers open them one person at a time, or as a list of who to call while the camp is on. Each look is logged first, without what it said.
+- The list of who to call shows that someone takes medicines, never which.
 - They are deleted 7 days after the camp ends, or when the camp is cancelled or stops being a camp, the parent says no, or the person comes off the list. This runs every night. They are in no backup.
 
 **The camp album**
 - Everyone who had a place sees it. Someone under 18 needs their parent's yes to the event first.
-- Whether someone may be in photos is asked separately. Under 18, only the parent's link can say yes. The app lists who to leave out, but cannot tell who is in a photo.
+- Whether someone may be in photos is asked separately. Under 18, only the parent's link can say yes. If they said yes to going but not to photos, a camp leader can send a link that asks only about photos, until 60 days after the end. The app lists who to leave out, but cannot tell who is in a photo.
 - Anyone who can see a photo can take it down at once, ten a day. A camp leader then deletes it or puts it back.
 
 **Birthdays, sermon notes, reading plans and announcements**
-- How many people read a day shows only when at least three others have, so nobody can work out who.
+- How many people read a day shows only when at least three others have, and the cell has at least three other people. Someone paused or moved still counts, so the number never shows whether they had read. In a small cell, or right after someone taps, people may still guess.
+- A plan can be corrected for an hour, while nobody has read. Someone who still has the first one open could then tick a day of the corrected one.
+- With birthdays switched off, you still see and can remove your own.
 - A sermon that someone has written notes about cannot be deleted. The writer learns that there are notes, not whose.
 - Attendance trends give a cell's leaders, the youth pastor and developers totals for each week, without names.
 
@@ -255,11 +258,11 @@ A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
 A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_roster`, `save_songs`.
 
-A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`, `give_place`, `camp_medical_states`, `add_camp_photo`, `put_back_camp_photo`, `delete_camp_photo`, `take_back_photo_ok`. Also `note_medical_look`, then `camp_medical_of`, and `note_contacts_look`, then `camp_contacts`: the look is logged before anything is given.
+A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`, `give_place`, `camp_medical_states`, `add_camp_photo`, `put_back_camp_photo`, `delete_camp_photo`, `take_back_photo_ok`, `create_photo_link`. Also `note_medical_look`, then `camp_medical_of`, and `note_contacts_look`, then `camp_contacts`: the look is logged before anything is given.
 
 Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `use_my_photo`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. Also `news`, `my_reading_plans`, `save_camp_medical`, `set_photo_ok`, `event_places`, `my_notices`, `choose_notices`, `save_phone`, `test_notice`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`, `take_down_camp_photo`.
 
-Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`.
+Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`, `answer_photo_link`.
 
 Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`, and `forget_phone`, for whoever holds that phone's own address.
 

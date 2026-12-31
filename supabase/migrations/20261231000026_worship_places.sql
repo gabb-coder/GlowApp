@@ -15,6 +15,8 @@ create unique index once_in_a_part on public.worship_roster (service_id, part, p
 alter table private.worship_swaps add column place smallint not null default 1;
 -- Had this place and gave it to someone else, which also counts as refused.
 alter table private.worship_swaps add column gave_up boolean not null default false;
+-- Older ones do not say which it was, so nobody who said no is asked again.
+update private.worship_swaps set gave_up = true where refused;
 alter table private.worship_swaps add primary key (service_id, part, place, person_id);
 alter table private.worship_swaps add foreign key (service_id, part, place) references public.worship_roster (service_id, part, place) on delete cascade;
 drop index private.one_ask_at_a_time;

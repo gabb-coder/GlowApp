@@ -163,6 +163,13 @@ describe('making and ending one', () => {
     await sql('delete from plan_reads where plan_id = $1', [again.p_id])
     await sql(`update reading_plans set created_at = now() - interval '61 minutes' where id = $1`, [again.p_id])
     expect((await make('rachel', Lantern, { ...again, p_title: 'Another' })).error).toMatchObject({ code: '22023', hint: 'started' })
+    // The hour counts from the first try, so correcting it again and again does not make it longer.
+    const another = { p_id: crypto.randomUUID() }
+    await ok(make('daniel', Cedar, another))
+    await sql(`update reading_plans set created_at = now() - interval '50 minutes' where id = $1`, [another.p_id])
+    await ok(make('daniel', Cedar, { ...another, p_title: 'Second' }))
+    await sql(`update reading_plans set created_at = created_at - interval '20 minutes' where id = $1`, [another.p_id])
+    expect((await make('daniel', Cedar, { ...another, p_title: 'Third' })).error).toMatchObject({ code: '22023', hint: 'started' })
     // The same again is still fine the next day.
     await sql('update reading_plans set starts_on = starts_on - 1, ends_on = ends_on - 1 where id = $1', [again.p_id])
     await ok(make('rachel', Lantern, { ...again, p_starts_on: await day(-1) }))

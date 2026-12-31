@@ -202,6 +202,12 @@ describe('Medical details', () => {
     await page.reload()
     await page.getByLabel('What is it?').selectOption('event')
     await see(page, 'the ones people have filled in are deleted')
+    // Also when the app could not find out whether there are any.
+    await page.route('**/rpc/camp_medical_states*', (route) => route.abort())
+    await page.reload()
+    await page.getByLabel('What is it?').selectOption('event')
+    await see(page, 'the ones people have filled in are deleted')
+    page.problems.length = 0
     await press(page, 'Save')
     await stored('select 1 from camp_medical where event_id = $1', [camp], [])
   })
@@ -338,6 +344,21 @@ describe('The album', () => {
     await page.getByRole('button', { name: 'Photo 4 of 4' }).waitFor()
     await page.waitForTimeout(700)
     expect(await sql('select 1 from camp_photos where event_id = $1', [camp])).toHaveLength(4)
+  })
+
+  test('pictures that could not be opened say so, and are tried again', async () => {
+    const camp = await putEvent(sql, { days: -1 })
+    await putSignup(sql, camp, id('joel'))
+    await putPhoto(camp); await putPhoto(camp)
+    const page = await phone('joel', '/')
+    await page.route('**/storage/v1/object/**', (route) => route.abort())
+    await page.goto(`${app}/events/${camp}/album`)
+    await see(page, "That didn't work")
+    await page.unroute('**/storage/v1/object/**')
+    await press(page, 'Try again')
+    await expect.poll(() => page.locator('.album img').count()).toBe(2)
+    await expect.poll(() => page.getByRole('button', { name: 'Try again' }).count()).toBe(0)
+    page.problems.length = 0
   })
 
   test('only the pictures near the screen are kept, and one taken down is gone when the page is looked at again', async () => {

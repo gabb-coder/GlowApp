@@ -108,6 +108,19 @@ describe('Birthdays', () => {
     await see(page, 'Nothing was removed.')
   })
 
+  test('someone paused while it is open is told they are, not that it is gone', async () => {
+    await put('joel', today)
+    const page = await phone('joel', '/settings')
+    await press(page, 'My birthday')
+    await page.getByRole('button', { name: 'Remove my birthday' }).waitFor()
+    await sql(`update profiles set status = 'paused' where id = $1`, [id('joel')])
+    try {
+      await press(page, 'Remove my birthday')
+      await see(page, 'Your account is paused')
+      await stored('select 1 as n from birthdays where person_id = $1', [id('joel')], [{ n: 1 }])
+    } finally { await sql(`update profiles set status = 'active' where id = $1`, [id('joel')]) }
+  })
+
   test('a birthday that could not be saved says so, and nothing picked is lost', async () => {
     const page = await phone('joel', '/settings')
     await press(page, 'My birthday')

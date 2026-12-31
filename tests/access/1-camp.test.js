@@ -495,6 +495,21 @@ describe('a yes to photos', () => {
       expect(await photoOk('joel')).toBe(true)
     } finally { await makeAdult(sql, id('ivy')); await sql(`update profiles set status = 'active' where id = $1`, [id('ivy')]) }
   })
+  test('nor does one tapped at the same moment as they are marked under 18 stay', async () => {
+    await putSignup(sql, camp, id('ivy'))
+    const hold = new pg.Client(world.db)
+    await hold.connect()
+    try {
+      await hold.query('begin')
+      await hold.query('select 1 from profiles where id = $1 for update', [id('ivy')])
+      const yes = say('ivy', true, camp).then((r) => r)
+      await expect.poll(async () => (await sql('select 1 from pg_locks where not granted')).length).toBeGreaterThan(0)
+      await hold.query('update person_details set birth_year = extract(year from now())::int - 14 where person_id = $1', [id('ivy')])
+      await hold.query('commit')
+      await expectRefused(yes)
+      expect((await signup(camp, 'ivy')).photo_ok).toBeNull()
+    } finally { await hold.end(); await makeAdult(sql, id('ivy')) }
+  })
   test('switched off, nobody but developers answers, and a parent is not recorded as asked', async () => {
     const token = await link()
     await switched(false, ['camp_album'])
@@ -571,6 +586,27 @@ describe('a link that asks a parent only about photos', () => {
       await switched(false, ['camp_album']); await dead(token); await expectRefused(make()); await switched(true)
     } finally { await paused('esther', false); await switched(true) }
     expect(await ok(answer(token))).toBe(true)
+  })
+  test('it stops once they are old enough to answer for themself', async () => {
+    const token = await ok(make())
+    await makeAdult(sql, id('olive'))
+    try {
+      expect(await ok(as('nobody').rpc('read_event_link', { p_token: token }))).toEqual([])
+      await ok(as('olive').rpc('set_photo_ok', { p_event: camp, p_ok: false }))
+      expect(await ok(answer(token))).toBe(false)
+      expect((await olive()).photo_ok).toBe(false)
+    } finally { await makeTeen(sql, id('olive')) }
+  })
+  test('after a camp, answering it and coming off the list at the same moment both go through', async () => {
+    const event = await putEvent(sql, { days: -5 })
+    for (const first of [true, false]) {
+      await sql('delete from event_signups where event_id = $1', [event])
+      await putSignup(sql, event, id('olive'), { parent_answer: true })
+      const token = await ok(make('esther', event))
+      const both = [() => answer(token), () => as('mei').from('event_signups').delete().eq('event_id', event).eq('person_id', id('olive'))]
+      const all = await together(sql, world.db, event, ...(first ? both : both.reverse()))
+      expect(all.map((r) => r.error?.code)).not.toContain('40P01')
+    }
   })
   test('it works for as long as photos can be added, and new dates end it', async () => {
     const token = await ok(make())

@@ -71,7 +71,8 @@ export function useNotes(person, sermon, refusedNow) {
       try {
         await load()
         n.busy = false
-        if (n.text !== n.base) return send()
+        // Out of loading first, or nothing would ever be sent.
+        if (n.text !== n.base) { say('saving'); return send() }
         say('saved')
       } catch {
         n.busy = false

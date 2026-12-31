@@ -156,8 +156,9 @@ begin
       where cell_id is not distinct from p_cell and ended_at is null and ends_on >= private.today()) then
     raise exception 'There is a plan already' using errcode = '22023', hint = 'taken';
   end if;
-  insert into public.reading_plans (id, cell_id, title, title_zh, starts_on, ends_on)
-    values (p_id, p_cell, btrim(p_title), coalesce(btrim(p_title_zh), ''), p_starts_on, p_starts_on + days - 1);
+  -- The hour counts from the first try, not from the last.
+  insert into public.reading_plans (id, cell_id, title, title_zh, starts_on, ends_on, created_at)
+    values (p_id, p_cell, btrim(p_title), coalesce(btrim(p_title_zh), ''), p_starts_on, p_starts_on + days - 1, coalesce(old.created_at, now()));
   insert into public.reading_plan_days (plan_id, n, book, first_chapter, last_chapter)
     select p_id, d.n, d.day ->> 'book', (d.day ->> 'first')::smallint, (d.day ->> 'last')::smallint
     from jsonb_array_elements(p_days) with ordinality as d(day, n);

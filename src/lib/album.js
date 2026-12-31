@@ -7,7 +7,8 @@ export const fileOf = (photo) => `${photo.event_id}/${photo.id}.jpg`
 
 // Downloaded as whoever is signed in, and kept only while it is wanted. Never a link: that would open for anyone who has it,
 // also once the photo is taken down. src is undefined while it loads, and null if it can't be opened.
-export function usePicture(photo, wanted = true) {
+// list: when it is read again, one that failed is tried again.
+export function usePicture(photo, wanted = true, list) {
   const name = fileOf(photo)
   const [src, setSrc] = useState()
   const [tries, setTries] = useState(0)
@@ -18,6 +19,11 @@ export function usePicture(photo, wanted = true) {
     ask(store().download(name, {}, { signal: stop.signal })).then(asAddress).then(show, () => show(null))
     return () => { stop.abort(); setSrc(undefined) }
   }, [name, wanted, tries])
+  const [seen, setSeen] = useState(list)
+  if (seen !== list) {
+    setSeen(list)
+    if (src === null) setTries(tries + 1)
+  }
   return { src, failed: () => setSrc(null), retry: () => setTries(tries + 1) }
 }
 

@@ -55,16 +55,18 @@ export default function Album({ id }) {
   const [shown, setShown] = useState(FIRST)
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
+  // The list some pictures of could not be opened. Reading it again tries them again.
+  const [broken, setBroken] = useState(null)
   const down = album.data?.filter((p) => p.hidden_at) ?? []
   const up = album.data?.filter((p) => !p.hidden_at) ?? []
   if (event === null || (event && !sees(event, me))) return <Redirect to={event ? `/events/${id}` : '/'} replace />
   const error = rest.error ?? album.error
-  const grid = (list) => list.map((p, i) => <Tile key={p.id} photo={p} label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} onOpen={() => setOpen(p.id)} />)
+  const grid = (list) => list.map((p, i) => <Tile key={p.id} photo={p} label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} list={album.data} onFail={setBroken} onOpen={() => setOpen(p.id)} />)
   return (
     <FormPage title={t('photosTitle')} sub={event && eventName(event, language)} back={`/events/${id}`}>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!event || !album.data ? error ? <LoadFailed again={() => { rest.reload(); album.reload() }} /> : <Loading /> : <>
-          {error && <LoadFailed again={() => { rest.reload(); album.reload() }} />}
+          {(error || broken === album.data) && <LoadFailed again={() => { rest.reload(); album.reload() }} />}
           <p className="muted">{t('albumKeep')}</p>
           {me.leadsCamp && takesPhotos(event) ? <button type="button" className="button main" onClick={() => setAdding(true)}><Icon name="plus" weight={2.3} />{t('albumAdd')}</button>
             : me.leadsCamp && !event.cancelled_at && <p className="muted small">{t('albumClosed')}</p>}
@@ -82,9 +84,10 @@ export default function Album({ id }) {
 }
 
 // Those off the screen are let go again, because a whole album would fill the phone's memory.
-function Tile({ photo, label, onOpen }) {
+function Tile({ photo, label, list, onOpen, onFail }) {
   const box = useRef(null)
-  const { src, failed } = usePicture(photo, useNear(box))
+  const { src, failed } = usePicture(photo, useNear(box), list)
+  useEffect(() => { if (src === null) onFail(list) }, [src, list, onFail])
   return <button ref={box} type="button" aria-label={label} onClick={onOpen}>{src && <img src={src} alt="" onError={failed} />}</button>
 }
 

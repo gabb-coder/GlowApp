@@ -46,7 +46,7 @@ export function MyBirthday({ onClose }) {
 const dayOf = ({ month, day }) => `2028-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
 function Choose({ first, onClose }) {
-  const { t, language, me } = useApp()
+  const { t, language, me, reloadMe } = useApp()
   // Kept from when it opened, so coming back to the app does not undo what was picked.
   const [had] = useState(first)
   const [on, setOn] = useState({ month: had?.month ?? '', day: had?.day ?? '' })
@@ -58,7 +58,10 @@ function Choose({ first, onClose }) {
   })
   const remove = useAction(async () => {
     // Removing nothing is not an error to the database: they may have been paused meanwhile, or it went from another phone.
-    if (!(await ask(supabase.from('birthdays').delete().eq('person_id', me.id).select('person_id'))).length) return remove.setProblem(t('birthdayStays'))
+    if (!(await ask(supabase.from('birthdays').delete().eq('person_id', me.id).select('person_id'))).length) {
+      reloadMe()
+      return remove.setProblem(t('birthdayStays'))
+    }
     onClose()
   })
   const pick = (key, last, say) => (

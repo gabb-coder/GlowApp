@@ -214,6 +214,7 @@ describe('serving with someone else in the same part', () => {
     const page = await phone('joel', `/worship/${service.id}`)
     await see(page, 'Waiting for hannah to say yes')
     expect(await page.getByText('Nobody else who does this is free').count()).toBe(0)
+    expect(await page.getByText('hannah sings and is free').count()).toBe(0)
   })
 
   test('two leaders, and a card that fits everyone', async () => {

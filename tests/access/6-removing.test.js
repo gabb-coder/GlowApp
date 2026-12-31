@@ -207,6 +207,27 @@ describe('what goes with them', () => {
     await sql('delete from events where id = $1', [camp])
   })
 
+  test('a camp leader who is adding photos or making a link at that moment', async () => {
+    const camp = await putEvent(sql, { days: -1 }), next = await putEvent(sql)
+    await sql(`update person_details set birth_year = extract(year from now())::int - 15 where person_id = $1`, [id('olive')])
+    await putSignup(sql, camp, id('olive'), { parent_answer: true }); await putSignup(sql, next, id('olive'))
+    const does = {
+      photo: [camp, (c) => c.rpc('add_camp_photo', { p_event: camp, p_photo: crypto.randomUUID() })],
+      'photo link': [camp, (c) => c.rpc('create_photo_link', { p_event: camp, p_person: id('olive') })],
+      link: [next, (c) => c.rpc('create_event_link', { p_event: next, p_person: id('olive') })],
+    }
+    for (const [what, [event, act]] of Object.entries(does)) for (const first of [true, false]) {
+      const leader = await someone({ level: 'leader' })
+      await ok(as('gabriel').rpc('give_leader_area', { p_person: leader.id, p_area: 'camp', p_cell: null }))
+      const both = [() => act(leader.client), () => remove('gabriel', leader.id)]
+      const all = await together(sql, world.db, event, ...(first ? both : both.reverse()))
+      expect(all.map((r) => r.error?.code), what).not.toContain('40P01')
+      expect(await exists(leader.id), what).toBe(0)
+    }
+    await sql('update person_details set birth_year = 2000 where person_id = $1', [id('olive')])
+    await sql('delete from events where id = any($1)', [[camp, next]])
+  }, 30000)
+
   test('their place on a roster is left empty, and nobody is still asked to take it', async () => {
     const them = await someone()
     await giveParts(sql, them.id, ['drums'])
