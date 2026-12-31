@@ -549,7 +549,7 @@ export default {
   backups: 'Backups', backupNightly: 'The app copies itself every night and keeps 7 days. Last copy: {at}.', backupNone: 'The app copies itself every night and keeps 7 days. The first copy is made tonight.',
   backupLast: 'You last downloaded one {at}.', backupNever: "You haven't downloaded one yet. Keep one outside the app, in case the whole database is lost.",
   backupGet: 'Download a backup', backupWhat: "This file holds everyone's details, cells, events, payments and attendance. Choose a password to lock it. Keep the file somewhere private, and delete old ones.",
-  backupLeftOut: "It leaves out photos and files, prayer requests, medical details, and what only each person can see, such as their sermon notes and quiz answers.",
+  backupLeftOut: "It leaves out photos and files, announcements, prayer requests, medical details, and what only each person can see, such as their sermon notes and quiz answers.",
   backupYours: 'Your own Glow Gen password', backupPassword: 'New password for this file', backupPasswordHint: "12 characters or more. Write it down: without it, nobody can open the file.", backupPasswordAgain: 'The same password again',
   backupShort: 'Use 12 characters or more.', backupDiffer: "The two passwords aren't the same.", backupMake: 'Make the file', backupMaking: 'Making it…',
   backupReady: 'The file is ready and locked.', backupSave: 'Save the file', backupSaved: 'Done. Check that the file is where you want it.',

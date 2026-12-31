@@ -33,10 +33,10 @@ describe('downloading', () => {
     expect(tables['public.cells'].length).toBeGreaterThan(1)
     expect(Object.keys(tables).every((name) => name.startsWith('public.'))).toBe(true)
     expect(tables['public.prayer_requests']).toBeUndefined()
-    expect(tables['public.prayers']).toBeUndefined()
+    for (const name of ['public.prayers', 'public.camp_medical', 'public.announcements']) expect(tables[name], name).toBeUndefined()
     // Joel read the verse on some days. Only Joel may know.
     expect(await sql('select 1 from verse_reads where person_id = $1', [id('joel')])).not.toEqual([])
-    for (const name of ['public.verse_reads', 'public.quiz_answers']) expect(tables[name].filter((r) => r.person_id !== id('gabriel')), name).toEqual([])
+    for (const name of ['public.verse_reads', 'public.quiz_answers', 'public.sermon_notes', 'public.plan_reads']) expect(tables[name].filter((r) => r.person_id !== id('gabriel')), name).toEqual([])
     expect(JSON.stringify(tables)).not.toMatch(/encrypted_password|token/)
     expect((await sql(`select actor_id from activity_log where action = 'backup_downloaded'`)).at(-1)).toEqual({ actor_id: id('gabriel') })
   })
@@ -57,6 +57,7 @@ describe('the nightly copy', () => {
     const [{ tables }] = await sql('select tables from private.backups')
     const all = (await sql(`select n.nspname || '.' || c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace where nspname in ('public', 'private') and relkind = 'r'`)).map((r) => r.name)
     // A new table that should be left out belongs in private.not_backed_up.
+    expect(tables['public.camp_medical']).toBeUndefined()
     const left = all.filter((name) => !(name in tables)).sort()
     expect(left).toEqual((await sql('select unnest(private.not_backed_up()) as name')).map((r) => r.name).sort())
   })

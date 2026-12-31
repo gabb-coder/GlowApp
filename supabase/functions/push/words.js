@@ -28,7 +28,19 @@ const kinds = {
   event_cancelled: (f, id) => [title(f), ['This event is cancelled.', '这个活动取消了。'], `/events/${id}`],
   paid: (f, id) => [title(f), ['Your sign-up has been updated.', '你的报名有更新。'], `/events/${id}`],
   receipt_again: (f, id) => [title(f), ['Your sign-up needs something from you.', '你的报名还差一点，请打开看看。'], `/events/${id}`],
+  news: (f) => [title(f), f.cell ? [`News for ${f.cell} cell.`, `${f.cell_zh || f.cell}小组的消息。`] : ['News from Glow Gen.', 'Glow Gen 的消息。'], '/news'],
+  serving_ask: (f, id) => [team, [`You are on the roster for ${both(f.at)}. Can you make it?`, `${both(f.at, true)}的敬拜排了你服事。你可以吗？`], `/worship/${id}`],
+  serving_tomorrow: (f, id) => [team, f.answered
+    ? [`You are serving tomorrow at ${clock(f.at)}.`, `你明天${clock(f.at, true)}服事。`]
+    : [`You are on the roster for tomorrow at ${clock(f.at)}. Can you make it?`, `明天${clock(f.at, true)}排了你服事。你可以吗？`], `/worship/${id}`],
+  service_moved: (f, id) => [team, [`The time has changed: ${both(f.at)}.`, `时间改了：${both(f.at, true)}。`], `/worship/${id}`],
+  service_cancelled: (f) => [team, [`${date(f.at)} is cancelled.`, `${date(f.at, true)}的敬拜取消了。`], '/worship'],
+  swap_asked: (f) => [team, [`Can you take someone's part on ${date(f.at)}?`, `${date(f.at, true)}有人请你代替他服事。你可以吗？`], '/worship'],
+  swap_taken: (f) => [team, [`Your part on ${date(f.at)} has been taken.`, `${date(f.at, true)}有人代替你服事了。`], '/worship'],
+  swap_refused: (f, id) => [team, [`The person you asked can't make ${date(f.at)}. You can ask someone else.`, `你问的人${date(f.at, true)}来不了。你可以再问别人。`], `/worship/${id}`],
+  place: (f, id) => [title(f), ['You have a place now. Tap to see what is next.', '你有名额了。点开看看下一步。'], `/events/${id}`],
 }
+const team = ['Worship team', '敬拜团队']
 const cell = (f) => [`${f.cell} cell`, `${f.cell_zh || f.cell}小组`]
 const title = (f) => [f.title, f.title_zh || f.title]
 

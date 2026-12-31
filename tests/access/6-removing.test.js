@@ -130,10 +130,7 @@ describe('what goes with them', () => {
       return [...new Set(found)]
     }
     const before = await holding()
-    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
-    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads',
-      'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'private.password_links', 'auth.users']) expect(before).toContain(table)
-    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads',
+    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
       'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'announcements', 'sermon_notes', 'plan_reads', 'private.password_links', 'auth.users']) expect(before).toContain(table)
 
     const history = () => sql(`select 1 from auth.audit_log_entries where payload::text like '%' || $1 || '%' or payload::text like '%' || $2 || '%'`, [me, them.email])

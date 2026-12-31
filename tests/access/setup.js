@@ -6,7 +6,6 @@ import { joinWith } from './guess.js'
 import { putQuiz } from './mark2.js'
 import { putWeeks } from './weeks.js'
 import { putPrayer } from './prayers.js'
-import { putEvent, putSignup } from './events.js'
 import { putNews, putPlan, putRead, putSermon } from './news.js'
 import { putEvent, putMedical, putSignup } from './events.js'
 

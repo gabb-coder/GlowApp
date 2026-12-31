@@ -7,16 +7,10 @@ const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals'
   'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads',
   'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers',
   'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs',
-  'events', 'event_signups', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers', 'birthdays']
-// The rest of these two cannot be read at all, by anyone.
-const COLUMNS = { prayer_requests: 'id', prayers: 'request_id' }
-  'events', 'event_signups', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers',
-  'announcements', 'sermons', 'sermon_notes', 'reading_plans', 'reading_plan_days', 'plan_reads']
+  'events', 'event_signups', 'camp_medical', 'camp_photos', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers',
+  'birthdays', 'announcements', 'sermons', 'sermon_notes', 'reading_plans', 'reading_plan_days', 'plan_reads']
 // The rest of these cannot be read at all, by anyone.
-const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', announcements: 'id' }
-  'events', 'event_signups', 'camp_medical', 'camp_photos', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers']
-// The rest of these cannot be read at all, by anyone.
-const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', camp_photos: 'id' }
+const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', announcements: 'id', camp_photos: 'id' }
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace

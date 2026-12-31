@@ -10,7 +10,7 @@ alter table private.backups enable row level security;
 -- Left out: what soon runs out anyway, what belongs to one phone, and medical details, which are promised to be gone a week after a camp.
 create function private.not_backed_up() returns text[]
 language sql immutable set search_path = '' as $$
-  select array['private.backups', 'private.phones', 'private.notices', 'private.push_key', 'private.guesses',
+  select array['public.camp_medical', 'private.backups', 'private.phones', 'private.notices', 'private.push_key', 'private.guesses',
     'private.parent_links', 'private.password_links', 'private.event_links']
 $$;
 
@@ -104,8 +104,8 @@ begin
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by c.relname loop
     select string_agg(format('%L, r.%I', attname, attname), ', ') into columns from pg_catalog.pg_attribute
       where attrelid = t.oid and attnum > 0 and not attisdropped and has_column_privilege(t.oid, attnum, 'select');
-    -- A table that cannot be read whole could not be put back.
-    continue when columns is null or t.name in ('public.prayer_requests', 'public.prayers');
+    -- What nobody can read through the app is not for this file, and without it the rest could not be put back.
+    continue when columns is null or t.name in ('public.prayer_requests', 'public.prayers', 'public.announcements', 'public.camp_medical');
     execute format('select coalesce(jsonb_agg(jsonb_build_object(%s)), ''[]'') from %s r', columns, t.tbl) into rows;
     everything := everything || jsonb_build_object(t.name, rows);
   end loop;
