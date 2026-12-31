@@ -3,19 +3,21 @@ import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { dateRange, dayMonth, inputDate } from '../lib/dates.js'
-import { begun, clearReceipt, money, useEvent, whatsApp } from '../lib/events.js'
+import { begun, clearReceipt, money, nth, useEvent, whatsApp } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { eventName } from './Events.jsx'
 import { FormPage } from './FormPage.jsx'
+import { medicalOpen, TheirMedical } from './Medical.jsx'
 import { changed } from './MeetingForm.jsx'
 import { LinkMade } from './SendToParent.jsx'
 
-const GROUPS = ['receipt', 'declined', 'waiting', 'unpaid', 'confirmed']
+const GROUPS = ['receipt', 'declined', 'waiting', 'unpaid', 'confirmed', 'line']
 // What a camp leader has to do next for someone.
 const group = (p, event) => {
+  if (p.waiting_since) return 'line'
   if (event.fee_sen && p.receipt && !p.paid_at) return 'receipt'
   if (p.parent === 'declined' || p.parent === 'waiting') return p.parent
   return event.fee_sen && !p.paid_at ? 'unpaid' : 'confirmed'
@@ -27,24 +29,31 @@ const linkSaid = (p, t, language) => p.link_made_at && (p.link_works ? t('linkMa
 export default function EventPeople({ id }) {
   const { t, language, me } = useApp()
   const { data: event, ...rest } = useEvent(id, me)
-  const people = useLoad(() => ask(supabase.rpc('event_people', { p_event: id })), [id])
+  const list = useLoad(() => ask(supabase.rpc('event_people', { p_event: id })), [id])
+  const asksMedical = Boolean(event && medicalOpen(event, me))
+  const medical = useLoad(async () => (asksMedical ? ask(supabase.rpc('camp_medical_states', { p_event: id })) : []), [id, asksMedical])
+  // Their turn in line and whether they may be in photos come with the event, and how far they are with medical details on its own.
+  const people = { ...list, data: event && list.data?.map((p) => ({ ...event.event_signups.find((s) => s.person_id === p.id), ...p, medical: medical.data?.find((m) => m.person_id === p.id)?.state }))
+    .sort((a, b) => (a.waiting_since ?? '').localeCompare(b.waiting_since ?? '')) }
   const [open, setOpen] = useState(null)
   if (event === null) return <Redirect to="/events" replace />
   const chosen = people.data?.find((p) => p.id === open)
-  const food = people.data?.filter((p) => p.food) ?? []
+  const food = people.data?.filter((p) => p.food && !p.waiting_since) ?? []
   const error = rest.error ?? people.error
-  const reload = () => Promise.all([rest.reload(), people.reload()])
+  const reload = () => Promise.all([rest.reload(), people.reload(), medical.reload()])
   return (
     <FormPage title={t('signUps')} sub={event && eventName(event, language)} back={`/events/${id}`}>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!event || !people.data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {!people.data.length && <section className="card"><strong>{t('nobodySignedUp')}</strong></section>}
+          {event.places_left !== undefined && <p className="muted">{event.places_left ? t('placesLeft', { n: event.places_left, total: event.places }) : t('fullOf', { total: event.places })}</p>}
+          {medical.error && <LoadFailed again={medical.reload} />}
           {GROUPS.map((key) => [key, people.data.filter((p) => group(p, event) === key)]).filter(([, list]) => list.length).map(([key, list]) => (
             <section key={key} className="rows" aria-labelledby={key}>
               <div className="heading"><h2 id={key}>{t(`group_${key}`)}</h2><strong>{list.length}</strong></div>
-              {list.map((p) => (
+              {list.map((p, i) => (
                 <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p.id)}><Face person={p} size={42} />
-                  <span><strong>{p.name}</strong><span className="muted small">{[p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), key === 'waiting' && linkSaid(p, t, language)].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
+                  <span><strong>{p.name}</strong><span className="muted small">{[key === 'line' && t('inLine', { nth: nth(i + 1, language) }), p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), key === 'waiting' && linkSaid(p, t, language), p.medical && t('medicalIs', { state: t(`medical_${p.medical}`) })].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
               ))}
             </section>
           ))}
@@ -62,6 +71,7 @@ export default function EventPeople({ id }) {
 function Person({ event, person, reload, onClose }) {
   const { t, language, me } = useApp()
   const [removing, setRemoving] = useState(false)
+  const waiting = Boolean(person.waiting_since)
   const day = (at) => dayMonth(inputDate(at), language)
   const remove = useAction(async () => {
     await changed(supabase.from('event_signups').delete().eq('event_id', event.id).eq('person_id', person.id).select('person_id'))
@@ -84,13 +94,47 @@ function Person({ event, person, reload, onClose }) {
       <dl className="facts">
         <div><dt>{t('signedUpOn')}</dt><dd>{day(person.signed_at)}</dd></div>
         <div><dt>{t('foodShort')}</dt><dd>{person.food || t('none')}</dd></div>
-        {parentWords && <div><dt>{t('parentShort')}</dt><dd>{t(...parentWords)}{person.parent_phone && <><br />{person.parent_phone}</>}</dd></div>}
+        {!waiting && parentWords && <div><dt>{t('parentShort')}</dt><dd>{t(...parentWords)}{person.parent_phone && <><br />{person.parent_phone}</>}</dd></div>}
+        {me.on('camp_album') && !waiting && <div><dt>{t('photosShort')}</dt><dd>{t(person.photo_ok ? 'photosYes' : person.photo_ok === false ? 'photosNo' : 'photosNotAsked')}</dd></div>}
+        {person.medical && <div><dt>{t('medicalShort')}</dt><dd>{t(`medical_${person.medical}`)}</dd></div>}
       </dl>
-      {parentWords && person.id !== me.id && !event.cancelled_at && <Parent event={event} person={person} reload={reload} />}
-      {(event.fee_sen || person.receipt || person.paid_at) && <Payment event={event} person={person} reload={reload} day={day} />}
+      {waiting && <NextPlace event={event} person={person} reload={reload} />}
+      {person.medical && person.medical !== 'empty' && <TheirMedical event={event} person={person} />}
+      {!waiting && parentWords && person.id !== me.id && !event.cancelled_at && <Parent event={event} person={person} reload={reload} />}
+      {!waiting && (event.fee_sen || person.receipt || person.paid_at) && <Payment event={event} person={person} reload={reload} day={day} />}
+      {me.on('camp_album') && person.photo_ok && <PhotosNo event={event} person={person} reload={reload} />}
       {(person.parent !== 'declined' || me.isDeveloper) && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('removeFromEvent')}</button>}
     </Dialog>
   )
+}
+
+// Out of turn. It never makes a place: that is done by changing how many there are.
+function NextPlace({ event, person, reload }) {
+  const { t, me } = useApp()
+  const give = useAction(async () => {
+    try { await ask(supabase.rpc('give_place', { p_event: event.id, p_person: person.id })) } finally { await reload() }
+  })
+  if (begun(event) || event.cancelled_at) return null
+  if (person.id === me.id) return <p className="muted small">{t('ownPlace')}</p>
+  const first = event.event_signups.every((s) => !s.waiting_since || s.waiting_since >= person.waiting_since)
+  return <>
+    <p className="muted small">{t(first ? 'firstInLine' : 'givePlaceHint')}</p>
+    {!first && person.active && <button type="button" className="button yes" disabled={give.busy} onClick={give.run}>{t('givePlace')}</button>}
+    <Problem>{give.problem}</Problem>
+  </>
+}
+
+// For a parent, or anyone, who asks a leader instead of answering again themself.
+function PhotosNo({ event, person, reload }) {
+  const { t } = useApp()
+  const back = useAction(async () => {
+    await ask(supabase.rpc('take_back_photo_ok', { p_event: event.id, p_person: person.id }))
+    await reload()
+  })
+  return <>
+    <button type="button" className="link" disabled={back.busy} onClick={back.run}>{t('photosTakeBack')}</button>
+    <Problem>{back.problem}</Problem>
+  </>
 }
 
 // Asks the parent with a one-time link, or once they have answered, opens a plain chat.
@@ -104,7 +148,7 @@ function Parent({ event, person, reload }) {
     setLink(`${location.origin}/parent/event#${token}`)
     setCopied(false)
     await reload()
-  })
+  }, (error) => (error.hint === 'full' ? t('askAgainFull') : ''))
   const phone = person.parent_phone
   if (person.parent === 'approved') return phone && <a className="button green" href={whatsApp(phone)} target="_blank" rel="noreferrer"><Icon name="chat" />{t('messageParent')}</a>
   if (begun(event) || !event.opened_at || (person.parent === 'declined' && !me.isDeveloper)) return null

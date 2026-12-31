@@ -19,6 +19,8 @@ export const putSignup = (sql, event, person, more = {}) => {
   const keys = Object.keys(row)
   return sql(`insert into event_signups (${keys}) values (${keys.map((_, i) => `$${i + 1}`)})`, Object.values(row))
 }
+export const putMedical = (sql, event, person, conditions = 'Asthma') => sql(`insert into camp_medical (event_id, person_id, nothing, conditions, medicines, contact_name, contact_relation, contact_phone)
+  values ($1, $2, $3, $4, '', 'Mrs Tan', 'Mother', '+60125556666')`, [event, person, !conditions, conditions])
 // Someone under 18 whose parent has already let them join.
 export async function makeTeen(sql, person) {
   await sql(`update person_details set birth_year = extract(year from now())::int - 15 where person_id = $1`, [person])

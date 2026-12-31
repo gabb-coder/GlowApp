@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayAfter, dayBefore, fromInputs, inputDate, inputTime, nextSaturday, weekdayNamed } from '../lib/dates.js'
-import { begun, over } from '../lib/events.js'
+import { begun, hasPlace, over } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -11,14 +11,14 @@ import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const WRITTEN = ['title', 'title_zh', 'venue', 'venue_zh', 'about', 'about_zh', 'bring', 'bring_zh', 'pay_to', 'contact_name', 'contact_phone']
-const NEW = { is_camp: false, needs_parent: true, signup_until: null, fee_sen: null, receipts_on: null, event_signups: [], ...Object.fromEntries(WRITTEN.map((key) => [key, ''])) }
+const NEW = { is_camp: false, needs_parent: true, signup_until: null, fee_sen: null, places: null, receipts_on: null, event_signups: [], ...Object.fromEntries(WRITTEN.map((key) => [key, ''])) }
 
 export default function EventForm({ id }) {
   const { t } = useApp()
   // Keeps what was loaded first, so coming back to the app never wipes what was typed.
   const [first, setFirst] = useState(null)
   const { data, error, reload } = useLoad(async () => {
-    if (id) return (await ask(supabase.from('events').select('*, event_signups(person_id)').eq('id', id).is('cancelled_at', null)))[0] ?? null
+    if (id) return (await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since, parent_answer)').eq('id', id).is('cancelled_at', null)))[0] ?? null
     const starts_at = nextSaturday()
     return { ...NEW, starts_at, ends_at: fromInputs(inputDate(starts_at), '20:00') }
   }, [id])
@@ -42,11 +42,12 @@ function Form({ first }) {
     camp: first.is_camp ? 'camp' : 'event', needsParent: first.needs_parent,
     from: inputDate(first.starts_at), fromAt: inputTime(first.starts_at), to: inputDate(first.ends_at), toAt: inputTime(first.ends_at),
     signUp: Boolean(first.signup_until), until: first.signup_until ? inputDate(first.signup_until) : '', untilAt: first.signup_until ? inputTime(first.signup_until) : '21:00',
-    fee: first.fee_sen ? String(first.fee_sen / 100) : '', receiptsOn: first.receipts_on ?? '',
+    fee: first.fee_sen ? String(first.fee_sen / 100) : '', receiptsOn: first.receipts_on ?? '', places: first.places ? String(first.places) : '',
   }))
   const [start] = useState(form)
   useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const signedUp = first.event_signups.length
+  const taken = first.event_signups.filter(hasPlace).length
   const [fee] = useState(form.fee)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   // Moving the start moves the end along, so a three-day camp stays three days. A year half typed, like 0002, moves nothing.
@@ -85,6 +86,7 @@ function Form({ first }) {
     if (form.signUp && !row.signup_until) return 'needCloses'
     if (row.signup_until > row.starts_at) return 'closesLate'
     if (form.signUp && form.fee.trim() && !(row.fee_sen >= 100 && row.fee_sen <= 1000000)) return 'badFee'
+    if (row.places !== null && !(Number.isInteger(row.places) && row.places >= 1 && row.places <= 1000)) return 'badPlaces'
     if (row.fee_sen && !row.pay_to.trim()) return 'needPayTo'
   }
   const save = useAction(async () => {
@@ -93,6 +95,7 @@ function Form({ first }) {
       is_camp: camp, needs_parent: camp || form.needsParent, starts_at: at(form.from, form.fromAt), ends_at: at(form.to, form.toAt),
       signup_until: form.signUp ? at(form.until, form.untilAt) : null,
       fee_sen: form.signUp && form.fee.trim() ? Math.round(Number(form.fee.replace(/^\s*rm\s*|,/gi, '')) * 100) : null,
+      places: form.signUp && form.places.trim() ? Number(form.places) : null,
       receipts_on: form.receiptsOn === '' ? null : Number(form.receiptsOn),
     }
     // Written only in Chinese still counts.
@@ -142,6 +145,8 @@ function Form({ first }) {
         {form.signUp && <>
           <div className="two"><Field label={t('signUpCloses')} type="date" value={form.until} max={form.from} onChange={setUntil} /><Field label={t('at')} aria-label={`${t('signUpCloses')}, ${t('at')}`} type="time" value={form.untilAt} onChange={set('untilAt')} /></div>
           <label className="tick"><input type="checkbox" checked={camp || form.needsParent} disabled={camp} onChange={set('needsParent')} /><span><strong>{t('needsParent')}</strong><br /><span className="muted">{t(camp ? 'needsParentCamp' : 'needsParentHint')}</span></span></label>
+          <Field label={t('placesNumber')} inputMode="numeric" value={form.places} onChange={set('places')} hint={t('placesHint')} maxLength={5} />
+          {form.places.trim() && Number(form.places) < taken && <p className="note">{t('placesFewer', { n: taken })}</p>}
           <Field label={t('feeRM')} inputMode="decimal" value={form.fee} onChange={set('fee')} hint={t('feeHint')} maxLength={16} />
           {signedUp > 0 && form.fee.trim() && form.fee !== fee && <p className="note">{t('newFeeHint')}</p>}
           {form.fee.trim() && <>

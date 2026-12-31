@@ -18,12 +18,13 @@ export default function EventParent() {
   const token = useLinkToken()
   const [name, setName] = useState('')
   const [answer, setAnswer] = useState(null)
+  const [photos, setPhotos] = useState(false)
   const link = useLoad(async () => (token ? (await ask(supabase.rpc('read_event_link', { p_token: token })))[0] ?? null : null), [token])
   const [event, setEvent] = useState(null)
   if (link.data && !event) setEvent(link.data)
   const send = useAction(async (approve) => {
     if (!name.trim()) return send.setProblem(t('parentNeedName'))
-    const worked = await ask(supabase.rpc('answer_event_link', { p_token: token, p_approve: approve, p_parent_name: name, p_consent_version: CONSENT_VERSION }))
+    const worked = await ask(supabase.rpc('answer_event_link', { p_token: token, p_approve: approve, p_parent_name: name, p_consent_version: CONSENT_VERSION, ...(event.asks_photos && { p_photo_ok: photos }) }))
     setAnswer(worked ? (approve ? 'yes' : 'no') : 'dead')
   }, (error) => (error.code === '42501' ? t('parentSignedIn') : ''))
   const dead = answer === 'dead' || (!answer && link.data === null)
@@ -47,6 +48,9 @@ export default function EventParent() {
                   <Details event={event} />
                   {inLang(event, 'bring', language) && <section className="card"><strong>{t('whatToBring')}</strong><Bring event={event} /></section>}
                   {contact}
+                  {event.asks_medical && <section className="card"><strong>{t('medicalTitle')}</strong><p>{t('eventParentMedical', words)}</p></section>}
+                  {event.asks_photos && <label className="card tick photo-ask"><input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
+                    <span><strong>{t('eventParentPhotos', words)}</strong><br /><span className="muted">{t('eventParentPhotosHint', words)}</span></span></label>}
                   <p>{t('eventParentKeeps', words)} <Link href="/privacy" style={{ textDecoration: 'underline', fontWeight: 600 }}>{t('privacyNotice')}</Link></p>
                   <Field label={t('parentName')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} />
                   <Problem>{send.problem}</Problem>

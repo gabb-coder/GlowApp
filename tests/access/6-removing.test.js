@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { joinWith } from './guess.js'
 import { putAnswers, putQuiz } from './mark2.js'
-import { putEvent, putSignup } from './events.js'
+import { putEvent, putMedical, putSignup } from './events.js'
 import { putPrayer } from './prayers.js'
 import { putNews, putPlan, putRead, putSermon } from './news.js'
 import { putWeeks } from './weeks.js'
@@ -91,6 +91,8 @@ describe('what goes with them', () => {
     const file = { photos: `${me}/${crypto.randomUUID()}.jpg`, receipts: `${me}/${crypto.randomUUID()}.png` }
     const event = await putEvent(sql)
     await putSignup(sql, event, me)
+    await putMedical(sql, event, me)
+    await sql('insert into camp_photos (id, event_id, added_by) values (gen_random_uuid(), $1, $2)', [event, me])
     await ok(them.client.storage.from('photos').upload(file.photos, new Blob(['x'], { type: 'image/jpeg' }), { contentType: 'image/jpeg' }))
     await ok(them.client.rpc('use_my_photo', { p_file: file.photos }))
     await ok(them.client.storage.from('receipts').upload(file.receipts, new Blob(['x'], { type: 'image/png' }), { contentType: 'image/png' }))
@@ -129,6 +131,7 @@ describe('what goes with them', () => {
     }
     const before = await holding()
     for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
+    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads',
       'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'private.password_links', 'auth.users']) expect(before).toContain(table)
     for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads',
       'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'announcements', 'sermon_notes', 'plan_reads', 'private.password_links', 'auth.users']) expect(before).toContain(table)
@@ -146,6 +149,7 @@ describe('what goes with them', () => {
 
     // What they did for others stays, without their name.
     expect(await sql(`select written_by from follow_up_notes where note = 'By them'`)).toEqual([{ written_by: null }])
+    expect(await sql('select added_by from camp_photos where event_id = $1', [event])).toEqual([{ added_by: null }])
     expect(await sql('select 1 from prayer_requests where id = $1', [other])).toHaveLength(1)
     expect((await ok(as('joel').rpc('news'))).filter((n) => n.id === news)).toMatchObject([{ title: 'Bring a friend', by_name: null }])
     expect(await sql('select person_id from sermon_notes where sermon_id = $1', [sermon])).toEqual([{ person_id: id('joel') }])

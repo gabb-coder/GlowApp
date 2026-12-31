@@ -2,7 +2,7 @@ import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { dateRange } from '../lib/dates.js'
-import { over, signUp, steps, toCheck, useEvents } from '../lib/events.js'
+import { gotPlace, nth, over, signUp, steps, toCheck, useEvents } from '../lib/events.js'
 import { Icon, Loading, LoadFailed, Tent } from '../ui.jsx'
 import { signUpHint } from './Event.jsx'
 import { FormPage } from './FormPage.jsx'
@@ -11,14 +11,15 @@ export const eventName = (event, language) => ourName({ name: event.title, name_
 const soon = (event) => !over(event) && !(event.cancelled_at && !event.mine)
 
 // Where you are with it, in a few words. Nothing when there is no sign-up.
-function standing(event, t) {
+function standing(event, t, language) {
   const state = signUp(event)
   if (state === 'cancelled') return t('cancelled')
   if (state === 'draft') return t('eventDraft')
-  if (!event.mine) return state === 'none' ? '' : t(state === 'open' ? 'signUpOpen' : 'signUpClosed')
+  if (!event.mine) return state === 'none' ? '' : state === 'closed' ? t('signUpClosed') : event.places_left > 0 ? t('placesLeft', { n: event.places_left, total: event.places }) : t(event.places ? 'fullJoin' : 'signUpOpen')
+  if (event.mine.waiting_since) return t(event.in_line ? 'inLine' : 'onWaitingList', { nth: nth(event.in_line, language) })
   const list = steps(event)
   const done = list.filter((s) => s.done).length
-  return done === list.length ? t('placeConfirmed') : t('stepsDone', { n: done, total: list.length })
+  return done === list.length ? t('placeConfirmed') : gotPlace(event) ? t('gotPlace') : t('stepsDone', { n: done, total: list.length })
 }
 
 const Mark = ({ event }) => (event.is_camp ? <Tent /> : <span className="mark"><Icon name="calendar" size={26} /></span>)
@@ -31,7 +32,7 @@ export default function Events() {
   const line = (e) => (
     <Link key={e.id} href={`/events/${e.id}`} className="line draft event-line"><span className="bulb green"><Mark event={e} /></span>
       <span><strong>{eventName(e, language)}</strong><span className="muted small">{dateRange(e.starts_at, e.ends_at, language)}</span>
-        <span className={me.leadsCamp && toCheck(e) ? 'alert small' : 'muted small'}>{me.leadsCamp && e.opened_at && e.signup_until ? signUpHint(e, t) : standing(e, t) || t('justCome')}</span></span><Icon name="next" /></Link>
+        <span className={me.leadsCamp && toCheck(e) ? 'alert small' : 'muted small'}>{me.leadsCamp && e.opened_at && e.signup_until ? signUpHint(e, t) : standing(e, t, language) || t('justCome')}</span></span><Icon name="next" /></Link>
   )
   return (
     <FormPage title={t('events_and_camp')} back="/">
@@ -56,7 +57,7 @@ export function EventTiles() {
   return <>
     {open.slice(0, 2).map((e) => (
       <Link key={e.id} href={`/events/${e.id}`} className="tile event"><Mark event={e} />
-        <span><strong>{eventName(e, language)}</strong><span>{standing(e, t) || dateRange(e.starts_at, e.ends_at, language)}</span></span></Link>
+        <span><strong>{eventName(e, language)}</strong><span>{standing(e, t, language) || dateRange(e.starts_at, e.ends_at, language)}</span></span></Link>
     ))}
     {(me.leadsCamp || open.length > 2) && (
       <Link href="/events" className="line draft across"><span className="bulb green"><Icon name="calendar" size={26} /></span>

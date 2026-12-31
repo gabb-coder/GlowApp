@@ -8,6 +8,7 @@ import { putWeeks } from './weeks.js'
 import { putPrayer } from './prayers.js'
 import { putEvent, putSignup } from './events.js'
 import { putNews, putPlan, putRead, putSermon } from './news.js'
+import { putEvent, putMedical, putSignup } from './events.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const YEAR = new Date().getFullYear()
@@ -114,6 +115,11 @@ export default async function setup({ provide }) {
   // An event over long ago, so it changes nothing on any screen, with one person who went.
   const query = async (text, args) => (await db.query(text, args)).rows
   await putSignup(query, await putEvent(query, { title: 'Last camp', days: -400, signup_until: -410 }), people.gabriel.id)
+  // One that ended this week, with medical details and a photo, which only stay readable for a while.
+  const lastWeek = await putEvent(query, { title: 'Camp last week', days: -5, signup_until: -6 })
+  await putSignup(query, lastWeek, people.gabriel.id)
+  await putMedical(query, lastWeek, people.gabriel.id)
+  await query('insert into camp_photos (id, event_id, added_by) values (gen_random_uuid(), $1, $2)', [lastWeek, people.gabriel.id])
 
   // Attendance long enough ago to count for nothing, and a note about it.
   await putWeeks(query, cells.Lantern, { [people.gabriel.id]: '1' }, 200)

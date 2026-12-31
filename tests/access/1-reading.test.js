@@ -14,6 +14,9 @@ const COLUMNS = { prayer_requests: 'id', prayers: 'request_id' }
   'announcements', 'sermons', 'sermon_notes', 'reading_plans', 'reading_plan_days', 'plan_reads']
 // The rest of these cannot be read at all, by anyone.
 const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', announcements: 'id' }
+  'events', 'event_signups', 'camp_medical', 'camp_photos', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers']
+// The rest of these cannot be read at all, by anyone.
+const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', camp_photos: 'id' }
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -135,13 +138,15 @@ describe('outside the tables', () => {
       const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
       where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
     expect(await callable('anon')).toEqual(['answer_event_link', 'answer_parent_link', 'free_unjoined_email', 'read_event_link', 'read_parent_link', 'read_password_link', 'use_password_link'])
-    expect(await callable('authenticated')).toEqual(['answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'change_my_name', 'change_my_password',
-      'change_my_picture', 'change_parent_phone', 'check_payment', 'choose_notices', 'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link',
-      'download_backup', 'end_reading_plan', 'event_people', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'join_with_invite', 'make_reading_plan',
-      'move_to_cell', 'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_guess', 'note_look', 'open_quiz', 'parent_links', 'prayer_wall',
-      'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance', 'save_phone', 'save_quiz_question',
-      'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_worship_parts', 'stop_invite_code', 'take_leader_area', 'test_notice', 'use_my_photo',
-      'use_password_link', 'who_asked', 'who_could_swap', 'worship_people', 'worship_schedule'])
+    expect(await callable('authenticated')).toEqual(['add_camp_photo', 'answer_event_link', 'answer_parent_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'camp_contacts',
+      'camp_medical_of', 'camp_medical_states', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone', 'check_payment', 'choose_notices',
+      'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link', 'delete_camp_photo', 'download_backup', 'end_reading_plan', 'event_people',
+      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'move_to_cell',
+      'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_contacts_look', 'note_guess', 'note_look', 'note_medical_look', 'open_quiz', 'parent_links',
+      'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance',
+      'save_camp_medical', 'save_phone', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_photo_ok', 'set_worship_parts',
+      'stop_invite_code', 'take_back_photo_ok', 'take_down_camp_photo', 'take_leader_area', 'test_notice', 'use_my_photo', 'use_password_link', 'who_asked', 'who_could_swap',
+      'worship_people', 'worship_schedule'])
   })
   test('set-up helpers cannot be called from the app', async () => {
     await expectRefused(as('nobody').rpc('set_level', { p_person: id('joel'), p_level: 'leader' }))

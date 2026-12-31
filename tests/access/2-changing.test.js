@@ -37,6 +37,7 @@ describe('your own profile', () => {
     ['parent_approvals', { answer: 'approved' }], ['invite_codes', { max_uses: 200 }],
     ['owner', { person_id: '00000000-0000-0000-0000-000000000000' }], ['activity_log', { action: 'x' }],
     ['reading_plans', { title: 'x' }], ['reading_plan_days', { book: 'GEN' }],
+    ['owner', { person_id: '00000000-0000-0000-0000-000000000000' }], ['activity_log', { action: 'x' }], ['camp_photos', { hidden_at: null }],
   ])(
     'nobody can add to, change or delete from %s directly, not even a developer', async (table, change) => {
       const key = ['person_details', 'parent_approvals', 'owner'].includes(table) ? 'person_id' : table === 'reading_plan_days' ? 'plan_id' : 'id'

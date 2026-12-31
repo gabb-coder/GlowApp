@@ -25,6 +25,8 @@ import Event from './screens/Event.jsx'
 import EventForm from './screens/EventForm.jsx'
 import EventPeople from './screens/EventPeople.jsx'
 import EventParent from './screens/EventParent.jsx'
+import Album from './screens/Album.jsx'
+import { Contacts, MedicalForm } from './screens/Medical.jsx'
 import Attendance from './screens/Attendance.jsx'
 import FollowUp from './screens/FollowUp.jsx'
 import Trends from './screens/Trends.jsx'
@@ -94,6 +96,9 @@ function Inside() {
       {me.leadsCamp && <Route path="/events/new"><EventForm /></Route>}
       {me.leadsCamp && <Route path="/events/:id/edit">{({ id }) => <EventForm id={id} />}</Route>}
       {me.leadsCamp && <Route path="/events/:id/people">{({ id }) => <EventPeople id={id} />}</Route>}
+      {me.leadsCamp && me.on('camp_medical') && <Route path="/events/:id/contacts">{({ id }) => <Contacts id={id} />}</Route>}
+      {me.on('events_and_camp') && me.on('camp_medical') && <Route path="/events/:id/medical">{({ id }) => <MedicalForm id={id} />}</Route>}
+      {me.on('events_and_camp') && me.on('camp_album') && <Route path="/events/:id/album">{({ id }) => <Album key={id} id={id} />}</Route>}
       {me.on('events_and_camp') && <Route path="/events/:id">{({ id }) => <Event id={id} />}</Route>}
       {me.on('announcements') && <Route path="/news" component={News} />}
       {canPost(me) && <Route path="/news/new"><NewsForm /></Route>}

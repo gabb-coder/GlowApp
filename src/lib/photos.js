@@ -83,8 +83,8 @@ function draw(image, [x, y, w, h], width, height) {
   return canvas
 }
 
-// Opens the file and makes it small enough to move about smoothly. Throws if it is not a picture this phone can open.
-export async function openPhoto(file) {
+// Opens the file and makes it no longer than 1600 on either side. Throws if it is not a picture this phone can open.
+async function smaller(file) {
   const image = await load(await new Promise((go, fail) => {
     const reader = new FileReader()
     reader.onload = () => go(reader.result)
@@ -93,10 +93,14 @@ export async function openPhoto(file) {
   }))
   const { naturalWidth: w, naturalHeight: h } = image
   const scale = Math.min(1, 1600 / Math.max(w, h))
-  return load(draw(image, [0, 0, w, h], Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))).toDataURL('image/jpeg', .92))
+  return draw(image, [0, 0, w, h], Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))
 }
+const jpeg = (canvas, quality) => new Promise((go, fail) => canvas.toBlob((file) => (file ? go(file) : fail(new Error('empty'))), 'image/jpeg', quality))
+
+// Small enough to move about smoothly.
+export const openPhoto = async (file) => load((await smaller(file)).toDataURL('image/jpeg', .92))
+// The whole picture, for an album.
+export const shrinkPhoto = async (file) => jpeg(await smaller(file), .8)
 
 // The square inside the circle, as a small JPEG.
-export const cutPhoto = (image, { x, y, side }) => new Promise((go, fail) => {
-  draw(image, [x - side / 2, y - side / 2, side, side], 320, 320).toBlob((file) => (file ? go(file) : fail(new Error('empty'))), 'image/jpeg', .86)
-})
+export const cutPhoto = (image, { x, y, side }) => jpeg(draw(image, [x - side / 2, y - side / 2, side, side], 320, 320), .86)

@@ -200,7 +200,7 @@ function Change({ entry, people, cellName }) {
   const byParent = ['parent_approved', 'parent_declined', 'event_parent_approved', 'event_parent_declined'].includes(entry.action)
   // Whoever opened the link was not signed in, so name the developer who made it.
   const maker = entry.action === 'password_changed' && d.link_made_by
-  const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.actor_id ? t('someone') : t('bySetup'))
+  const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.action === 'event_place_got' ? t('byItself') : entry.actor_id ? t('someone') : t('bySetup'))
   let key = entry.action
   if (key === 'feature_switched') key += d.on ? '_on' : '_off'
   if (['moved_cell', 'code_made', 'code_stopped', 'news_changed', 'news_removed', 'plan_made', 'plan_ended'].includes(key) && !entry.cell_id) key += '_none'
