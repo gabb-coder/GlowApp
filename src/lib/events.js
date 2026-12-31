@@ -5,12 +5,16 @@ import { useLoad } from './useLoad.js'
 // Every event you can see, soonest first, with your own sign-up. Camp leaders also get everyone else's.
 async function loadEvents(me, id) {
   const query = supabase.from('events').select('*, event_signups(*)').order('starts_at')
-  const [events, details] = await Promise.all([
+  const [events, details, places] = await Promise.all([
     ask(id ? query.eq('id', id) : query),
     ask(supabase.from('person_details').select('birth_year').eq('person_id', me.id)),
+    ask(supabase.rpc('event_places')),
   ])
   const minor = mayBeUnder18(details[0]?.birth_year)
-  return events.map((e) => ({ ...e, minor, mine: e.event_signups.find((s) => s.person_id === me.id) ?? null }))
+  return events.map((e) => {
+    const { places_left, in_line } = places.find((p) => p.event_id === e.id) ?? {}
+    return { ...e, places_left, in_line, minor, mine: e.event_signups.find((s) => s.person_id === me.id) ?? null }
+  })
 }
 export const useEvents = (me) => useLoad(() => loadEvents(me), [me.id, me.leadsCamp])
 const isId = (id) => /^[0-9a-f-]{36}$/.test(id)
@@ -29,6 +33,12 @@ export function signUp(event) {
 
 // What a parent has said about this event. The database works it out the same way.
 export const parentSays = ({ mine, minor, needs_parent }) => (mine?.parent_answer ? 'approved' : mine?.parent_answer === false ? 'declined' : minor && needs_parent ? 'waiting' : 'none')
+
+export const hasPlace = (signup) => Boolean(signup) && !signup.waiting_since && signup.parent_answer !== false
+// Told for a week after a place came free for you.
+export const gotPlace = ({ mine }) => hasPlace(mine) && Date.parse(mine.place_given_at ?? 0) > Date.now() - 7 * 864e5
+const ends = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
+export const nth = (n, lang) => (lang === 'en' ? `${n}${ends[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)]}` : n)
 
 // What is left to do for your place, in order. Only the steps this event has.
 export function steps(event) {
