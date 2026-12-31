@@ -295,6 +295,8 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .not-serving strong { display: block; font-size: 16px; }
 .not-serving > span > span { font-size: 14px; color: var(--muted-blue); }
 .bulb.sun { background: var(--sun); }
+.bulb.blue { background: var(--blue); }
+.bulb.coral { background: var(--coral); }
 
 /* Events and camp */
 .sky.event-sky { padding: calc(var(--top) + 20px) 20px 28px; min-height: calc(var(--top) + 332px); gap: 14px; }
@@ -333,7 +335,39 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .tiles > .across { grid-column: 1 / -1; }
 .mark { width: 46px; display: flex; justify-content: center; flex: none; color: var(--green-ink); }
 
+/* Attendance and follow-up */
+.form-top:has(+ .faces-sheet, + .follow-up) { padding-bottom: 54px; }
+.faces-sheet { padding-top: 22px; gap: 16px; }
+.lights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+.lights button { min-height: 134px; padding: 10px 6px; border: 0; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; line-height: 1.2; }
+.lights strong { max-width: 100%; overflow-wrap: anywhere; }
+.lights span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.lights .face { opacity: .55; filter: grayscale(.8); }
+.lights [aria-pressed='true'] { background: var(--sun); box-shadow: inset 0 0 0 2.5px #ffb94a, 0 14px 24px -16px rgba(232, 146, 30, .7); }
+.lights [aria-pressed='true'] .face { opacity: 1; filter: none; }
+.lights [aria-pressed='true'] span { color: var(--sun-ink); }
+.push .problem { margin-bottom: 10px; }
+.visitors { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.visitors li { max-width: 100%; padding-left: 16px; border-radius: 22px; background: var(--sun); color: var(--sun-ink); font-weight: 600; display: flex; align-items: center; }
+.visitors li > span { min-width: 0; overflow-wrap: anywhere; }
+.visitors .round, .said-note .round { background: none; color: inherit; }
+.follow-up { gap: 12px; }
+.missing { padding: 14px 16px; gap: 11px; }
+.missing > div:first-child { display: flex; align-items: center; gap: 12px; }
+.missing > div:first-child > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; overflow-wrap: anywhere; }
+.missing > div:first-child strong { font-size: 17px; }
+.weeks { display: flex; gap: 5px; flex: none; }
+.said-note { padding: 11px 14px; border-radius: 16px; background: var(--page); font-size: 14px; line-height: 1.42; display: flex; align-items: flex-start; }
+.said-note p { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.said-note .round { margin: -11px -14px -11px 0; color: var(--muted); }
+.missing > .link { align-self: flex-start; margin: -8px 0; }
+.two.wide-first { grid-template-columns: 1.3fr 1fr; gap: 10px; }
+.wide-first .button { font-size: 16px; white-space: normal; padding: 4px 12px; line-height: 1.25; }
+.private { display: flex; align-items: center; gap: 12px; padding-top: 10px; font-size: 14px; color: var(--muted); }
+.private svg { color: var(--blue-ink); }
+
 @media (max-width: 359px) {
+  .weeks { gap: 3px; }
   .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .part { gap: 9px; }
   .part label { width: 62px; font-size: 13px; }

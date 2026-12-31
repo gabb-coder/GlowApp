@@ -7,7 +7,7 @@ import { useLoad } from './useLoad.js'
 export const PARTS = ['leader', 'vocals', 'keyboard', 'guitar', 'drums', 'sound', 'slides']
 
 // Every service you can see, from last month on, with what you do and when you are away.
-async function loadWorship(me) {
+export async function loadWorship(me) {
   const today = inputDate(Date.now())
   const [services, parts, away] = await Promise.all([
     ask(supabase.rpc('worship_schedule', { p_from: dayBefore(today, 45), p_to: 'infinity' })),

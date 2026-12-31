@@ -8,8 +8,9 @@ import { useVerse } from '../lib/verse.js'
 import { useWorship } from '../lib/worship.js'
 import { Day, Face, House, Icon, Lantern, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 import { Reply } from './Reply.jsx'
-import { Draft, QuizTile } from './Quizzes.jsx'
+import { QuizTile } from './Quizzes.jsx'
 import { EventTiles } from './Events.jsx'
+import { ToDo } from './ToDo.jsx'
 import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
 export default function Home() {
@@ -26,6 +27,7 @@ export default function Home() {
       </header>
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
+        {(me.takesAttendance || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
           {showCell && <Week />}
@@ -91,15 +93,12 @@ function Tiles({ children }) {
   return me.on('quiz') ? <QuizNow after={more}>{children}</QuizNow> : <div className="tiles">{children}{more}</div>
 }
 
-// The open quiz that closes first and is not finished, or else the last one finished. Whoever writes quizzes also sees drafts.
+// The open quiz that closes first and is not finished, or else the last one finished.
 function QuizNow({ children, after }) {
   const { data } = useQuizzes()
   const open = data?.filter((q) => q.state === 'open') ?? []
   const quiz = open.filter((q) => !finished(q)).at(-1) ?? open[0]
-  return <>
-    <div className="tiles">{children}{quiz && <QuizTile quiz={quiz} />}{after}</div>
-    {data?.filter((q) => q.state === 'draft').map((q) => <Draft key={q.id} quiz={q} />)}
-  </>
+  return <div className="tiles">{children}{quiz && <QuizTile quiz={quiz} />}{after}</div>
 }
 
 function Week() {

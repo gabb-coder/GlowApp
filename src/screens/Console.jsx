@@ -16,7 +16,7 @@ import scene from '../art/scene-console.svg'
 const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
 // The switches with something behind them so far. The rest come with later stages.
-const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'events_and_camp', 'todays_verse']
+const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'todays_verse']
 const PAGE = 20
 const LOG_PAGE = 8
 
@@ -265,7 +265,7 @@ function Person({ person, owner, cells, cellName, refresh, onClose }) {
     if (name === 'move_to_cell') setPicked(null)
   })
   const has = (area, cell = null) => person.leader_areas.some((a) => a.area === area && a.cell_id === cell)
-  const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
+  const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['pastor', 'worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
   return (
     <Dialog title={person.name} onClose={onClose}>
       <Field as="select" label={t('cell')} value={cell} disabled={locked && !self} onChange={(e) => setPicked(e.target.value)}>

@@ -5,7 +5,7 @@ import en from '../../src/text/en.js'
 import zh from '../../src/text/zh.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
-import { dateRange, dayAfter, dayMonth, weekdayNamed, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
+import { dateRange, dayAfter, dayMonth, dayMonthShort, weekdayNamed, isSaturday, monthTitle, serviceTitle, endDay, nextSunday, dayBefore, dayTitle, fromInputs, inputDate, inputTime, mayBeUnder18, meetingTime, shortDate, today, weekdayOf } from '../../src/lib/dates.js'
 import { firstName } from '../../src/lib/names.js'
 import { isPublicKey } from '../../src/lib/publicKey.js'
 
@@ -16,6 +16,14 @@ describe('English and Chinese', () => {
     expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
     const blanks = (s) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort()
     for (const key of Object.keys(en)) expect(blanks(zh[key]), key).toEqual(blanks(en[key]))
+  })
+  test('no name is used twice, where the second would replace the first', () => {
+    for (const lang of ['en', 'zh']) {
+      const bare = readFileSync(`src/text/${lang}.js`, 'utf8').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''").replace(/\/\/.*/g, '')
+      const names = [...bare.matchAll(/(\w+):/g)].map((m) => m[1])
+      expect(names.length).toBeGreaterThan(300)
+      expect(names.filter((n, i) => names.indexOf(n) !== i), lang).toEqual([])
+    }
   })
   test('every action the database logs has words', () => {
     const rules = readdirSync('supabase/migrations').map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n')
@@ -58,6 +66,8 @@ describe('Dates are Malaysian, whatever the phone is set to', () => {
     expect(today('en')).toBe('Thu, 31 December')
     expect(today('zh-Hans')).toBe('12 月 31 日，周四')
     expect(meetingTime('2026-12-31T12:00:00Z', 'en')).toBe('8:00 pm today')
+    expect([dayMonthShort('2026-11-27', 'en'), dayMonthShort('2026-11-27', 'zh-Hans')]).toEqual(['27 Nov', '11 月 27 日'])
+    expect([dayMonthShort('2025-11-27', 'en'), dayMonthShort('2025-11-27', 'zh-Hans')]).toEqual(['27 Nov 2025', '2025 年 11 月 27 日'])
     expect(meetingTime('2027-01-01T12:00:00Z', 'en')).toBe('8:00 pm tomorrow')
     expect(meetingTime('2027-01-02T12:00:00Z', 'en')).toBe('8:00 pm this Saturday')
     expect(meetingTime('2027-01-08T12:00:00Z', 'en')).toBe('8:00 pm, Fri 8 January')

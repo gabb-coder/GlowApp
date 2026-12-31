@@ -82,7 +82,7 @@ function Form({ cellId, first, back }) {
     }
     await ask(supabase.from('study_questions').delete().eq('meeting_id', id).gt('position', kept.length))
     go(back)
-  }, (error) => (error.code === '23505' ? t('meetingTaken') : ''))
+  }, (error) => (error.code === '23505' ? t('meetingTaken') : error.hint === 'taken' ? t('meetingStays') : ''))
 
   const cancel = useAction(async () => {
     await changed(supabase.from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', id).select('id'))

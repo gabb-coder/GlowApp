@@ -49,6 +49,12 @@ export const dayMonth = (day, lang) => longDay(noon(day), lang)
 export const shortDay = (day, lang) => shortDate(noon(day), lang)
 export const monthTitle = (day, lang) => fmt(lang, { month: 'long', year: 'numeric' })(noon(day)).replace(/(\d+)(年|月)/g, '$1 $2').replace(/年(\d)/, '年 $1')
 export const monthShort = (day, lang) => fmt(lang, { month: 'short' })(noon(day))
+// "27 Nov", with the year once it is far enough away to wonder.
+export function dayMonthShort(day, lang) {
+  const far = Math.abs(daysFromNow(noon(day))) >= 300
+  if (lang === 'en') return `${Number(day.slice(8))} ${monthShort(day, lang)}${far ? ` ${day.slice(0, 4)}` : ''}`
+  return `${far ? `${day.slice(0, 4)} 年 ` : ''}${dayMonth(day, lang)}`
+}
 export const dayAfter = (day, ahead) => dayBefore(day, -ahead)
 export const isSaturday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay() === 6
 // "Saturday 2 January", as the title of a service.

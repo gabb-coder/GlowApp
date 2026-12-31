@@ -86,6 +86,20 @@ export const Tent = () => (
   </svg>
 )
 
+export const Clipboard = () => (
+  <svg aria-hidden="true" width="36" height="36" viewBox="0 0 48 48">
+    <rect x="9" y="8" width="30" height="34" rx="6" fill="#5B7FC7" /><rect x="17" y="4.6" width="14" height="8" rx="4" fill="#2B4F94" />
+    <path d="M16 25.6 L21.6 31 L32 19.6" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+export const Heart = () => (
+  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 48 48">
+    <path d="M24 41 C11 32 6 25.4 6 18.4 A9 9 0 0 1 24 15 A9 9 0 0 1 42 18.4 C42 25.4 37 32 24 41 Z" fill="#E88F7A" />
+    <path d="M12 18 A5 5 0 0 1 17 13.4" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity=".8" />
+  </svg>
+)
+
 export const House = () => (
   <svg aria-hidden="true" width="46" height="46" viewBox="0 0 48 48">
     <path d="M8 25 L24 11 L40 25 V39 A3 3 0 0 1 37 42 H11 A3 3 0 0 1 8 39 Z" fill="#5B7FC7" />
@@ -192,6 +206,13 @@ export function Dialog({ title, onClose, children }) {
       </div>
     </dialog>
   )
+}
+
+// For a button that opens more of the list above it, and goes: focus moves to the first new one.
+export function showMore(event, open) {
+  const last = event.currentTarget.previousElementSibling
+  open()
+  requestAnimationFrame(() => last?.nextElementSibling?.focus())
 }
 
 // The words to show for something the database refused.

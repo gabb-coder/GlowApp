@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { asked, putAnswers, putQuiz, RIGHT } from '../access/mark2.js'
 import { makeAdult, makeTeen, putEvent, putSignup } from '../access/events.js'
 import { giveParts, putService } from '../access/worship.js'
+import { putWeeks } from '../access/weeks.js'
 import { as, id, ok, sql, world } from '../access/world.js'
+import { inputDate, serviceTitle, shortDate } from '../../src/lib/dates.js'
 import { books } from '../../src/text/books.js'
 import { verses } from '../../src/text/verses.js'
 import { app, closePhones, phone, press, see, stored } from './browser.js'
@@ -900,7 +902,7 @@ describe('Developer console', () => {
       await press(page, 'Close')
       await page.getByRole('link', { name: 'Back to the app' }).click()
       await see(page, to)
-      await page.getByRole('link', { name: to }).click()
+      await page.getByRole('link', { name: new RegExp(`^\\w+ \\d+ ${to}`) }).click()
       await see(page, now)
       await page.goto(`${app}/console`)
     }
@@ -1829,6 +1831,239 @@ describe('Events and camp', () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
       }
     }))
+  })
+})
+
+describe('Attendance and follow-up', () => {
+  const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'attendance_and_follow_up'`, [on])
+  const marks = `select name, here from attendance a join profiles p on p.id = person_id where meeting_id = $1 order by name`
+  const lit = (page, name) => page.getByRole('button', { name: `${name} Here`, exact: true }).waitFor()
+  const light = (page, name) => page.getByRole('button', { name: `${name} Not here`, exact: true }).click()
+  const card = (page, name) => page.getByRole('article').filter({ hasText: name })
+  let old, notes, joined, last, day
+  beforeAll(async () => {
+    old = (await sql('select id from cell_meetings')).map((m) => m.id)
+    notes = (await sql('select id from follow_up_notes')).map((n) => n.id)
+    joined = await sql('select id, created_at from profiles')
+    await sql(`update profiles set created_at = now() - interval '300 days' where id = any($1)`, [['joel', 'hannah', 'rachel'].map(id)])
+    await switched(true)
+  })
+  const clear = async () => {
+    await sql('delete from cell_meetings where id <> all($1)', [old])
+    await sql('delete from follow_up_notes where id <> all($1)', [notes])
+  }
+  beforeEach(async () => {
+    await clear()
+    const [row] = await sql(`insert into cell_meetings (cell_id, starts_at) values ($1, now() - interval '1 day') returning id, starts_at`, [cells.Lantern])
+    last = row.id
+    day = row.starts_at
+  })
+  afterAll(async () => {
+    await clear()
+    for (const p of joined) await sql('update profiles set created_at = $2 where id = $1', [p.id, p.created_at])
+    await switched(false)
+  })
+
+  test('a leader takes attendance from Home, adds a visitor, and puts it right later', async () => {
+    const page = await phone('rachel')
+    await see(page, 'To do')
+    await page.getByRole('link', { name: `Take attendance Lantern cell, ${serviceTitle(inputDate(day), 'en')}` }).click()
+    await see(page, '0 of 3 here')
+    for (const name of ['rachel', 'joel', 'hannah']) await light(page, name)
+    await page.getByRole('button', { name: 'hannah Here', exact: true }).click()
+    await see(page, '2 of 3 here')
+    for (const name of ['Kim', 'Ben']) {
+      await press(page, 'Visitor')
+      await page.getByLabel('First name').fill(` ${name} `)
+      await press(page, 'Add')
+    }
+    await press(page, 'Take out Ben')
+    await press(page, 'Save attendance')
+    const row = page.getByRole('link', { name: `Attendance, ${shortDate(day, 'en')}` })
+    await row.getByText('2 of 3 here, 1 visitor').waitFor()
+    expect(await sql(marks, [last])).toEqual([{ name: 'hannah', here: false }, { name: 'joel', here: true }, { name: 'rachel', here: true }])
+    await row.click()
+    await lit(page, 'joel')
+    await see(page, 'Kim')
+    await light(page, 'hannah')
+    await press(page, 'Take out Kim')
+    await press(page, 'Save attendance')
+    await row.getByText('3 of 3 here', { exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Home' }).click()
+    await see(page, 'Your week')
+    await page.waitForLoadState('networkidle')
+    expect(await page.getByRole('link', { name: new RegExp(serviceTitle(inputDate(day), 'en')) }).count()).toBe(0)
+  })
+
+  test('two leaders saving at once both see what the other marked', async () => {
+    const page = await phone('rachel', `/attendance/${last}`)
+    await light(page, 'joel')
+    // Tapped by mistake and put back, so it is not a mark of Rachel's.
+    await light(page, 'hannah')
+    await page.getByRole('button', { name: 'hannah Here', exact: true }).click()
+    await ok(as('gabriel').rpc('save_attendance', { p_meeting: last, p_here: [id('hannah')], p_not_here: [id('joel'), id('rachel')], p_visitors: ['Kim'], p_seen: null }))
+    await press(page, 'Save attendance')
+    await see(page, 'This was saved somewhere else in the meantime')
+    for (const name of ['joel', 'hannah']) await lit(page, name)
+    await see(page, 'Kim')
+    // The refusal is expected, and nothing else went wrong.
+    expect(page.problems.splice(0).every((p) => /400|save_attendance/.test(p))).toBe(true)
+    await press(page, 'Save attendance')
+    await see(page, '2 of 3 here, 1 visitor')
+  })
+
+  test('a leader follows someone up, writes a note, and takes it back', async () => {
+    await putWeeks(sql, cells.Lantern, { [id('joel')]: '110000', [id('hannah')]: '111111', [id('rachel')]: '111111' }, 2)
+    const page = await phone('rachel')
+    await page.getByRole('link', { name: 'Check in on 1 person They have missed a few weeks' }).click()
+    const joel = card(page, 'joel')
+    await joel.getByRole('img', { name: 'Came 2 of the last 6 weeks' }).waitFor()
+    await joel.getByText(/^Last came \d+ \w+/).waitFor()
+    expect(await page.getByRole('article').count()).toBe(1)
+    const whatsapp = new URL(await joel.getByRole('link', { name: 'Message joel' }).getAttribute('href'))
+    expect(whatsapp.origin + whatsapp.pathname).toBe('https://wa.me/')
+    expect(whatsapp.searchParams.get('text')).toContain('Hi joel')
+    for (const note of ['Exams until May', 'Wants to come next week']) {
+      await press(page, 'Add note about joel')
+      await page.getByLabel('Note', { exact: true }).fill(note)
+      await press(page, 'Save note')
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      await joel.locator('p').getByText(note).waitFor()
+    }
+    // The latest shows, and the one before on asking.
+    expect(await joel.getByText('Exams until May').count()).toBe(0)
+    await press(page, '1 earlier note')
+    await joel.getByText('Exams until May').waitFor()
+    await page.waitForFunction(() => document.activeElement.textContent.includes('Exams until May'))
+    await joel.getByRole('button', { name: 'Remove note' }).first().click()
+    await page.getByRole('dialog').getByText('Wants to come next week').waitFor()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove note' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => document.activeElement.getAttribute('aria-label') === 'Add note about joel')
+    await stored('select note from follow_up_notes where person_id = $1', [id('joel')], [{ note: 'Exams until May' }])
+    expect(await joel.getByText('Wants to come next week').count()).toBe(0)
+  })
+
+  test('an answer lost on the way leaves no visitor twice, and no wording that was changed', async () => {
+    const lose = (page, path) => page.route(path, async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
+    const page = await phone('rachel', `/attendance/${last}`)
+    await light(page, 'joel')
+    await press(page, 'Visitor')
+    await page.getByLabel('First name').fill('Kim')
+    await press(page, 'Add')
+    await lose(page, '**/rpc/save_attendance*')
+    await press(page, 'Save attendance')
+    await see(page, 'Check your connection')
+    // Coming back to the app loads the list again, now with Kim on it.
+    const again = page.waitForResponse(/cell_meetings/)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await again
+    await page.waitForLoadState('networkidle')
+    expect(await page.getByRole('button', { name: 'Take out Kim' }).count()).toBe(1)
+    await press(page, 'Visitor')
+    await page.getByLabel('First name').fill('Ben')
+    await press(page, 'Add')
+    await press(page, 'Save attendance')
+    await see(page, '1 of 3 here, 2 visitors')
+    expect((await sql('select visitors from attendance_lists where meeting_id = $1', [last]))[0].visitors).toEqual(['Kim', 'Ben'])
+
+    await putWeeks(sql, cells.Lantern, { [id('joel')]: '000' }, 2)
+    await page.goto(`${app}/follow-up`)
+    await press(page, 'Add note about joel')
+    await page.getByLabel('Note', { exact: true }).fill('Too much detail')
+    await lose(page, '**/rest/v1/follow_up_notes*')
+    await press(page, 'Save note')
+    await see(page, 'Check your connection')
+    await page.getByLabel('Note', { exact: true }).fill('Busy for now')
+    await press(page, 'Save note')
+    await stored('select note from follow_up_notes where person_id = $1', [id('joel')], [{ note: 'Busy for now' }])
+    await card(page, 'joel').locator('p').getByText('Busy for now').waitFor()
+    // Closed instead of tried again, the note that was stored after all shows up.
+    await press(page, 'Add note about joel')
+    await page.getByLabel('Note', { exact: true }).fill('Starts a new job')
+    await lose(page, '**/rest/v1/follow_up_notes*')
+    await press(page, 'Save note')
+    await see(page, 'Check your connection')
+    await press(page, 'Close')
+    const newest = card(page, 'joel').locator('p').getByText('Starts a new job')
+    await newest.waitFor()
+    // Removing it again after a lost answer is not a refusal.
+    await lose(page, '**/rest/v1/follow_up_notes*')
+    await press(page, 'Remove note about joel')
+    const remove = page.getByRole('dialog').getByRole('button', { name: 'Remove note' })
+    await remove.click()
+    await see(page, 'Check your connection')
+    await remove.click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await newest.waitFor({ state: 'detached' })
+    page.problems.length = 0 // the browser notes the lost answers
+  })
+
+  test('a meeting with attendance stays on its day, and the form says why', async () => {
+    const [today] = await sql(`insert into cell_meetings (cell_id, starts_at) values ($1, now() - interval '1 minute') returning id`, [cells.Lantern])
+    await ok(as('rachel').rpc('save_attendance', { p_meeting: today.id, p_here: [id('joel')], p_not_here: [], p_visitors: [], p_seen: null }))
+    const page = await phone('rachel', `/cell/meeting?cell=${cells.Lantern}&meeting=${today.id}`)
+    await page.getByLabel('Date').fill(`${YEAR + 1}-06-04`)
+    await press(page, 'Save')
+    await see(page, 'Attendance has been taken for this meeting, so it stays on its day')
+    page.problems.length = 0 // the browser notes the refusal
+  })
+
+  test('a developer makes someone the youth pastor, who follows up every cell', async () => {
+    await putWeeks(sql, cells.Lantern, { [id('joel')]: '000' }, 2)
+    const page = await phone('gabriel', '/console', { viewport: { width: 1280, height: 900 } })
+    await page.getByRole('button', { name: 'Change access for esther' }).click()
+    await page.getByRole('checkbox', { name: 'Youth pastor' }).click()
+    await stored(`select count(*)::int n from leader_areas where person_id = $1 and area = 'pastor'`, [id('esther')], [{ n: 1 }])
+    await page.getByText('Gave esther access to follow-up in every cell').waitFor()
+    try {
+      const pastor = await phone('esther')
+      await pastor.getByRole('link', { name: /^Check in on 1 person/ }).click()
+      await pastor.getByRole('heading', { name: 'Lantern cell' }).waitFor()
+      await card(pastor, 'joel').waitFor()
+      await pastor.goto(`${app}/attendance/${last}`)
+      await see(pastor, 'Your week')
+    } finally { await ok(as('gabriel').rpc('take_leader_area', { p_person: id('esther'), p_area: 'pastor', p_cell: null })) }
+  })
+
+  test('members and other leaders cannot reach it, and nor can anyone but developers once it is off', async () => {
+    await putWeeks(sql, cells.Lantern, { [id('joel')]: '000' }, 2)
+    const shut = async (who, text) => {
+      const page = await phone(who, '/cell')
+      await page.getByRole('navigation').waitFor()
+      await page.waitForLoadState('networkidle')
+      for (const words of ['Attendance,', 'Worth a message']) expect(await page.getByText(words).count(), `${who} ${words}`).toBe(0)
+      for (const path of ['/follow-up', `/attendance/${last}`]) { await page.goto(app + path); await see(page, text) }
+    }
+    await shut('joel', 'Your week')
+    // Daniel leads Cedar, so the page opens for him and holds nothing about Lantern.
+    const daniel = await phone('daniel', '/follow-up')
+    await see(daniel, 'Nobody to check in on')
+    await daniel.goto(`${app}/attendance/${last}`)
+    await daniel.waitForURL('**/cell')
+    await switched(false)
+    try {
+      await shut('rachel', 'Your week')
+      await see(await phone('gabriel', `/attendance/${last}`), '0 of 3 here')
+    } finally { await switched(true) }
+  })
+
+  test('it fits a small phone, with long names and notes, in either language', async () => {
+    const long = 'Verylongwordwithoutanyspacesinit'
+    const names = await sql('select id, name from profiles where id = any($1)', [[id('joel'), id('hannah')]])
+    await sql('update profiles set name = $2 where id = any($1)', [names.map((n) => n.id), long])
+    try {
+      await putWeeks(sql, cells.Lantern, { [id('joel')]: '110000', [id('hannah')]: '000000' }, 2)
+      await ok(as('rachel').from('follow_up_notes').insert({ person_id: id('joel'), note: long.repeat(5) }))
+      await ok(as('rachel').rpc('save_attendance', { p_meeting: last, p_here: [id('joel')], p_not_here: [id('hannah')], p_visitors: [long, 'Kim'], p_seen: null }))
+      await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
+        for (const path of ['/', '/cell', '/follow-up', `/attendance/${last}`]) {
+          const page = await phone('rachel', path, { viewport: { width: 320, height: 568 }, locale })
+          await page.waitForLoadState('networkidle')
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
+        }
+      }))
+    } finally { for (const n of names) await sql('update profiles set name = $2 where id = $1', [n.id, n.name]) }
   })
 })
 

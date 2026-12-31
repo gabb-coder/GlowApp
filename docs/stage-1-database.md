@@ -12,6 +12,7 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | Paused | The same as waiting. |
 | Member | Their own cell. |
 | Leader | What a member gets, plus the areas in `leader_areas`. Leading camp gives nothing in a cell. |
+| Youth pastor | A leader with the "Youth pastor" area: the follow-up list and its notes for every cell. Not attendance, invite codes or parents' phones. |
 | Developer | The console and every cell. |
 | Owner | What a developer gets, and the only one who chooses developers. |
 
@@ -21,7 +22,7 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | --- | --- | --- | --- |
 | `profiles` | Name, language, avatar, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language, name and picture. Everything else goes through the console actions below. |
 | `person_details` | Email, year of birth, privacy consent | Yourself and developers | Nobody directly |
-| `leader_areas` | Which areas a leader has: a cell, worship, quizzes, camp | Yourself and developers | Developers |
+| `leader_areas` | Which areas a leader has: a cell, youth pastor, worship, quizzes, camp | Yourself and developers | Developers |
 | `parent_approvals` | Parent's phone, their answer, their name | That cell's leader until the parent says yes, and developers | Only the parent's link sets the answer |
 | `invite_codes` | Code, cell, uses, expiry | That cell's leader and developers | Developers |
 | `owner` | Who the owner is. It can only hold one person. | Developers | Nobody in the app |
@@ -42,6 +43,9 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `worship_songs` | Titles in English and Chinese, key, and which chord sheet | Same as its service | Worship leaders and developers |
 | `events` | Camps and events: dates, place, cost, bank account, what to bring | Active people once it opens. A cancelled one: whoever signed up. Drafts: camp leaders and developers. | Camp leaders and developers. Cancelled, never deleted. |
 | `event_signups` | Who signed up, dietary needs, the parent's answer, the receipt and whether it is paid | Yourself, camp leaders and developers. Not your cell, and not its leader. | You, for yourself: signing up, dietary needs, taking it back. A parent's answer and the payment have their own actions below. |
+| `attendance_lists` | Which meetings have had attendance taken, by whom, and visitors' first names | That cell's leaders and developers | They do, through `save_attendance` |
+| `attendance` | Who was on the list for a meeting, and whether they came | That cell's leaders and developers | They do, through `save_attendance` |
+| `follow_up_notes` | Short notes about someone who has missed a few weeks | The leaders of that person's cell now, the youth pastor and developers. Never the person it is about. | The same people add them, under their own name. Nobody changes one. You remove your own, and a developer any. |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
 Five more tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
@@ -81,7 +85,8 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
 - Switching off "Worship schedule" closes services, rosters, songs and chord sheets to everyone but developers, worship leaders included. Nothing is lost.
 - Switching off "Events and camp" closes events, sign-ups and receipts to everyone but developers, camp leaders included. Parent links a camp leader made stop working until it is on again. Nothing is lost.
-- The quiz, Today's verse, the worship schedule, events and camp, and the two parts that are not built yet start switched off.
+- Switching off "Attendance and follow-up", or "Cell groups", closes attendance, the follow-up list and its notes to everyone but developers. Nothing is lost.
+- The quiz, Today's verse, the worship schedule, attendance, events and camp, and the prayer wall, which is not built yet, start switched off.
 
 **Today's verse**
 - The day is the Malaysian one, by the database's clock. Only today can be marked or taken back, so nobody can fill in days they missed.
@@ -122,11 +127,26 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - An open event cannot go back to a draft, and a cancelled one stays cancelled. A changed cost or bank account is logged on its own.
 - The app sends no messages and moves no money.
 
+**Attendance and follow-up**
+- Attendance can be taken from the start of the day of the meeting, for as long as you like after. Each save is logged.
+- The list for a meeting is everyone in the cell with an open account who was in it by that day, leaders included. Someone who was still waiting for a parent, or paused, that day is not on it. Someone marked before stays on it, even if they have moved.
+- A mark is stored for everyone on the list, here or not. Someone who joined later has none, so earlier weeks never count against them.
+- When a list was saved somewhere else since it was opened, by another leader or on another phone, nothing is saved. The app shows both sets of marks first.
+- Once attendance is taken, the meeting cannot move to another day. Its time can still change.
+- Someone is on the follow-up list if they missed 3 or more of their cell's last 6 meetings with attendance taken, going back 12 weeks at most. Cancelled meetings and ones without attendance do not count.
+- Nobody sees themselves on the list, or a note about themselves, whatever they lead.
+- When someone moves cell, the notes go with them to the new leader, and the list starts again there.
+- The log says who wrote or removed a note about whom, not what it said. A developer does not see the entries about themselves.
+- A developer names the youth pastor in the console. There can be more than one.
+- The app keeps no phone numbers for young people. "Message" opens WhatsApp with a few words ready, and the leader chooses the person.
+
 ## What the app may ask the database to do
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
 
-A cell's leader or a developer: `create_parent_link`, `change_parent_phone`.
+A cell's leader or a developer: `create_parent_link`, `change_parent_phone`, `attendance_people`, `save_attendance`.
+
+The same, and the youth pastor: `follow_up_list`.
 
 A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
@@ -163,6 +183,9 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **A camp leader could answer an event link themselves**, for the same reason as a parent link. The log records who made each link.
 - **Sign-ups and receipts from past events stay stored** until someone removes them by hand in Supabase.
 - **A link to a receipt works for an hour**, for anyone who is given it.
+- **People do not see their own attendance or notes in the app.** The privacy notice says they can ask. A developer reads them out from Supabase.
+- **Attendance, visitors' names and notes stay stored** until someone removes them. A developer can remove a note in the app while the person is on the follow-up list. Otherwise, and for everything else, it is by hand in Supabase.
+- **A note is hidden once the person comes back**, but it stays stored and shows again if they miss a few more weeks.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -171,7 +194,7 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - "Confirm email" has to be off, or nobody can join.
 - "Secure password change" should be on.
 - `supabase/config.jsonc` is for local use. The live project allows 30 sign-ups and sign-ins per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
-- The privacy notice needs its wording from you.
+- The parts of the privacy notice about attendance, visitors and follow-up notes still need your approval.
 
 ## Running the tests
 
@@ -195,4 +218,5 @@ npm run test:access
 - **The worship schedule.** Five new tables: `worship_services`, `worship_parts`, `worship_away`, `worship_roster` and `worship_songs`. One hidden table for swaps, and one file store for chord sheets.
 - **Too long a name on a parent's page is refused earlier.** Before, the database's error could have shown the parent's phone to whoever held the link.
 - **Events and camp.** Two new tables: `events` and `event_signups`. One hidden table for event links, and one file store for receipts. Camp leaders see a parent's phone until the event is over.
+- **Attendance and follow-up.** Three new tables: `attendance_lists`, `attendance` and `follow_up_notes`. One new area for leaders, the youth pastor.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

@@ -5,9 +5,10 @@ import { dayAfter, dayMonth, dayNumber, inputDate, isSaturday, monthShort, month
 import { firstName } from '../lib/names.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
-import { doing, isEmpty, missing, placeName, placesOf, started, toCome, useWorship } from '../lib/worship.js'
+import { doing, isEmpty, placeName, placesOf, toCome, useWorship } from '../lib/worship.js'
 import { Day, Dialog, Face, Icon, Loading, LoadFailed, Music, Nav, Problem, Screen } from '../ui.jsx'
 import { Answer } from './Service.jsx'
+import { Thing } from './ToDo.jsx'
 
 const month = (service) => service.day.slice(0, 7)
 // What you do in it, unless you said you cannot come.
@@ -215,16 +216,14 @@ export function WorshipNow({ worship }) {
   </>
 }
 
-// Further down Home: later services still waiting for your answer, and the next roster to finish.
+// Further down Home: later services still waiting for your answer.
 export function WorshipLater({ data }) {
   const { t, language, me } = useApp()
   const coming = data?.services.filter(toCome) ?? []
   const week = thisWeek(data, me)
   const waiting = coming.filter((s) => s.sent && s !== week && placesOf(s, me).some((p) => p.coming === null))
-  const todo = me.writesWorship && coming.find((s) => !started(s) && missing(s, t))
   return <>
-    {waiting.map((s) => <Todo key={s.id} to={`/worship/${s.id}`} title={dayMonth(s.day, language)} hint={t('youAreAsk', { parts: doing(placesOf(s, me), t) })} />)}
-    {todo && <Todo to={`/worship/${todo.id}/roster`} title={t('rosterFor', { date: dayMonth(todo.day, language) })} hint={missing(todo, t)} alert={todo.team.some(isEmpty)} />}
+    {waiting.map((s) => <Thing key={s.id} to={`/worship/${s.id}`} colour="sun" picture={<Music />} title={dayMonth(s.day, language)} hint={t('youAreAsk', { parts: doing(placesOf(s, me), t) })} />)}
   </>
 }
 
@@ -233,8 +232,3 @@ export const thisWeek = (data, me) => {
   const soon = data?.services.filter((s) => s.sent && toCome(s) && s.day < dayAfter(inputDate(Date.now()), 7)) ?? []
   return soon.find((s) => placesOf(s, me).length) ?? soon[0]
 }
-
-const Todo = ({ to, title, hint, alert }) => (
-  <Link href={to} className="line draft"><span className="bulb sun"><Music /></span>
-    <span><strong>{title}</strong><span className={alert ? 'alert small' : 'muted small'}>{hint}</span></span><Icon name="next" /></Link>
-)

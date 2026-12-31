@@ -23,6 +23,8 @@ import Event from './screens/Event.jsx'
 import EventForm from './screens/EventForm.jsx'
 import EventPeople from './screens/EventPeople.jsx'
 import EventParent from './screens/EventParent.jsx'
+import Attendance from './screens/Attendance.jsx'
+import FollowUp from './screens/FollowUp.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
 
@@ -55,6 +57,8 @@ function Inside() {
       <Route path="/cell" component={Cell} />
       <Route path="/cell/meeting" component={MeetingForm} />
       <Route path="/cell/details" component={CellForm} />
+      {me.takesAttendance && <Route path="/attendance/:id">{({ id }) => <Attendance key={id} id={id} />}</Route>}
+      {me.followsUp && <Route path="/follow-up" component={FollowUp} />}
       <Route path="/settings" component={Settings} />
       <Route path="/verse">{me.on('todays_verse') ? <Verse /> : <Redirect to="/" replace />}</Route>
       {me.on('quiz') && <Route path="/quiz" component={Quizzes} />}

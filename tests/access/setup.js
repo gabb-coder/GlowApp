@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
 import { joinWith } from './guess.js'
 import { putQuiz } from './mark2.js'
+import { putWeeks } from './weeks.js'
 import { putEvent, putSignup } from './events.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
@@ -111,6 +112,10 @@ export default async function setup({ provide }) {
   // An event over long ago, so it changes nothing on any screen, with one person who went.
   const query = async (text, args) => (await db.query(text, args)).rows
   await putSignup(query, await putEvent(query, { title: 'Last camp', days: -400, signup_until: -410 }), people.gabriel.id)
+
+  // Attendance long enough ago to count for nothing, and a note about it.
+  await putWeeks(query, cells.Lantern, { [people.gabriel.id]: '1' }, 200)
+  await query('insert into follow_up_notes (person_id, written_by, note) values ($1, $2, $3)', [people.ivy.id, people.gabriel.id, 'An old note'])
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

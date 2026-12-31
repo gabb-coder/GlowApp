@@ -6,6 +6,7 @@ import { dayNumber, meetingTime, shortDate, weekday } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Day, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { PastAttendance } from './Attendance.jsx'
 import { Reply } from './Reply.jsx'
 import { SendToParent } from './SendToParent.jsx'
 
@@ -76,7 +77,7 @@ function Meeting({ cell, meeting, people, reload }) {
 }
 
 function ForLeaders({ cell, meeting, people, reload }) {
-  const { t, language } = useApp()
+  const { t, language, me } = useApp()
   const waiting = people.filter((p) => p.status === 'waiting_for_parent')
   const more = useLoad(async () => {
     const [codes, approvals, planned] = await Promise.all([
@@ -94,6 +95,8 @@ function ForLeaders({ cell, meeting, people, reload }) {
     <section className="rows" style={{ marginTop: 8 }} aria-labelledby="leaders">
       <h2 id="leaders">{t('forLeaders')}</h2>
       {cantCome.length > 0 && <p className="muted">{t('cantCome', { names: cantCome.map((p) => p.name).join(language === 'en' ? ', ' : '、') })}</p>}
+      {me.takesAttendance && <PastAttendance cell={cell} />}
+      {me.followsUp && <Row to="/follow-up" title={t('worthMessage')} hint={t('worthMessageHint')} />}
       {meeting && <Row to={`/cell/meeting?cell=${cell.id}&meeting=${meeting.id}`} title={t('editMeeting')} hint={t('editMeetingHint')} />}
       {more.data?.planned.filter((m) => m.id !== meeting?.id).map((m) => (
         <Row key={m.id} to={`/cell/meeting?cell=${cell.id}&meeting=${m.id}`} title={t('laterMeeting', { date: shortDate(m.starts_at, language) })} hint={t('editMeetingHint')} />
