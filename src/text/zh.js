@@ -333,6 +333,9 @@ export default {
   cellsOffHint: '小组功能关闭时，只有开发者可以发送家长链接、点名或跟进关怀。',
   quiz: '问答', worship_schedule: '敬拜安排', cell_groups: '小组', attendance_and_follow_up: '出席与关怀',
   events_and_camp: '活动与营会', prayer_wall: '代祷墙', todays_verse: '今日经文',
+  announcements: '公告', sermon_notes: '讲道笔记', reading_plan: '读经计划', birthdays: '生日',
+  attendance_trends: '出席趋势', add_to_calendar: '加入日历', camp_medical: '营会健康资料', camp_album: '营会相册',
+  notifications: '手机通知', sermons: '讲道笔记',
   askDeveloperTitle: '把 {name} 设为开发者？',
   askDeveloper: '开发者可以查看和更改所有内容，但不能决定谁是开发者。',
   stepDownTitle: '取消 {name} 的开发者权限？', stepDown: '立即生效，改为{level}。', confirm: '确定',
@@ -364,7 +367,7 @@ export default {
   log_level_changed: '把 {person} 设为{to}',
   log_owner_set: '{person} 以负责人身份加入', log_password_link_made: '为 {person} 生成了密码链接', log_password_changed: '{person} 设置了新密码', log_name_changed: '{person} 更改了姓名',
   log_area_given: '让 {person} 负责{area}', log_area_taken: '取消 {person} 负责{area}',
-  area_pastor: '各小组的关怀名单', area_worship: '敬拜安排', area_quizzes: '问答', area_camp: '营会报名',
+  area_pastor: '各小组的关怀名单', area_worship: '敬拜安排', area_quizzes: '问答', area_camp: '营会报名', area_announcements: '公告', area_sermons: '讲道笔记',
   log_moved_cell: '把 {person} 移到{cell}', log_moved_cell_none: '把 {person} 移出小组',
   log_paused: '暂停了 {person} 的账号', log_unpaused: '重新开通了 {person} 的账号', log_marked_under_18: '标记 {person} 未满 18 岁', log_person_removed: '把 {person} 移出了 Glow Gen',
   log_code_made: '为{cell}生成了邀请码', log_code_stopped: '停用了{cell}的邀请码',
@@ -397,4 +400,16 @@ export default {
   privacyKeepTitle: '我们保存什么', privacyKeep: '你的姓名、电子邮箱、出生年份、所属小组、你加的照片、你是否会来小组聚会、是否来了、你几周没来时组长写的简短备注、你问答的答案、你标记读过每日经文的日子、你在敬拜中会做什么、何时服事，以及你标记不在的日子。营会和活动方面：你的报名、不能吃什么、付款收据，以及是否已付款和付了多少。代祷墙方面：你请人代祷的内容、是否蒙应允，以及你为哪些代祷祷告了。如果你没有账号而来小组作客，会保存你的名字。如果你未满 18 岁，还包括家长或监护人的电话、姓名和答复。',
   privacySeeTitle: '谁可以看到', privacySee: '同小组的人会看到你的姓名、头像和你是否会来。在你加照片之前，头像是一张画像。加了以后，应用显示你姓名和头像的地方都会显示你的照片。你随时可以在设置里换回画像，开发者也可以移除不合适的照片。组长还会看到“这周来不了”；在等待家长同意期间，也会看到家长的电话。你去过的小组的组长和开发者会看到你哪几次来了，即使你后来换了小组。访客的名字也一样。如果你最近 6 周缺席 3 次或以上，青年牧者也会看到，他们都可能写下简短的备注，方便关心你。应用不会向你显示这些备注，但你可以要求查看。在应用里，读经的日子和你选的问答答案只有你自己看得到，问答分数只有你和组长看得到。小组里有三个人答完后，其他人会看到小组的平均分。如果你在敬拜服事表上，Glow Gen 的每个人都会看到你的姓名、头像、岗位，以及你是否已答应。你不在的日子只有敬拜负责人和开发者看得到。你来不了的时候，敬拜负责人和你请求调换的人会知道。来不了的人会看到谁可以代替并且有空。敬拜负责人也会看到 Glow Gen 每个人的姓名和头像，好邀请大家服事。你报名营会或活动时，营会负责人会看到你的姓名、头像和小组、你不能吃什么、你的收据和付款情况，以及家长的姓名、答复和电话（电话只到活动结束）。其他人不会看到你报了名。在代祷墙上，你可以选择让小组还是 Glow Gen 的每个人看到你的代祷。除非你选择不显示，否则会显示你的名字和头像。即使不显示名字，你小组里的人仍然会看到这是小组里的人写的。如果担心你，你写代祷时所在小组的组长和开发者仍然可以查看是谁写的。他们也可以把代祷拿下来。代祷会在你写下 30 天后，或在你标记为蒙应允 30 天后离开代祷墙，但我们会一直保存，直到你删除。在应用里，没有人看得到是你祷告了，只看得到有多少人祷告。其他内容，管理应用的开发者都可以看到。',
   privacyAskTitle: '你的选择', privacyAsk: '你或家长可以请组长让你们查看、更正或删除我们保存的资料。开发者也可以把你移出 Glow Gen，这会删除你的账号和我们保存的关于你的资料。只有应用的更改记录会保留你的姓名，而且只有开发者看得到。',
+
+  // Announcements
+  // Sermon notes
+  // Reading plan
+  // Attendance trends
+  // Birthdays
+  // Add to calendar
+  // Places and waiting list
+  // Medical details
+  // Camp album
+  // Notifications
+  // Backups
 }

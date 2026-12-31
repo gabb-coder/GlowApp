@@ -15,7 +15,8 @@ import { SendToParent } from './SendToParent.jsx'
 import scene from '../art/scene-console.svg'
 
 const LEVELS = ['member', 'leader', 'developer']
-const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
+const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse',
+  'announcements', 'sermon_notes', 'reading_plan', 'birthdays', 'attendance_trends', 'add_to_calendar', 'camp_medical', 'camp_album', 'notifications']
 const PAGE = 20
 const LOG_PAGE = 8
 
@@ -271,7 +272,7 @@ function Person({ person, made, owner, cells, cellName, refresh, onRemove, onClo
     if (name === 'move_to_cell') setPicked(null)
   })
   const has = (area, cell = null) => person.leader_areas.some((a) => a.area === area && a.cell_id === cell)
-  const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['pastor', 'worship', 'quizzes', 'camp'].map((a) => [a, null, t(a)])]
+  const areas = [...cells.map((c) => ['cell', c.id, cellName(c.id)]), ...['pastor', 'worship', 'quizzes', 'camp', 'announcements', 'sermons'].map((a) => [a, null, t(a)])]
   return (
     <Dialog title={person.name} onClose={onClose}>
       <Field as="select" label={t('cell')} value={cell} disabled={locked && !self} onChange={(e) => setPicked(e.target.value)}>

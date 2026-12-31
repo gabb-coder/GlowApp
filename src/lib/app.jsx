@@ -30,6 +30,8 @@ async function loadMe(userId) {
   me.writesQuizzes = me.isDeveloper || (me.on('quiz') && me.level === 'leader' && areas.some((a) => a.area === 'quizzes'))
   me.writesWorship = me.isDeveloper || (me.on('worship_schedule') && me.level === 'leader' && areas.some((a) => a.area === 'worship'))
   me.leadsCamp = me.isDeveloper || (me.on('events_and_camp') && me.level === 'leader' && areas.some((a) => a.area === 'camp'))
+  me.postsNews = me.isDeveloper || (me.on('announcements') && me.level === 'leader' && areas.some((a) => a.area === 'announcements'))
+  me.writesSermons = me.isDeveloper || (me.on('sermon_notes') && me.level === 'leader' && areas.some((a) => a.area === 'sermons'))
   // Attendance is part of cell groups, so it closes with them.
   const attendance = me.on('attendance_and_follow_up') && me.on('cell_groups')
   me.isPastor = me.level === 'leader' && areas.some((a) => a.area === 'pastor')

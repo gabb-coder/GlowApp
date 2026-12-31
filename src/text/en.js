@@ -366,6 +366,9 @@ export default {
   cellsOffHint: 'While Cell groups is off, only developers can send parent links, take attendance or follow up.',
   quiz: 'Quiz', worship_schedule: 'Worship schedule', cell_groups: 'Cell groups', attendance_and_follow_up: 'Attendance and follow-up',
   events_and_camp: 'Events and camp', prayer_wall: 'Prayer wall', todays_verse: "Today's verse",
+  announcements: 'Announcements', sermon_notes: 'Sermon notes', reading_plan: 'Bible reading plan', birthdays: 'Birthdays',
+  attendance_trends: 'Attendance trends', add_to_calendar: 'Add to calendar', camp_medical: 'Medical details for camp', camp_album: 'Camp photo album',
+  notifications: 'Phone notifications', sermons: 'Sermon notes',
   askDeveloperTitle: 'Make {name} a developer?',
   askDeveloper: 'Developers can see and change everything, except who is a developer.',
   stepDownTitle: 'Take developer access from {name}?', stepDown: 'It stops at once. They become a {level}.', confirm: 'Yes, do it',
@@ -399,7 +402,7 @@ export default {
   log_level_changed: 'Made {person} a {to}',
   log_owner_set: '{person} joined as the owner', log_password_link_made: 'Made a password link for {person}', log_password_changed: '{person} has a new password', log_name_changed: '{person} changed their name',
   log_area_given: 'Gave {person} access to {area}', log_area_taken: "Took away {person}'s access to {area}",
-  area_pastor: 'follow-up in every cell', area_worship: 'the worship roster', area_quizzes: 'quizzes', area_camp: 'camp sign-ups',
+  area_pastor: 'follow-up in every cell', area_worship: 'the worship roster', area_quizzes: 'quizzes', area_camp: 'camp sign-ups', area_announcements: 'announcements', area_sermons: 'sermon notes',
   log_moved_cell: 'Moved {person} to {cell}', log_moved_cell_none: 'Took {person} out of their cell',
   log_paused: 'Paused {person}', log_unpaused: "Opened {person}'s account again", log_marked_under_18: 'Marked {person} as under 18', log_person_removed: 'Removed {person} from Glow Gen',
   log_code_made: 'Made an invite code for {cell}', log_code_stopped: 'Stopped an invite code for {cell}',
@@ -434,4 +437,16 @@ export default {
   privacyKeepTitle: 'What we keep', privacyKeep: "Your name, email, year of birth, cell, your photo if you add one, whether you're coming to cell and whether you came, short notes leaders write if you miss a few weeks, your quiz answers, the days you mark the daily verse as read, what you do in worship, when you serve and the days you mark as away. For camps and events: your sign-up, what you can't eat, your payment receipts, and whether you've paid and how much. On the prayer wall: what you ask prayer for, whether it was answered, and which requests you prayed for. If you visit a cell without an account, your first name. If you're under 18, also your parent or guardian's phone number, name and answers.",
   privacySeeTitle: 'Who can see it', privacySee: "People in your cell see your name, picture and when you're coming. Your picture is a drawing until you add a photo. After that, your photo shows wherever the app shows your name and picture. You can take it down in Settings at any time, and a developer can take down one that shouldn't be there. Your cell leader also sees \"Not this week\" and, while you wait for approval, your parent's phone. The leaders of the cell you came to, and developers, see when you came, even if you change cell later. The same goes for visitors' names. If you miss 3 or more of the last 6 weeks, the youth pastor sees that too, and any of them may write a short note to help them check in on you. The app doesn't show you these notes, but you can ask to see them. In the app, only you see your verse days and which quiz answers you picked, and only you and your cell leader see your quiz scores. Everyone else sees a cell's average, once three people in it have finished. If you're on a worship roster, everyone in Glow Gen sees your name, picture and part, and whether you've said yes. Only the worship leaders and developers see the days you're away. They also see when you can't make it, and so does anyone you ask to swap. Someone who can't make it sees who else could take their part and is free. Worship leaders also see the names and pictures of everyone in Glow Gen, so they can ask people to serve. When you sign up for a camp or event, the camp leaders see your name, picture and cell, what you can't eat, your receipts and payment, and your parent's name, answer and, until it is over, phone. Other people don't see that you signed up. On the prayer wall, you choose whether your cell or everyone in Glow Gen sees your request. It shows your name and picture unless you choose not to. Without your name, people in your cell still see that it came from someone in your cell. The leader of the cell you were in when you asked, and developers, can still find out who asked, if they're worried about you. They can also take a request down. Requests leave the wall 30 days after you ask, or after you mark them as answered, but we keep them until you delete them. In the app, nobody sees that it was you who prayed, only how many people did. Developers who run the app can see everything else.",
   privacyAskTitle: 'Your choices', privacyAsk: 'You or your parent can ask your cell leader to see, correct or remove what we keep. A developer can also remove you from Glow Gen. That deletes your account and what we keep about you. Only the list of changes made in the app keeps your name, and only developers see it.',
+
+  // Announcements
+  // Sermon notes
+  // Reading plan
+  // Attendance trends
+  // Birthdays
+  // Add to calendar
+  // Places and waiting list
+  // Medical details
+  // Camp album
+  // Notifications
+  // Backups
 }
