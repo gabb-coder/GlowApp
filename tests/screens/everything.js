@@ -27,7 +27,7 @@ export async function fill() {
     songs: [['Amazing Grace', '奇异恩典', 'G'], ['How Great Thou Art', '你真伟大', 'D'], ['Great Is Thy Faithfulness', '你信实何广大', 'A']] })
   for (const days of [10, 17, 24]) await putService(sql, { days, roster: { leader: id('gabriel'), guitar: id('joel') }, sent: days < 20 })
   const camp = await putEvent(sql, { days: 3, places: 40, signup_until: 2 })
-  for (const [person, more] of [['joel', { parent_answer: true }], ['hannah', {}], ['olive', { food: 'No peanuts' }], ['gabriel', {}]]) await putSignup(sql, camp, id(person), more)
+  for (const [person, more] of [['joel', {}], ['hannah', {}], ['olive', { food: 'No peanuts' }], ['gabriel', {}]]) await putSignup(sql, camp, id(person), more)
   await putMedical(sql, camp, id('hannah'))
   // Photos can only be added once a camp has started.
   const [{ id: past }] = await sql(`select id from events where title = 'Camp last week'`)
@@ -37,7 +37,7 @@ export async function fill() {
     await ok(as('esther').storage.from('camp-photos').upload(`${past}/${photo}.jpg`, new Blob([readFileSync(`public/${n % 2 ? 'logo-512' : 'apple-touch-icon'}.png`)], { type: 'image/jpeg' }), { contentType: 'image/jpeg' }))
     await sql(`insert into camp_photos (id, event_id, added_by) values ($1, $2, $3)`, [photo, past, id('esther')])
   }
-  const games = await putEvent(sql, { is_camp: false, title: 'Games night', title_zh: '游戏之夜', venue: 'Church hall', days: 9, length: .2, fee_sen: null, pay_to: '', receipts_on: null, needs_parent: false, bring: '', bring_zh: '' })
+  const games = await putEvent(sql, { is_camp: false, title: 'Games night', title_zh: '游戏之夜', venue: 'Church hall', days: 9, length: .2, fee_sen: null, pay_to: '', receipts_on: null, bring: '', bring_zh: '' })
   await putNews(sql, id('gabriel'), null, { title: 'Bring a friend this Friday', title_zh: '这周五带一位朋友来', words: 'We start with supper at 7. Tell Rachel how many are coming, so there is enough food for everyone.', words_zh: '七点先吃晚饭。' })
   await putNews(sql, id('rachel'), Lantern, { title: 'New meeting place', words: 'From next week we meet upstairs.' })
   const sermon = await putSermon(sql, { title_zh: '建造在磐石上', outline: 'Hearing is not enough\n- Both men heard\nThe storm comes to both\n- Rain, floods, wind' })
@@ -49,7 +49,7 @@ export async function fill() {
 
   // name: [who, address]
   return {
-    join: [null, '/'], privacy: [null, '/privacy'], parent: [null, `/parent#${'a'.repeat(64)}`], password: [null, `/password#${'a'.repeat(64)}`], locked: ['sam', '/'],
+    join: [null, '/'], privacy: [null, '/privacy'], password: [null, `/password#${'a'.repeat(64)}`], locked: ['sam', '/'],
     home: ['joel', '/'], homeLeader: ['gabriel', '/'], verse: ['joel', '/verse'], settings: ['joel', '/settings'],
     cell: ['joel', '/cell'], cellLeader: ['rachel', '/cell'], meeting: ['rachel', `/cell/meeting?cell=${Lantern}&meeting=${world.meetings.Lantern}`], cellDetails: ['rachel', `/cell/details?cell=${Lantern}`],
     attendance: ['daniel', `/attendance/${meeting}`], followUp: ['gabriel', '/follow-up'], trends: ['gabriel', '/trends'], trendsOne: ['gabriel', `/trends?cell=${Lantern}`],

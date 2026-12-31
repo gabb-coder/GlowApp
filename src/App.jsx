@@ -10,7 +10,6 @@ import Home from './screens/Home.jsx'
 import Cell from './screens/Cell.jsx'
 import MeetingForm from './screens/MeetingForm.jsx'
 import CellForm from './screens/CellForm.jsx'
-import Parent from './screens/Parent.jsx'
 import Settings from './screens/Settings.jsx'
 import Verse from './screens/Verse.jsx'
 import Quizzes from './screens/Quizzes.jsx'
@@ -24,7 +23,6 @@ import Events from './screens/Events.jsx'
 import Event from './screens/Event.jsx'
 import EventForm from './screens/EventForm.jsx'
 import EventPeople from './screens/EventPeople.jsx'
-import EventParent from './screens/EventParent.jsx'
 import Album from './screens/Album.jsx'
 import { Contacts, MedicalForm } from './screens/Medical.jsx'
 import Attendance from './screens/Attendance.jsx'
@@ -121,8 +119,6 @@ export default function App() {
   return (
     <AppProvider>
       <Safe><Switch>
-        <Route path="/parent" component={Parent} />
-        <Route path="/parent/event" component={EventParent} />
         <Route path="/password" component={NewPassword} />
         <Route path="/privacy" component={Privacy} />
         <Route component={Inside} />

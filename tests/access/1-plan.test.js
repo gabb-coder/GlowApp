@@ -297,7 +297,7 @@ describe('nobody can find out who has read', () => {
     const plan = await putPlan(sql, Lantern)
     await putRead(sql, plan, 1, id('hannah'), id('pat'), id('olive'))
     expect(await others('gabriel', plan, 1)).toBe(3)
-    await sql('update profiles set cell_id = $2 where id = any($1)', [[id('hannah'), id('pat')], Cedar])
+    await sql('update profiles set cell_id = $2 where id = any($1)', [['hannah', 'pat', 'sam'].map(id), Cedar])
     try {
       // Only joel and rachel are left with gabriel, so the next to read would be one of two.
       expect(await others('gabriel', plan, 1)).toBe(null)
@@ -305,6 +305,6 @@ describe('nobody can find out who has read', () => {
       expect(await others('gabriel', plan, 1)).toBe(null)
       // Mei looks after it from outside, and there are three people for her.
       expect(await others('mei', plan, 1)).toBe(4)
-    } finally { await sql('update profiles set cell_id = $2 where id = any($1)', [[id('hannah'), id('pat')], Lantern]) }
+    } finally { await sql('update profiles set cell_id = $2 where id = any($1)', [['hannah', 'pat', 'sam'].map(id), Lantern]) }
   })
 })

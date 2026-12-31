@@ -7,7 +7,7 @@ import { changePassword as change, joinWith } from './guess.js'
 const fresh = () => createClient(world.url, world.key, { auth: { persistSession: false, autoRefreshToken: false } })
 const everyone = () => sql('select id, name, avatar, level, status, cell_id from profiles order by id')
 
-// These tests make their own people, because the files before this one have moved, paused and approved the others.
+// These tests make their own people, because the files before this one have moved and paused the others.
 let code
 async function join(email, more = {}) {
   const client = fresh()
@@ -19,14 +19,13 @@ let lockedOut
 beforeAll(async () => {
   code = (await sql('select private.make_code($1, 50, 30) as code', [world.cells.Cedar]))[0].code
   const never = await join('never-joined@example.com', null)
-  const waiting = await join('waiting@example.com', { p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '012-345 6789' })
   const paused = await join('paused@example.com')
   await ok(as('gabriel').rpc('set_paused', { p_person: paused.id, p_paused: true }))
   // Pausing stopped the code, as it should.
   await sql('update invite_codes set stopped_at = null where code = $1', [code])
-  expect(await sql('select status from profiles where id = any($1) order by status', [[never.id, waiting.id, paused.id]]))
-    .toEqual([{ status: 'waiting_for_parent' }, { status: 'paused' }])
-  lockedOut = [{ client: as('nobody') }, never, waiting, paused]
+  expect(await sql('select status from profiles where id = any($1) order by status', [[never.id, paused.id]]))
+    .toEqual([{ status: 'paused' }])
+  lockedOut = [{ client: as('nobody') }, never, paused]
 })
 const signIn = (email, password) => fresh().auth.signInWithPassword({ email, password })
 
@@ -38,7 +37,7 @@ describe('name and picture', () => {
     expect(await everyone()).toEqual(before.map((p) => (p.id === id('joel') ? { ...p, name: 'Joel Tan', avatar: 9 } : p)))
     await sql(`update profiles set name = 'joel' where id = $1`, [id('joel')])
   })
-  test('someone not signed in, not joined, waiting or paused changes nothing', async () => {
+  test('someone not signed in, not joined or paused changes nothing', async () => {
     const before = await everyone()
     for (const { client } of lockedOut) {
       await expectRefused(client.rpc('change_my_name', { p_name: 'x' }))
@@ -75,7 +74,7 @@ describe('name and picture', () => {
 })
 
 describe('password', () => {
-  test('someone not signed in, not joined, waiting or paused is refused, even with the right password', async () => {
+  test('someone not signed in, not joined or paused is refused, even with the right password', async () => {
     for (const { client } of lockedOut) {
       await expectRefused(change(client, world.password, 'attacker-pass-1'))
       await expectRefused(client.rpc('change_my_password', { p_current: world.password, p_new: 'attacker-pass-1' }))

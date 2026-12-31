@@ -34,12 +34,12 @@ describe('your own profile', () => {
     })
   test.each([
     ['profiles', { name: 'x' }], ['person_details', { birth_year: 1990 }], ['leader_areas', { area: 'camp' }],
-    ['parent_approvals', { answer: 'approved' }], ['invite_codes', { max_uses: 200 }],
+    ['invite_codes', { max_uses: 200 }],
     ['owner', { person_id: '00000000-0000-0000-0000-000000000000' }], ['activity_log', { action: 'x' }], ['camp_photos', { hidden_at: null }],
     ['reading_plans', { title: 'x' }], ['reading_plan_days', { book: 'GEN' }],
   ])(
     'nobody can add to, change or delete from %s directly, not even a developer', async (table, change) => {
-      const key = ['person_details', 'parent_approvals', 'owner'].includes(table) ? 'person_id' : table === 'reading_plan_days' ? 'plan_id' : 'id'
+      const key = ['person_details', 'owner'].includes(table) ? 'person_id' : table === 'reading_plan_days' ? 'plan_id' : 'id'
       const all = () => sql(`select * from ${table} x order by ${key}, x::text`)
       const before = await all()
       expect(before.length).toBeGreaterThan(0)
@@ -73,9 +73,7 @@ describe('feature switches', () => {
       for (const table of ['cells', 'cell_meetings', 'study_questions', 'meeting_replies']) {
         expect(await ok(as(who).from(table).select())).toEqual([])
       }
-      // Leaders still see who is waiting for a parent, so joining carries on.
-      expect((await ok(as(who).from('profiles').select())).map((p) => p.id).sort())
-        .toEqual((who === 'rachel' ? [id('rachel'), id('sam')] : [id(who)]).sort())
+      expect((await ok(as(who).from('profiles').select())).map((p) => p.id)).toEqual([id(who)])
       await expectRefused(as(who).from('meeting_replies').insert({ meeting_id: meetings.Lantern, answer: 'coming' }))
     }
     await expectRefused(as('rachel').from('cell_meetings').insert({ cell_id: cells.Lantern, starts_at: '2099-01-01' }))
@@ -219,7 +217,7 @@ describe('"I\'m coming" replies', () => {
       await sql('delete from meeting_replies where meeting_id = $1', [meeting])
     }
   })
-  test('waiting and paused people cannot answer', async () => {
+  test('people who are paused, or have not joined, cannot answer', async () => {
     for (const who of ['stranger', 'sam', 'pat']) {
       await expectRefused(reply(who, meetings.Lantern))
       await expectRefused(plain(who, meetings.Lantern))
@@ -237,7 +235,6 @@ describe('console actions', () => {
     set_paused: { p_person: id('hannah'), p_paused: true },
     remove_person: { p_person: id('hannah') },
     create_invite_code: { p_cell: cells.Lantern },
-    mark_under_18: { p_person: id('hannah'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' },
     stop_invite_code: { p_code_id: '00000000-0000-0000-0000-000000000000' },
   }
   const everything = async () => [await sql('select * from profiles order by id'), await sql('select * from leader_areas order by id'),
@@ -265,12 +262,10 @@ describe('console actions', () => {
     expect((await person('olive')).level).toBe('leader')
     await ok(as('mei').rpc('set_level', { p_person: id('olive'), p_level: 'member' }))
   })
-  test('only the owner can pause, unpause or lock a developer', async () => {
+  test('only the owner can pause or unpause a developer', async () => {
     await ok(as('gabriel').rpc('set_level', { p_person: id('olive'), p_level: 'developer' }))
     const pause = (who, on) => as(who).rpc('set_paused', { p_person: id('olive'), p_paused: on })
-    const lock = { p_person: id('olive'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }
     await expectRefused(pause('mei', true))
-    await expectRefused(as('mei').rpc('mark_under_18', lock))
     await expectRefused(as('mei').rpc('move_to_cell', { p_person: id('olive'), p_cell: cells.Lantern }))
     expect(await person('olive')).toMatchObject({ level: 'developer', status: 'active' })
     await ok(pause('gabriel', true))
@@ -292,7 +287,6 @@ describe('console actions', () => {
     for (const level of ['member', 'leader', 'developer']) await expectRefused(as('mei').rpc('set_level', { p_person: owner, p_level: level }))
     await expectRefused(as('mei').rpc('set_paused', { p_person: owner, p_paused: true }))
     await expectRefused(as('mei').rpc('remove_person', { p_person: owner }))
-    await expectRefused(as('mei').rpc('mark_under_18', { p_person: owner, p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }))
     await expectRefused(as('mei').rpc('create_password_link', { p_person: owner }))
     await expectRefused(as('mei').rpc('move_to_cell', { p_person: owner, p_cell: cells.Cedar }))
     await expect(sql(`update profiles set level = 'member' where id = $1`, [owner])).rejects.toThrow('owner')
@@ -309,10 +303,9 @@ describe('console actions', () => {
     const pause = (who, on) => ok(as('gabriel').rpc('set_paused', { p_person: id(who), p_paused: on }))
     await pause('rachel', true)
     expect((await ok(as('rachel').from('profiles').select())).map((p) => p.id)).toEqual([id('rachel')])
-    for (const table of ['parent_approvals', 'invite_codes', 'leader_areas', 'cells', 'cell_meetings']) {
+    for (const table of ['invite_codes', 'leader_areas', 'cells', 'cell_meetings']) {
       expect(await ok(as('rachel').from(table).select())).toEqual([])
     }
-    await expectRefused(as('rachel').rpc('create_parent_link', { p_person: id('sam') }))
     await pause('rachel', false)
     await pause('mei', true)
     for (const table of ['person_details', 'activity_log', 'cells']) expect(await ok(as('mei').from(table).select())).toEqual([])

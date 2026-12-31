@@ -3,7 +3,7 @@ import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
 import { dateRange, dayMonth, inputDate, logTime, shortDate, time, weekdayNamed } from '../lib/dates.js'
-import { begun, clearReceipt, gotPlace, hasPlace, money, nth, over, parentSays, signUp, steps, toCheck, useEvent, whatsApp } from '../lib/events.js'
+import { begun, clearReceipt, gotPlace, hasPlace, money, nth, over, signUp, steps, toCheck, useEvent, whatsApp } from '../lib/events.js'
 import { badFile, FILES } from '../lib/files.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
@@ -66,11 +66,6 @@ function InLine({ event }) {
     <span className="muted">{event.in_line && t('inLine', { nth: nth(event.in_line, language) })}{event.in_line && (language === 'en' ? '. ' : '。')}{t('inLineHint')}</span></section>
 }
 
-function JoinLineHint({ event }) {
-  const { t } = useApp()
-  return <p className="muted small">{t(event.minor && event.needs_parent ? 'joinLineHintTeen' : 'joinLineHint')}</p>
-}
-
 // The steps to a place, and the one thing to do now.
 function SignUp({ event, open }) {
   const { t, language } = useApp()
@@ -81,13 +76,9 @@ function SignUp({ event, open }) {
   const state = signUp(event)
   const day = (at) => dayMonth(inputDate(at), language)
   const comma = language === 'en' ? ', ' : '，'
-  const parent = parentSays(event)
-  const who = event.contact_name || t('campLeader')
   const checker = event.contact_name || t('aCampLeader')
   const words = {
     form: mine ? ['formSent', `${day(mine.signed_at)}${comma}${mine.food || t('noFood')}`] : ['fillForm', t('fillFormHint')],
-    parent: parent === 'approved' ? ['parentApproved', `${mine.parent_name}${comma}${day(mine.parent_answered_at)}`]
-      : parent === 'declined' ? ['parentDeclined', t('parentDeclinedHint', { name: who })] : ['parentApproves', t(mine ? 'parentWaitHint' : 'parentAskHint')],
     pay: mine?.paid_at ? ['paidFee', day(mine.paid_at)] : mine?.receipt ? ['receiptSent', day(mine.receipt_at)] : ['payFee', t(mine?.receipt_refused ? 'receiptAgain' : 'payHint')],
     place: list.at(-1).done ? ['placeConfirmed', t('seeYouThere')]
       : ['placeStep', !event.fee_sen ? t('placeWaits') : event.receipts_on === null ? t('receiptsChecked', { name: checker }) : t('receiptsCheckedOn', { name: checker, day: weekdayNamed(event.receipts_on, language) })],
@@ -101,12 +92,12 @@ function SignUp({ event, open }) {
         <li key={s.key} className={s.done ? 'done' : s.now ? 'now' : undefined} aria-current={s.now ? 'step' : undefined}>
           <span>{s.done ? <Icon name="tick" size={18} weight={2.8} /> : i + 1}</span>
           <span><strong>{t(words[s.key][0], { fee: event.fee_sen && money(mine?.paid_sen ?? event.fee_sen) })}{s.done && <span className="hidden">{comma}{t('stepDone')}</span>}</strong>
-            <span className={s.no || (s.key === 'pay' && s.now && mine?.receipt_refused) ? 'alert' : undefined}>{words[s.key][1]}</span></span>
+            <span className={s.key === 'pay' && s.now && mine?.receipt_refused ? 'alert' : undefined}>{words[s.key][1]}</span></span>
         </li>
       ))}
     </ol>
     {now === 'form' && state === 'open' && <button type="button" className="button main" onClick={() => open('form')}>{t(full ? 'joinLine' : 'signUp')}</button>}
-    {now === 'form' && state === 'open' && full && <JoinLineHint event={event} />}
+    {now === 'form' && state === 'open' && full && <p className="muted small">{t('joinLineHint')}</p>}
     {now === 'pay' && <button type="button" className="button main" onClick={() => open('pay')}><Icon name="upload" size={22} weight={2.2} />{t('uploadReceipt')}</button>}
     {now === 'place' && mine.receipt && <button type="button" className="button" onClick={() => open('pay')}>{t('changeReceipt')}</button>}
   </>
@@ -124,13 +115,12 @@ function Quiet({ event, open }) {
   )
 }
 
-export function Bring({ event }) {
+function Bring({ event }) {
   const { language } = useApp()
   return <ul className="bring">{inLang(event, 'bring', language).split('\n').filter((line) => line.trim()).map((line, i) => <li key={i}>{line}</li>)}</ul>
 }
 
-// Also shown to a parent, before they answer.
-export function Details({ event, children }) {
+function Details({ event, children }) {
   const { t, language } = useApp()
   const at = (date) => `${shortDate(date, language)}${language === 'en' ? ', ' : ''}${time(date, language)}`
   const about = inLang(event, 'about', language)
@@ -166,7 +156,7 @@ function Form({ event, reload, onClose }) {
     await reload()
     onClose()
   })
-  const canLeave = mine && !mine.receipt && !mine.paid_at && mine.parent_answer !== false
+  const canLeave = mine && !mine.receipt && !mine.paid_at
   return (
     // Refused because the event has changed, so the page is loaded again.
     <Dialog title={t(leaving ? 'takeBack' : joining)} onClose={() => { onClose(); if (save.problem || leave.problem) reload() }}>
@@ -177,11 +167,11 @@ function Form({ event, reload, onClose }) {
       </> : (
         <form className="fields" onSubmit={(e) => { e.preventDefault(); save.run() }}>
           <Field label={t('food')} hint={t('foodHint')} as="textarea" rows={2} maxLength={300} value={food} onChange={(e) => setFood(e.target.value)} />
-          {joining === 'joinLine' ? <JoinLineHint event={event} /> : !mine && steps(event).some((s) => s.key === 'parent') && <p className="muted small">{t('parentAskHint')}</p>}
+          {joining === 'joinLine' && <p className="muted small">{t('joinLineHint')}</p>}
           <Problem>{save.problem}</Problem>
           <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : mine ? 'save' : joining)}</button>
           {canLeave ? <button type="button" className="link" onClick={() => setLeaving(true)}>{t('takeBack')}</button>
-            : mine && mine.parent_answer !== false && <p className="muted small">{t('cantTakeBack')}</p>}
+            : mine && <p className="muted small">{t('cantTakeBack')}</p>}
         </form>
       )}
     </Dialog>

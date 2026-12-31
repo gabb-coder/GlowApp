@@ -135,7 +135,7 @@ test('an owner code needs an adult, and a new one stops the last', async () => {
         if answer <> 'bad_code' then raise exception 'an old owner code still works'; end if;
         perform public.note_guess('invite', second);
         begin
-          perform public.join_with_invite(second, 'x', extract(year from now())::int - 16, 'en', 'test', '0123456789');
+          perform public.join_with_invite(second, 'x', extract(year from now())::int - 16, 'en', 'test');
           raise exception 'a child became the owner';
         exception when invalid_parameter_value then null;
         end;

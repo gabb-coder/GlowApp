@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { as, expectRefused, id, rows, sql, world } from './world.js'
 
-const TABLES = ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'invite_codes', 'owner',
+const TABLES = ['profiles', 'person_details', 'leader_areas', 'invite_codes', 'owner',
   'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads',
   'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers',
   'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs',
@@ -32,7 +32,7 @@ describe.each(TABLES)('%s', (table) => {
   test('someone who signed in without an invite code gets nothing', async () =>
     expect(await rows('stranger', table, COLUMNS[table])).toEqual([]))
   // These two see only their own name, so the app can tell them why they are locked out.
-  test('an under-18 waiting for a parent gets nothing', async () =>
+  test('a paused teen gets nothing', async () =>
     expect((await rows('sam', table, COLUMNS[table])).filter((r) => r.id !== id('sam'))).toEqual([]))
   test('a paused person gets nothing', async () =>
     expect((await rows('pat', table, COLUMNS[table])).filter((r) => r.id !== id('pat'))).toEqual([]))
@@ -40,7 +40,7 @@ describe.each(TABLES)('%s', (table) => {
 
 describe('people', () => {
   const names = async (who) => (await rows(who, 'profiles')).map((p) => p.name).sort()
-  test('a member sees active people in their cell, not waiting or paused ones, not other cells', async () =>
+  test('a member sees active people in their cell, not paused ones, not other cells', async () =>
     expect(await names('joel')).toEqual(['gabriel', 'hannah', 'joel', 'rachel']))
   test('a cell leader sees everyone in their cell, and nobody in another', async () =>
     expect(await names('rachel')).toEqual(['gabriel', 'hannah', 'joel', 'pat', 'rachel', 'sam']))
@@ -58,10 +58,6 @@ describe('people', () => {
 })
 
 describe('joining', () => {
-  test("a parent's phone is seen by that cell's leader, not by members or other leaders", async () => {
-    expect((await rows('rachel', 'parent_approvals')).map((a) => a.parent_phone)).toEqual(['+60123456789'])
-    for (const who of ['joel', 'daniel', 'esther']) expect(await rows(who, 'parent_approvals')).toEqual([])
-  })
   test('invite codes are seen by that cell\'s leader, not by members or other leaders', async () => {
     expect((await rows('rachel', 'invite_codes')).map((c) => c.code)).toEqual([world.codes.Lantern])
     expect((await rows('daniel', 'invite_codes')).map((c) => c.code)).toEqual([world.codes.Cedar])
@@ -98,7 +94,7 @@ describe('cells', () => {
 
 describe('outside the tables', () => {
   test('the hidden tables cannot be reached through the API', async () => {
-    for (const table of ['parent_links', 'password_links', 'guesses', 'worship_swaps', 'event_links', 'phones', 'notices', 'notice_choices', 'push_key', 'backups']) {
+    for (const table of ['password_links', 'guesses', 'worship_swaps', 'phones', 'notices', 'notice_choices', 'push_key', 'backups']) {
       const { error } = await as('gabriel').schema('private').from(table).select()
       expect(error).not.toBeNull()
     }
@@ -131,13 +127,13 @@ describe('outside the tables', () => {
   test('only these functions can be called, and only the link ones and the clean-up without signing in', async () => {
       const callable = async (role) => (await sql(`select proname from pg_proc p join pg_namespace n on n.oid = pronamespace
       where nspname = 'public' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).map((f) => f.proname)
-    expect(await callable('anon')).toEqual(['answer_event_link', 'answer_parent_link', 'answer_photo_link', 'free_unjoined_email', 'read_event_link', 'read_parent_link', 'read_password_link', 'use_password_link'])
-    expect(await callable('authenticated')).toEqual(['add_camp_photo', 'answer_event_link', 'answer_parent_link', 'answer_photo_link', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'camp_contacts',
-      'camp_medical_of', 'camp_medical_states', 'change_my_name', 'change_my_password', 'change_my_picture', 'change_parent_phone', 'check_payment', 'choose_notices',
-      'create_event_link', 'create_invite_code', 'create_parent_link', 'create_password_link', 'create_photo_link', 'delete_camp_photo', 'download_backup', 'end_reading_plan', 'event_people',
-      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'mark_under_18', 'move_to_cell',
-      'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_contacts_look', 'note_guess', 'note_look', 'note_medical_look', 'open_quiz', 'parent_links',
-      'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_event_link', 'read_parent_link', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance',
+    expect(await callable('anon')).toEqual(['free_unjoined_email', 'read_password_link', 'use_password_link'])
+    expect(await callable('authenticated')).toEqual(['add_camp_photo', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'camp_contacts',
+      'camp_medical_of', 'camp_medical_states', 'change_my_name', 'change_my_password', 'change_my_picture', 'check_payment', 'choose_notices',
+      'create_invite_code', 'create_password_link', 'delete_camp_photo', 'download_backup', 'end_reading_plan', 'event_people',
+      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'move_to_cell',
+      'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_contacts_look', 'note_guess', 'note_look', 'note_medical_look', 'open_quiz',
+      'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance',
       'save_camp_medical', 'save_phone', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_photo_ok', 'set_worship_parts',
       'stop_invite_code', 'take_back_photo_ok', 'take_down_camp_photo', 'take_leader_area', 'test_notice', 'use_my_photo', 'use_password_link', 'who_asked', 'who_could_swap',
       'worship_people', 'worship_schedule'])

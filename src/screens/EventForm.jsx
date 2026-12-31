@@ -11,7 +11,7 @@ import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const WRITTEN = ['title', 'title_zh', 'venue', 'venue_zh', 'about', 'about_zh', 'bring', 'bring_zh', 'pay_to', 'contact_name', 'contact_phone']
-const NEW = { is_camp: false, needs_parent: true, signup_until: null, fee_sen: null, places: null, receipts_on: null, event_signups: [], ...Object.fromEntries(WRITTEN.map((key) => [key, ''])) }
+const NEW = { is_camp: false, signup_until: null, fee_sen: null, places: null, receipts_on: null, event_signups: [], ...Object.fromEntries(WRITTEN.map((key) => [key, ''])) }
 
 export default function EventForm({ id }) {
   const { t, me } = useApp()
@@ -19,7 +19,7 @@ export default function EventForm({ id }) {
   const [first, setFirst] = useState(null)
   const { data, error, reload } = useLoad(async () => {
     if (id) {
-      const [event = null] = await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since, parent_answer)').eq('id', id).is('cancelled_at', null))
+      const [event = null] = await ask(supabase.from('events').select('*, event_signups(person_id, waiting_since)').eq('id', id).is('cancelled_at', null))
       // Only for a warning, so the form opens without it too.
       // If it can't be read, there may be some.
       const { data: medical } = event?.is_camp && me.on('camp_medical') ? await supabase.rpc('camp_medical_states', { p_event: id }) : { data: [] }
@@ -45,7 +45,7 @@ function Form({ first }) {
   const [asking, setAsking] = useState(false)
   const [form, setForm] = useState(() => ({
     ...Object.fromEntries(WRITTEN.map((key) => [key, first[key]])),
-    camp: first.is_camp ? 'camp' : 'event', needsParent: first.needs_parent,
+    camp: first.is_camp ? 'camp' : 'event',
     from: inputDate(first.starts_at), fromAt: inputTime(first.starts_at), to: inputDate(first.ends_at), toAt: inputTime(first.ends_at),
     signUp: Boolean(first.signup_until), until: first.signup_until ? inputDate(first.signup_until) : '', untilAt: first.signup_until ? inputTime(first.signup_until) : '21:00',
     fee: first.fee_sen ? String(first.fee_sen / 100) : '', receiptsOn: first.receipts_on ?? '', places: first.places ? String(first.places) : '',
@@ -98,7 +98,7 @@ function Form({ first }) {
   const save = useAction(async () => {
     const row = {
       ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])),
-      is_camp: camp, needs_parent: camp || form.needsParent, starts_at: at(form.from, form.fromAt), ends_at: at(form.to, form.toAt),
+      is_camp: camp, starts_at: at(form.from, form.fromAt), ends_at: at(form.to, form.toAt),
       signup_until: form.signUp ? at(form.until, form.untilAt) : null,
       fee_sen: form.signUp && form.fee.trim() ? Math.round(Number(form.fee.replace(/^\s*rm\s*|,/gi, '')) * 100) : null,
       places: form.signUp && form.places.trim() ? Number(form.places) : null,
@@ -151,7 +151,6 @@ function Form({ first }) {
         <label className="tick"><input type="checkbox" checked={form.signUp} disabled={signedUp > 0} onChange={setSignUp} /><span><strong>{t('needsSignUp')}</strong>{signedUp > 0 && <><br /><span className="muted">{t('needsSignUpFixed')}</span></>}</span></label>
         {form.signUp && <>
           <div className="two"><Field label={t('signUpCloses')} type="date" value={form.until} max={form.from} onChange={setUntil} /><Field label={t('at')} aria-label={`${t('signUpCloses')}, ${t('at')}`} type="time" value={form.untilAt} onChange={set('untilAt')} /></div>
-          <label className="tick"><input type="checkbox" checked={camp || form.needsParent} disabled={camp} onChange={set('needsParent')} /><span><strong>{t('needsParent')}</strong><br /><span className="muted">{t(camp ? 'needsParentCamp' : 'needsParentHint')}</span></span></label>
           <Field label={t('placesNumber')} inputMode="numeric" value={form.places} onChange={set('places')} hint={t('placesHint')} maxLength={5} />
           {form.places.trim() && Number(form.places) < taken && <p className="note">{t('placesFewer', { n: taken })}</p>}
           <Field label={t('feeRM')} inputMode="decimal" value={form.fee} onChange={set('fee')} hint={t('feeHint')} maxLength={16} />

@@ -49,7 +49,7 @@ export default async function setup({ provide }) {
     joel: ['Lantern', 2000], hannah: ['Lantern', 2000], // members
     olive: ['Cedar', 2000], ivy: ['Cedar', 2000],
     pat: ['Lantern', 2000], // paused below
-    sam: ['Lantern', YEAR - 15], // waiting for a parent
+    sam: ['Lantern', YEAR - 15], // under 18, and paused below
   }
   const people = {}
   await Promise.all([...Object.keys(joining), 'stranger', 'newcomer', 'teen'].map(async (name) => {
@@ -59,10 +59,9 @@ export default async function setup({ provide }) {
   for (const [name, [cell, birthYear]] of Object.entries(joining)) {
     const { data, error } = await joinWith(people[name].client, {
       p_code: name === 'gabriel' ? ownerCode : codes[cell], p_name: name, p_birth_year: birthYear, p_language: 'en',
-      p_consent_version: 'test', p_parent_phone: name === 'sam' ? '012-345 6789' : null,
+      p_consent_version: 'test',
     })
-    const want = name === 'sam' ? 'waiting_for_parent' : 'joined'
-    if (error || data !== want) throw new Error(`${name} could not join: ${error?.message ?? data}`)
+    if (error || data !== 'joined') throw new Error(`${name} could not join: ${error?.message ?? data}`)
   }
 
   const dev = people.gabriel.client
@@ -73,8 +72,8 @@ export default async function setup({ provide }) {
     await must(dev.rpc('set_level', { p_person: people[name].id, p_level: 'leader' }))
     await must(dev.rpc('give_leader_area', { p_person: people[name].id, p_area: area, p_cell: cells[cell] ?? null }))
   }
-  await must(dev.rpc('set_paused', { p_person: people.pat.id, p_paused: true }))
-  // Pausing Pat stopped Lantern's code, as it should. Open it again for the later tests.
+  for (const name of ['pat', 'sam']) await must(dev.rpc('set_paused', { p_person: people[name].id, p_paused: true }))
+  // Pausing them stopped Lantern's code, as it should. Open it again for the later tests.
   await db.query(`update invite_codes set stopped_at = null`)
 
   const meetings = {}

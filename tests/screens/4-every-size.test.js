@@ -16,7 +16,7 @@ const SIZES = {
 const TVS = { 'an old TV': [960, 540], 'a small TV': [1280, 720], 'a TV': [1920, 1080], 'a 4K TV': [3840, 2160] }
 const TV = { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.128 Safari/537.36 WebAppManager' }
 const MENU = ['home', 'homeLeader', 'cell', 'cellLeader', 'quizzes', 'quizzesMember', 'results', 'worship', 'worshipLeader']
-const OUTSIDE = ['join', 'privacy', 'parent', 'password', 'locked']
+const OUTSIDE = ['join', 'privacy', 'password', 'locked']
 
 let pages
 beforeAll(async () => { pages = await fill() }, 60000)

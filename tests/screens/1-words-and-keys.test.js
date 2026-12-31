@@ -25,9 +25,17 @@ describe('English and Chinese', () => {
       expect(names.filter((n, i) => names.indexOf(n) !== i), lang).toEqual([])
     }
   })
+  test('every name a screen asks for has words', () => {
+    const used = readdirSync('src', { recursive: true }).filter((f) => /\.jsx?$/.test(f) && !f.startsWith('text')).flatMap((f) =>
+      [...readFileSync(`src/${f}`, 'utf8').matchAll(/\bt\('(\w+)'/g)].map((m) => m[1]))
+    expect(used.length).toBeGreaterThan(300)
+    expect([...new Set(used)].filter((key) => !(key in en))).toEqual([])
+  })
   test('every action the database logs has words', () => {
     const rules = readdirSync('supabase/migrations').map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n')
-    const logged = [...rules.matchAll(/private\.log\('(\w+)'/g)].map((m) => m[1])
+    // Parent approval was taken out before any of these had been logged.
+    const gone = ['parent_link_made', 'parent_phone_changed', 'parent_approved', 'parent_declined', 'marked_under_18']
+    const logged = [...rules.matchAll(/private\.log\('(\w+)'/g)].map((m) => m[1]).filter((action) => !gone.includes(action))
     expect(logged.length).toBeGreaterThan(8)
     for (const action of logged) expect(Object.keys(en).some((k) => k === `log_${action}` || k.startsWith(`log_${action}_`)), action).toBe(true)
   })

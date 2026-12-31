@@ -11,7 +11,6 @@ import { AddToCalendar } from './AddToCalendar.jsx'
 import { PastAttendance } from './Attendance.jsx'
 import { ComingUp } from './Birthdays.jsx'
 import { Reply } from './Reply.jsx'
-import { SendToParent } from './SendToParent.jsx'
 
 export default function Cell() {
   const { t, language, me } = useApp()
@@ -48,7 +47,7 @@ export default function Cell() {
         <div className="half">
           {data && <AlsoHere cell={data.cell} />}
           {!leading && me.isPastor && me.seesTrends && <TrendsRow />}
-          {leading && <ForLeaders {...data} reload={reload} />}
+          {leading && <ForLeaders {...data} />}
         </div>
       </main>
       <Nav />
@@ -98,31 +97,21 @@ function AlsoHere({ cell }) {
   </>
 }
 
-function ForLeaders({ cell, meeting, people, reload }) {
+function ForLeaders({ cell, meeting, people }) {
   const { t, language, me } = useApp()
-  const waiting = people.filter((p) => p.status === 'waiting_for_parent')
   const more = useLoad(async () => {
-    const [codes, approvals, links, planned] = await Promise.all([
+    const [codes, planned] = await Promise.all([
       ask(supabase.from('invite_codes').select('*').eq('cell_id', cell.id).is('stopped_at', null)
         .gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false })),
-      ask(supabase.from('parent_approvals').select('*').neq('answer', 'approved')),
-      ask(supabase.rpc('parent_links')),
       ask(supabase.from('cell_meetings').select('id, starts_at').eq('cell_id', cell.id).is('cancelled_at', null)
         .gt('starts_at', new Date().toISOString()).order('starts_at')),
     ])
-    return { code: codes.find((c) => c.uses < c.max_uses), approvals, links, planned }
+    return { code: codes.find((c) => c.uses < c.max_uses), planned }
   }, [cell.id])
-  const refresh = () => Promise.all([more.reload(), reload()])
   const cantCome = meeting ? people.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'not_this_week')) : []
   return (
     <section className="rows" style={{ marginTop: 8 }} aria-labelledby="leaders">
       <h2 id="leaders">{t('forLeaders')}</h2>
-      {more.data && waiting.length > 0 && (
-        <div className="card">
-          <h2>{t('waitingPeople')}</h2>
-          {waiting.map((p) => <SendToParent key={p.id} person={p} approval={more.data.approvals.find((a) => a.person_id === p.id)} made={more.data.links.find((l) => l.person_id === p.id)} reload={refresh} />)}
-        </div>
-      )}
       {cantCome.length > 0 && <p className="muted">{t('cantCome', { names: cantCome.map((p) => p.name).join(language === 'en' ? ', ' : '、') })}</p>}
       {me.takesAttendance && <PastAttendance cell={cell} />}
       {me.followsUp && <Row to="/follow-up" title={t('worthMessage')} hint={t('worthMessageHint')} />}

@@ -1,4 +1,4 @@
-// Events and camp: only camp leaders plan and check, people sign up only themselves, and only a parent answers for a parent.
+// Events and camp: only camp leaders plan and check, and people sign up only themselves, whatever their age.
 // It runs before the files that pause people and open accounts, and leaves everything as it was.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { makeAdult, makeTeen, putEvent, putSignup } from './events.js'
@@ -14,9 +14,6 @@ const theEvent = async (event) => (await sql('select * from events where id = $1
 const titles = async (who) => (await rows(who, 'events')).filter((e) => !before.includes(e.id)).map((e) => e.title).sort()
 const signUp = (who, event, more = {}) => as(who).from('event_signups').insert({ event_id: event, ...more })
 const people = (who, event) => ok(as(who).rpc('event_people', { p_event: event }))
-const link = (who, event, person) => as(who).rpc('create_event_link', { p_event: event, p_person: id(person) })
-const readLink = (token) => ok(as('nobody').rpc('read_event_link', { p_token: token }))
-const answer = (who, p_token, p_approve = true, p_parent_name = 'Mrs Tan') => as(who).rpc('answer_event_link', { p_token, p_approve, p_parent_name, p_consent_version: 'test' })
 const check = (who, event, person, p_receipt, p_answer) => as(who).rpc('check_payment', { p_event: event, p_person: id(person), p_receipt, p_answer })
 const store = (who) => as(who).storage.from('receipts')
 const pdf = (text = '%PDF-1.4') => new Blob([text], { type: 'application/pdf' })
@@ -78,22 +75,8 @@ describe('reading', () => {
     expect(await people('joel', camp)).toEqual([])
     for (const who of ['esther', 'mei']) {
       expect(await seen(who)).toEqual([id('joel'), id('hannah')].sort())
-      expect((await people(who, camp)).map((p) => [p.name, p.cell_name, p.food, p.parent, p.parent_phone])).toEqual([['hannah', 'Lantern', '', 'none', null], ['joel', 'Lantern', 'No peanuts', 'none', null]])
+      expect((await people(who, camp)).map((p) => [p.name, p.cell_name, p.food])).toEqual([['hannah', 'Lantern', ''], ['joel', 'Lantern', 'No peanuts']])
     }
-  })
-  test("camp leaders see a teen's parent's phone until the event is over, and nobody else's", async () => {
-    await putSignup(sql, camp, id('olive'))
-    const olive = async () => (await people('esther', camp)).find((p) => p.name === 'olive')
-    expect(await olive()).toMatchObject({ parent: 'waiting', parent_phone: '+60129990000' })
-    // Not through the table that holds everyone's.
-    expect(await rows('esther', 'parent_approvals')).toEqual([])
-    const past = await putEvent(sql, { days: -4 })
-    await putSignup(sql, past, id('olive'), { parent_answer: true })
-    expect(await people('esther', past)).toEqual([expect.objectContaining({ parent: 'approved', parent_phone: null })])
-    // Nor can they bring it back by moving the end.
-    for (const who of ['esther', 'gabriel']) await expectNoChange(as(who).from('events').update({ ends_at: days(9) }).eq('id', past), () => theEvent(past))
-    expect((await people('esther', past))[0].parent_phone).toBeNull()
-    expect((await signup(past, 'olive')).parent_name).toBe('Mrs Tan')
   })
   test('switched off, the database hides it from everyone but developers', async () => {
     await switched(false)
@@ -113,7 +96,7 @@ describe('planning', () => {
   test('only camp leaders and developers add an event', async () => {
     for (const who of NOT_CAMP) await expectRefused(as(who).from('events').insert(NEW()))
     for (const who of ['esther', 'mei']) await ok(as(who).from('events').insert(NEW()))
-    expect((await sql(`select opened_at, needs_parent from events where title = 'Games night'`))).toEqual(Array(2).fill({ opened_at: null, needs_parent: true }))
+    expect((await sql(`select opened_at from events where title = 'Games night'`))).toEqual(Array(2).fill({ opened_at: null }))
     // It always starts as a draft.
     await expectRefused(as('esther').from('events').insert({ ...NEW(), opened_at: days(0) }))
   })
@@ -132,9 +115,9 @@ describe('planning', () => {
     for (const who of [...NOT_CAMP, 'esther', 'gabriel']) await expectRefused(as(who).from('events').delete().eq('id', camp))
     for (const who of ['esther', 'gabriel']) await expectNoChange(as(who).from('events').update({ cancelled_at: null }).eq('id', cancelled), () => theEvent(cancelled))
   })
-  test("a camp always needs a parent's yes, and a fee needs somewhere to pay it", async () => {
+  test('a fee needs somewhere to pay it, and the end comes after the start', async () => {
     const refused = async (change) => expect((await as('esther').from('events').update(change).eq('id', camp)).error, JSON.stringify(change)).not.toBeNull()
-    for (const change of [{ needs_parent: false }, { pay_to: ' ' }, { fee_sen: 0 }, { receipts_on: 7 }, { contact_phone: '123' }, { ends_at: days(1) }]) await refused(change)
+    for (const change of [{ pay_to: ' ' }, { fee_sen: 0 }, { receipts_on: 7 }, { contact_phone: '123' }, { ends_at: days(1) }]) await refused(change)
     await ok(as('esther').from('events').update({ contact_phone: '012-345 6789' }).eq('id', camp))
     expect((await theEvent(camp)).contact_phone).toBe('+60123456789')
   })
@@ -146,18 +129,16 @@ describe('planning', () => {
     await sql('delete from event_signups where event_id = $1', [free])
     await ok(off())
   })
-  test('once it has started it keeps its start, and every yes', async () => {
+  test('once it has started it keeps its start', async () => {
     const now = await putEvent(sql, { days: -1 })
-    await putSignup(sql, now, id('olive'), { parent_answer: true })
     const change = (event, row) => as('esther').from('events').update(row).eq('id', event)
     for (const starts_at of [days(-2), days(1)]) expect((await change(now, { starts_at })).error?.message).toBe('It has started')
     expect((await change(camp, { starts_at: days(-1), signup_until: days(-2) })).error?.message).toBe('It has started')
-    // Ending it early by a slip could never be put right, and a mistyped year would keep phones on show.
+    // Ending it early by a slip could never be put right, and a mistyped year would keep it open.
     expect((await change(now, { ends_at: days(-.5) })).error?.message).toBe('That time has passed')
     for (const event of [now, draft]) expect((await change(event, { ends_at: days(400) })).error?.code).toBe('23514')
-    // It can still finish a day later. Nobody could ask a parent again by now, so their yes stays.
+    // It can still finish a day later.
     await ok(change(now, { ends_at: days(3) }))
-    expect(await signup(now, 'olive')).toMatchObject({ parent_answer: true, parent_name: 'Mrs Tan' })
   })
   test('changing where the money goes is logged on its own', async () => {
     await ok(as('esther').from('events').update({ pay_to: 'Another Bank 1' }).eq('id', camp))
@@ -171,7 +152,7 @@ describe('planning', () => {
 describe('signing up', () => {
   test('people sign up only themselves, only while it is open', async () => {
     await ok(signUp('hannah', camp, { food: 'Vegetarian' }))
-    expect(await signup(camp, 'hannah')).toMatchObject({ food: 'Vegetarian', parent_answer: null, paid_at: null })
+    expect(await signup(camp, 'hannah')).toMatchObject({ food: 'Vegetarian', paid_at: null })
     for (const who of LOCKED_OUT) await expectRefused(signUp(who, camp))
     const closed = await putEvent(sql, { signup_until: -1 })
     const none = await putEvent(sql, { signup_until: null, fee_sen: null })
@@ -179,8 +160,8 @@ describe('signing up', () => {
     for (const who of ['joel', 'esther', 'gabriel']) await expectRefused(signUp(who, camp, { person_id: id('ivy') }))
     expect(await signup(camp, 'ivy')).toBeUndefined()
   })
-  test("nobody can write a parent's answer, a receipt or a payment on a sign-up", async () => {
-    const extras = [{ parent_answer: true }, { parent_name: 'Mum' }, { paid_at: days(0) }, { receipt: `${id('joel')}/x.pdf` }, { receipt_refused: false }, { person_id: id('hannah') }, { event_id: draft }]
+  test('nobody can write an answer about photos, a receipt or a payment on a sign-up', async () => {
+    const extras = [{ photo_ok: true }, { paid_at: days(0) }, { receipt: `${id('joel')}/x.pdf` }, { receipt_refused: false }, { person_id: id('hannah') }, { event_id: draft }]
     for (const extra of extras) {
       await expectRefused(signUp('olive', camp, extra))
       for (const who of ['joel', 'esther', 'gabriel']) await expectNoChange(as(who).from('event_signups').update(extra).eq('event_id', camp).eq('person_id', id('joel')), () => signup(camp, 'joel'))
@@ -196,10 +177,10 @@ describe('signing up', () => {
     await ok(change('joel'))
     expect((await signup(camp, 'joel')).food).toBe('Changed')
   })
-  test('you take back your own, until money has moved or a parent has said no', async () => {
+  test('you take back your own, until money has moved', async () => {
     const leave = (who, person = who) => as(who).from('event_signups').delete().eq('event_id', camp).eq('person_id', id(person))
     for (const who of ['nobody', 'hannah', 'rachel']) await expectNoChange(leave(who, 'joel'), () => signup(camp, 'joel'))
-    const stays = { joel: { paid_at: days(0) }, hannah: { receipt: `${id('hannah')}/x.pdf` }, olive: { parent_answer: false } }
+    const stays = { joel: { paid_at: days(0) }, hannah: { receipt: `${id('hannah')}/x.pdf` } }
     for (const [who, more] of Object.entries(stays)) {
       await sql('delete from event_signups where person_id = $1 and event_id = $2', [id(who), camp])
       await putSignup(sql, camp, id(who), more)
@@ -213,139 +194,36 @@ describe('signing up', () => {
     await ok(leave('ivy'))
     expect(await signup(camp, 'ivy')).toBeUndefined()
   })
-  test("a camp leader removes someone, which is logged, but cannot wipe out a parent's no", async () => {
-    await putSignup(sql, camp, id('olive'), { parent_answer: false })
+  test('a camp leader removes someone, which is logged', async () => {
     const remove = (who, person) => as(who).from('event_signups').delete().eq('event_id', camp).eq('person_id', id(person))
-    await expectNoChange(remove('esther', 'olive'), () => signup(camp, 'olive'))
+    for (const who of NOT_CAMP.filter((w) => w !== 'joel')) await expectNoChange(remove(who, 'joel'), () => signup(camp, 'joel'))
     await ok(remove('esther', 'joel'))
     expect(await signup(camp, 'joel')).toBeUndefined()
     expect((await sql('select action, actor_id, person_id from activity_log order by id desc limit 1'))[0]).toEqual({ action: 'event_person_removed', actor_id: id('esther'), person_id: id('joel') })
-    await ok(remove('gabriel', 'olive'))
-    expect(await signup(camp, 'olive')).toBeUndefined()
   })
 })
 
-describe("a parent's yes", () => {
-  beforeEach(() => putSignup(sql, camp, id('olive')))
-  const made = async (who = 'esther') => ok(link(who, camp, 'olive'))
-
-  test('only camp leaders and developers make a link, and only for a teen who has signed up', async () => {
-    for (const who of NOT_CAMP) await expectRefused(link(who, camp, 'olive'))
-    for (const [event, person] of [[camp, 'hannah'], [draft, 'olive'], [cancelled, 'joel']]) await expectRefused(link('esther', event, person))
-    expect((await link('esther', camp, 'joel')).error.code).toBe('22023') // an adult
-    for (const who of ['esther', 'mei']) expect(await made(who)).toMatch(/^[0-9a-f]{64}$/)
-    expect(JSON.stringify(await sql('select * from private.event_links'))).not.toContain(await made())
-  })
-  test('the list says when a link was made and whether it works, and never the link', async () => {
-    const olive = async () => (await people('esther', camp)).find((p) => p.name === 'olive')
-    expect(await olive()).toMatchObject({ link_made_at: null, link_works: false })
-    const token = await made()
-    expect(await olive()).toMatchObject({ link_made_at: expect.any(String), link_works: true })
-    expect(Math.abs(Date.now() - Date.parse((await olive()).link_made_at))).toBeLessThan(6e4)
-    expect(JSON.stringify(await olive())).not.toContain(token)
-    await sql(`update private.event_links set expires_at = now() - interval '1 minute' where event_id = $1`, [camp])
-    expect(await olive()).toMatchObject({ link_works: false })
-  })
-  test('nobody makes one for themselves', async () => {
-    await makeTeen(sql, id('esther'))
-    try {
-      await putSignup(sql, camp, id('esther'))
-      await expectRefused(link('esther', camp, 'esther'))
-      await ok(link('mei', camp, 'esther'))
-    } finally {
-      await sql('delete from parent_approvals where person_id = $1', [id('esther')])
-      await sql('update person_details set birth_year = 1995 where person_id = $1', [id('esther')])
-    }
-  })
-  test('a parent reads about the event and says yes once, without an account', async () => {
-    const token = await made()
-    expect(await readLink(token)).toEqual([expect.objectContaining({ child_name: 'olive', title: 'Glow Generation 2027', venue: 'Fraser Hill', fee_sen: 18000 })])
-    expect(await readLink('0'.repeat(64))).toEqual([])
-    expect((await answer('nobody', token, true, ' ')).error.code).toBe('22023')
-    expect(await ok(answer('nobody', token))).toBe(true)
-    expect(await signup(camp, 'olive')).toMatchObject({ parent_answer: true, parent_name: 'Mrs Tan', parent_consent: 'test' })
-    // The parent has no account, so the log keeps who made their link.
-    expect(await logged('olive', 2)).toMatchObject([{ action: 'event_parent_approved', actor_id: null, details: { link_made_by: id('esther') } }, { action: 'event_link_made', actor_id: id('esther') }])
-    expect(await readLink(token)).toEqual([])
-    expect(await ok(answer('nobody', token, false))).toBe(false)
-    expect((await signup(camp, 'olive')).parent_answer).toBe(true)
-  })
-  test("something too long is refused without showing the link's holder the sign-up", async () => {
-    const token = await made()
-    for (const more of [{ p_parent_name: 'x'.repeat(81) }, { p_consent_version: 'x'.repeat(41) }]) {
-      const { error } = await as('nobody').rpc('answer_event_link', { p_token: token, p_approve: true, p_parent_name: 'Mrs Tan', p_consent_version: 'test', ...more })
-      expect(error).toMatchObject({ code: '22023', details: null })
-    }
-    expect(await readLink(token)).toHaveLength(1)
-  })
-  test('nobody with a Glow Gen account can answer', async () => {
-    const token = await made()
-    for (const who of ['olive', 'joel', 'esther', 'gabriel', 'sam', 'pat']) await expectRefused(answer(who, token))
-    expect((await signup(camp, 'olive')).parent_answer).toBeNull()
-  })
-  test('after a no, only a developer can ask again, and nothing can be paid', async () => {
-    await ok(answer('nobody', await made(), false))
-    expect((await logged('olive', 1))[0]).toMatchObject({ action: 'event_parent_declined', actor_id: null, details: { link_made_by: id('esther') } })
-    await expectRefused(link('esther', camp, 'olive'))
-    // New dates do not clear a no, so moving it there and back is no way round.
-    await ok(as('esther').from('events').update({ starts_at: days(40), ends_at: days(43) }).eq('id', camp))
-    expect((await signup(camp, 'olive')).parent_answer).toBe(false)
-    await expectRefused(link('esther', camp, 'olive'))
+describe('someone under 18', () => {
+  test('signs up, pays, says about photos and leaves by themself, and nothing about age or a parent shows', async () => {
+    await ok(signUp('olive', camp, { food: 'No nuts' }))
+    const [olive] = (await people('esther', camp)).filter((p) => p.name === 'olive')
+    expect(Object.keys(olive).sort()).toEqual(['active', 'avatar', 'cell_name', 'cell_name_zh', 'food', 'id', 'name', 'paid_at', 'paid_sen', 'photo', 'receipt', 'receipt_at', 'receipt_refused', 'signed_at'])
     const file = receiptOf('olive')
     await ok(upload('olive', file))
-    await expectRefused(sendReceipt('olive', camp, file))
-    await store('olive').remove([file])
-    await ok(answer('nobody', await made('gabriel')))
-    expect((await signup(camp, 'olive')).parent_answer).toBe(true)
+    await ok(sendReceipt('olive', camp, file))
+    await ok(check('esther', camp, 'olive', file, 'paid'))
+    expect((await signup(camp, 'olive')).paid_at).not.toBeNull()
+    await noFiles()
+    const free = await putEvent(sql, { fee_sen: null })
+    await ok(signUp('olive', free))
+    await ok(as('olive').from('event_signups').delete().eq('event_id', free).eq('person_id', id('olive')))
+    expect(await signup(free, 'olive')).toBeUndefined()
   })
-  test('a link dies with a new one, a cancelled event, its time, or its maker being paused or losing camp', async () => {
-    const first = await made()
-    const second = await made()
-    expect(await readLink(first)).toEqual([])
-    const dead = async (change, back) => {
-      expect(await readLink(second)).toHaveLength(1)
-      await sql(...change)
-      expect(await readLink(second), change[0]).toEqual([])
-      expect(await ok(answer('nobody', second))).toBe(false)
-      await sql(...back)
-    }
-    await dead([`update feature_switches set is_on = false where key = 'events_and_camp'`], [`update feature_switches set is_on = true where key = 'events_and_camp'`])
-    await dead([`update profiles set status = 'paused' where id = $1`, [id('esther')]], [`update profiles set status = 'active' where id = $1`, [id('esther')]])
-    await sql(`delete from leader_areas where person_id = $1 and area = 'camp'`, [id('esther')])
-    expect(await readLink(second)).toEqual([])
-    await sql(`insert into leader_areas (person_id, area) values ($1, 'camp')`, [id('esther')])
-    await dead([`update private.event_links set expires_at = now() - interval '1 minute'`], [`update private.event_links set expires_at = now() + interval '1 day'`])
-    await dead(['update events set cancelled_at = now() where id = $1', [camp]], ['select 1'])
-  })
-  test('a link stops once the event has started', async () => {
-    // Put in by hand, because nobody can make one by then and moving the start clears them.
-    const put = async (event, token) => {
-      await sql(`insert into private.event_links (token_hash, event_id, person_id, made_by, expires_at) values (extensions.digest($1::text, 'sha256'), $2, $3, $4, now() + interval '1 day')`, [token, event, id('olive'), id('esther')])
-      return token
-    }
-    const started = await putEvent(sql, { days: -1 })
-    await putSignup(sql, started, id('olive'))
-    await expectRefused(link('gabriel', started, 'olive'))
-    expect(await readLink(await put(camp, 'still to come'))).toHaveLength(1)
-    const late = await put(started, 'started')
-    expect(await readLink(late)).toEqual([])
-    expect(await ok(answer('nobody', late))).toBe(false)
-  })
-  test('new dates ask parents again, and a new time or place does not', async () => {
-    // Noon in Malaysia, so an hour either way is the same day.
-    await sql(`update events set starts_at = (current_date + 30 + time '12:00') at time zone 'Asia/Kuala_Lumpur', ends_at = (current_date + 33 + time '12:00') at time zone 'Asia/Kuala_Lumpur' where id = $1`, [camp])
-    await ok(answer('nobody', await made()))
-    const change = (row) => ok(as('esther').from('events').update(row).eq('id', camp))
-    const { starts_at, ends_at } = await theEvent(camp)
-    const hourOn = (at) => new Date(at.getTime() + 36e5).toISOString()
-    await change({ starts_at: hourOn(starts_at), ends_at: hourOn(ends_at) })
-    await change({ venue: 'Genting', about: 'More' })
-    expect((await signup(camp, 'olive')).parent_answer).toBe(true)
-    await change({ starts_at: days(40), ends_at: days(43) })
-    expect(await signup(camp, 'olive')).toMatchObject({ parent_answer: null, parent_name: null })
-    const token = await made()
-    await change({ ends_at: days(44) })
-    expect(await readLink(token)).toEqual([])
+  test('new dates leave their sign-up and payment as they were', async () => {
+    await putSignup(sql, camp, id('olive'), { paid_at: days(0) })
+    const was = await signup(camp, 'olive')
+    await ok(as('esther').from('events').update({ starts_at: days(40), ends_at: days(43) }).eq('id', camp))
+    expect(await signup(camp, 'olive')).toEqual(was)
   })
 })
 
@@ -354,15 +232,9 @@ describe('paying', () => {
   beforeEach(async () => { file = receiptOf('joel'); await ok(upload('joel', file)) })
   afterEach(noFiles)
 
-  test('you send your own receipt, once a parent has said yes if one is needed', async () => {
+  test('you send your own receipt', async () => {
     await ok(sendReceipt('joel', camp, file))
     expect(await signup(camp, 'joel')).toMatchObject({ receipt: file, paid_at: null })
-    await putSignup(sql, camp, id('olive'))
-    const hers = receiptOf('olive')
-    await ok(upload('olive', hers))
-    await expectRefused(sendReceipt('olive', camp, hers))
-    await sql(`update event_signups set parent_answer = true, parent_answered_at = now() where person_id = $1`, [id('olive')])
-    await ok(sendReceipt('olive', camp, hers))
   })
   test("nobody sends someone else's file, one that is not there, or for something they have not signed up for", async () => {
     await putSignup(sql, camp, id('hannah'))
@@ -458,7 +330,7 @@ describe('receipt files', () => {
     await putSignup(sql, camp, id('hannah'))
     // Signed up and owing money, but their accounts are not open.
     await putSignup(sql, camp, id('pat'))
-    await putSignup(sql, camp, id('sam'), { parent_answer: true })
+    await putSignup(sql, camp, id('sam'))
     for (const who of ['pat', 'sam']) expect((await upload(who, receiptOf(who))).error, who).not.toBeNull()
     for (const who of [...LOCKED_OUT, 'hannah', 'rachel', 'esther', 'gabriel']) expect((await upload(who, receiptOf('joel'))).error, who).not.toBeNull()
     for (const who of ['ivy', 'rachel']) expect((await upload(who, receiptOf(who))).error, who).not.toBeNull()

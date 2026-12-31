@@ -576,11 +576,11 @@ test('switched off, members have none of it, on Home or by address, and develope
   } finally { await switched(true) }
 })
 
-test('someone waiting for a parent sees none of it', async () => {
+test('someone paused sees none of it', async () => {
   await putNews(sql, id('gabriel'), null)
   for (const path of ['/news', '/sermons', '/plan']) {
     const page = await phone('sam', path)
-    await see(page, 'Waiting for your parent')
+    await see(page, 'Your account is paused')
     expect(await page.getByText('Bring a friend').count()).toBe(0)
   }
 })

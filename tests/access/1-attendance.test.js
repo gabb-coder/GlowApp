@@ -112,7 +112,7 @@ describe('taking attendance', () => {
     const log = (action, days) => sql(`insert into activity_log (action, person_id, at) values ($1, $2, now() - $3 * interval '1 day')`, [action, id('olive'), days])
     const listed = async (meeting) => (await people('daniel', meeting)).some((p) => p.name === 'olive')
     expect(await listed(long)).toBe(true)
-    await log('parent_approved', 15)
+    await log('unpaused', 15)
     expect([await listed(long), await listed(short)]).toEqual([false, true])
     // Pausing later says the account was open before.
     await log('paused', 5)

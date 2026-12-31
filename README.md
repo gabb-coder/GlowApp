@@ -1,11 +1,11 @@
 # Glow Gen
 
 The Glow Gen youth app. A web app in English and Simplified Chinese that people add to their home screen. It is drawn for phones first, and fits tablets, computers and TVs too.
-Stage 1 has joining and sign-in, parent approval for under-18s, the cell page, and the developer console.
+Stage 1 has joining and sign-in, the cell page, and the developer console.
 Today's verse came next: a verse for every date in both languages, and a lantern for each day it is read.
 Then the quiz: ten questions on a chapter, written in the app by quiz leaders, with each cell's average.
 Then the worship schedule: rosters, songs with chord sheets, swaps and days away.
-Then events and camp: sign-up, a parent's yes, payment receipts and the list for camp leaders.
+Then events and camp: sign-up, payment receipts and the list for camp leaders.
 Then attendance and follow-up: who came to cell, who has missed a few weeks, and notes for whoever checks in on them.
 Then the prayer wall: requests for a cell or for everyone, with or without a name.
 Then twelve smaller parts, such as announcements, sermon notes, reading plans, camp albums, phone notifications and backups. Each starts switched off for everyone but developers.
@@ -37,7 +37,7 @@ npm test
 This **empties the database on your computer** and fills it with test people. It runs two suites:
 
 - `npm run test:access` signs in as the wrong person for each rule and expects nothing back.
-- `npm run test:screens` uses the built app in a real browser as a member, leader, developer, teen and parent.
+- `npm run test:screens` uses the built app in a real browser as a member, leader and developer.
 
 ## Put it live
 
@@ -85,15 +85,19 @@ select private.make_password_link_for('their-email@example.com');
 A developer opens the person in the console and taps "Remove from Glow Gen". That deletes their account and everything about them, for good.
 Only the owner can remove a developer. To lock someone out and keep everything, pause them instead.
 
-## Before under-18s join
+## The privacy notice
 
-The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, version 3 what happens when someone is removed, and version 4 the twelve parts added after stage 1. All three are waiting for the owner's approval.
+The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, version 3 what happens when someone is removed, version 4 the twelve parts added after stage 1, and version 5 takes out parent approval. All four are waiting for the owner's approval.
 Its words are in `src/text/en.js` and `src/text/zh.js`. When they change, get them approved again
 and change the version in `src/lib/consent.js`.
 
-Before switching on "Attendance and follow-up" or "Prayer wall", tell everyone who joined under an earlier notice, and their parents,
-about attendance, follow-up notes and the youth pastor, or about who sees prayer requests and who can find out who asked. The version each agreed to is in `person_details.consent_version`
-and `parent_approvals.consent_version`.
+Before switching on "Attendance and follow-up" or "Prayer wall", tell everyone who joined under an earlier notice
+about attendance, follow-up notes and the youth pastor, or about who sees prayer requests and who can find out who asked. The version each agreed to is in `person_details.consent_version`.
+
+## People under 18
+
+The app does not ask parents anything. Anyone with an invite code gets in at once, signs up for camps and says for themself whether they may be in photos.
+Ask for a parent's or guardian's permission outside the app, for example on a paper form, before someone under 18 joins or goes to a camp.
 
 ## Where things are
 

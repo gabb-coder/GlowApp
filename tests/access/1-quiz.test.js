@@ -164,7 +164,7 @@ describe('results', () => {
     expect(await results('joel', open)).toMatchObject({ finished: 2, cells: [], missed: null })
     await putAnswers(sql, id('gabriel'), open, 1)
     await putAnswers(sql, id('olive'), open, 4)
-    // Paused people and people waiting for a parent are left out of everything.
+    // Paused people are left out of everything.
     await putAnswers(sql, id('pat'), open, 10)
     await putAnswers(sql, id('sam'), open, 10)
     expect(await results('joel', open)).toEqual({ finished: 4, people: 9, cells: [{ name: 'Lantern', name_zh: null, average: 8.7 }], missed: 1, scores: [] })

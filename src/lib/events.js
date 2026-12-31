@@ -31,10 +31,7 @@ export function signUp(event) {
   return Date.parse(event.signup_until) > Date.now() ? 'open' : 'closed'
 }
 
-// What a parent has said about this event. The database works it out the same way.
-export const parentSays = ({ mine, minor, needs_parent }) => (mine?.parent_answer ? 'approved' : mine?.parent_answer === false ? 'declined' : minor && needs_parent ? 'waiting' : 'none')
-
-export const hasPlace = (signup) => Boolean(signup) && !signup.waiting_since && signup.parent_answer !== false
+export const hasPlace = (signup) => Boolean(signup) && !signup.waiting_since
 // Told for a week after a place came free for you.
 export const gotPlace = ({ mine }) => hasPlace(mine) && Date.parse(mine.place_given_at ?? 0) > Date.now() - 7 * 864e5
 const ends = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
@@ -43,9 +40,7 @@ export const nth = (n, lang) => (lang === 'en' ? `${n}${ends[new Intl.PluralRule
 // What is left to do for your place, in order. Only the steps this event has.
 export function steps(event) {
   const { mine, fee_sen: fee } = event
-  const parent = parentSays(event)
   const list = [{ key: 'form', done: Boolean(mine) }]
-  if (parent !== 'none') list.push({ key: 'parent', done: parent === 'approved', no: parent === 'declined' })
   if (fee) list.push({ key: 'pay', done: Boolean(mine?.paid_at || mine?.receipt) })
   list.push({ key: 'place', done: list.every((s) => s.done) && (!fee || Boolean(mine.paid_at)) })
   const now = list.find((s) => !s.done)

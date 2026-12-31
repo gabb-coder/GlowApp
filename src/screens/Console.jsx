@@ -3,7 +3,7 @@ import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { quizName } from '../lib/quiz.js'
-import { inputDate, logTime, mayBeUnder18, shortDate, shortDay } from '../lib/dates.js'
+import { logTime, shortDate, shortDay } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { clearFolder, clearPhotos } from '../lib/photos.js'
 import { useAction } from '../lib/useAction.js'
@@ -11,7 +11,6 @@ import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle } from '../ui.jsx'
 import { Copy } from './Cell.jsx'
 import { changed } from './MeetingForm.jsx'
-import { SendToParent } from './SendToParent.jsx'
 import { Backups } from './Backups.jsx'
 import scene from '../art/scene-console.svg'
 
@@ -99,17 +98,16 @@ function People() {
   const page = usePageTitle()
   const [open, setOpen] = useState(null)
   const { data, error, reload } = useLoad(async () => {
-    const [people, cells, owners, codes, links] = await Promise.all([
-      everyone('id, name, avatar, photo, level, status, cell_id, person_details(email, birth_year), leader_areas(area, cell_id), parent_approvals(parent_phone, answer)'),
+    const [people, cells, owners, codes] = await Promise.all([
+      everyone('id, name, avatar, photo, level, status, cell_id, person_details(email), leader_areas(area, cell_id)'),
       allCells(),
       ask(supabase.from('owner').select('person_id')),
       ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
-      ask(supabase.rpc('parent_links')),
     ])
     const owner = owners[0]?.person_id
     // The owner first, then whoever has the most access, as in the design.
     people.sort((a, b) => (b.id === owner) - (a.id === owner) || LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || a.name.localeCompare(b.name))
-    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), links }
+    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses) }
   }, [])
   const cellName = useCellName(data?.cells)
   const person = data?.people.find((p) => p.id === open?.id)
@@ -118,7 +116,7 @@ function People() {
   return <div ref={page} className="whole">
     <List data={data} cellName={cellName} onOpen={setOpen} />
     {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={reload} onClose={close} />}
-    {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={reload} onRemove={() => setOpen({ kind: 'remove', person })} onClose={close} />}
+    {open?.kind === 'person' && person && <Person key={person.id} person={person} owner={data.owner} cells={data.cells} cellName={cellName} refresh={reload} onRemove={() => setOpen({ kind: 'remove', person })} onClose={close} />}
     {/* Keeps the person itself: they leave the list before their files are gone. */}
     {open?.kind === 'remove' && <Remove person={open.person} refresh={reload} onClose={close} />}
     {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={reload} onClose={close}
@@ -247,10 +245,9 @@ function Change({ entry, people, cellName }) {
   const find = (id) => people.find((p) => p.id === id)
   const d = entry.details
   const actor = find(entry.actor_id)
-  const byParent = ['parent_approved', 'parent_declined', 'event_parent_approved', 'event_parent_declined', 'photo_parent_yes', 'photo_parent_no'].includes(entry.action)
   // Whoever opened the link was not signed in, so name the developer who made it.
   const maker = entry.action === 'password_changed' && d.link_made_by
-  const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.action === 'event_place_got' ? t('byItself') : entry.actor_id ? t('someone') : t('bySetup'))
+  const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (entry.action === 'event_place_got' ? t('byItself') : entry.actor_id ? t('someone') : t('bySetup'))
   let key = entry.action
   if (key === 'feature_switched') key += d.on ? '_on' : '_off'
   if (['moved_cell', 'code_made', 'code_stopped', 'news_changed', 'news_removed', 'plan_made', 'plan_ended'].includes(key) && !entry.cell_id) key += '_none'
@@ -309,7 +306,7 @@ function Level({ person, level, refresh, onClose, onDone }) {
   )
 }
 
-function Person({ person, made, owner, cells, cellName, refresh, onRemove, onClose }) {
+function Person({ person, owner, cells, cellName, refresh, onRemove, onClose }) {
   const { t, me, reloadMe } = useApp()
   const self = person.id === me.id
   // Only the owner changes a developer, and nobody changes the owner.
@@ -341,10 +338,6 @@ function Person({ person, made, owner, cells, cellName, refresh, onRemove, onClo
           )) : <p className="muted small">{t('leadsOnlyLeaders')}</p>}
         </fieldset>
       )}
-      {person.status === 'waiting_for_parent' && (
-        <div className="divided"><span className="label">{t('waitingPeople')}</span><SendToParent plain person={person} approval={person.parent_approvals} made={made} reload={refresh} /></div>
-      )}
-      {!locked && person.status !== 'waiting_for_parent' && !person.parent_approvals && <MarkUnder18 person={person} refresh={refresh} />}
       {!locked && person.photo && <PhotoDown person={person} refresh={refresh} />}
       <Problem>{act.problem}</Problem>
       {!locked && <PasswordLink person={person} refresh={refresh} />}
@@ -430,30 +423,6 @@ function PasswordLink({ person, refresh }) {
       ) : <button type="button" className="button" disabled={make.busy} onClick={make.run}>{t('makePasswordLink')}</button>}
       <Problem>{make.problem}</Problem>
     </div>
-  )
-}
-
-function MarkUnder18({ person, refresh }) {
-  const { t } = useApp()
-  const [form, setForm] = useState({ year: '', phone: '' })
-  const mark = useAction(async () => {
-    const year = Number(form.year)
-    const thisYear = Number(inputDate(Date.now()).slice(0, 4))
-    if (!/^\d{4}$/.test(form.year) || year > thisYear || !mayBeUnder18(year)) return mark.setProblem(t('needUnder18Year', { year: thisYear - 18 }))
-    await run('mark_under_18', { p_person: person.id, p_birth_year: year, p_parent_phone: form.phone })
-    await refresh()
-  }, (error) => (error.code === '22023' && /phone/.test(error.message) ? t('badPhone') : ''))
-  return (
-    <details className="divided">
-      <summary className="label">{t('markUnder18')}</summary>
-      <form className="rows" style={{ paddingTop: 10 }} onSubmit={(e) => { e.preventDefault(); mark.run() }}>
-        <p className="muted small">{t('markUnder18Hint')}</p>
-        <Field label={t('yearOfBirth')} inputMode="numeric" maxLength={4} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} />
-        <Field label={t('parentPhone')} type="tel" placeholder="01X-XXX XXXX" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        <Problem>{mark.problem}</Problem>
-        <button className="button" disabled={mark.busy}>{t('markUnder18Go')}</button>
-      </form>
-    </details>
   )
 }
 

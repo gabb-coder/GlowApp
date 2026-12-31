@@ -104,10 +104,6 @@ describe('what they count', () => {
         await move('olive', Cedar)
       }
       expect(await joined()).toEqual([1])
-      // Sam still waits for a parent, so has not joined anything yet.
-      await move('sam', fresh)
-      expect(await joined()).toEqual([1])
-      await move('sam', Lantern)
       // Someone who has been removed since is only in the log.
       await sql(`insert into activity_log (action, person_id, cell_id) values ('joined', gen_random_uuid(), $1)`, [fresh])
       expect(await joined()).toEqual([1])

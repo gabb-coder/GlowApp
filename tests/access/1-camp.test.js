@@ -89,14 +89,9 @@ describe('places', () => {
     expect(await logged('event_place_got')).toEqual([{ actor_id: null, person_id: id('hannah'), details: { event: 'Glow Generation 2027', event_zh: '青年营 2027' } }])
     await leave('esther', camp, 'hannah')
     expect(await holders(camp)).toEqual(['ivy', 'olive'])
-    // A parent's no gives up the place, and it does not come back by itself.
-    const token = await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-    await ok(as('nobody').rpc('answer_event_link', { p_token: token, p_approve: false, p_parent_name: 'Mrs Tan', p_consent_version: 'test' }))
+    await leave('olive', camp)
     expect(await line(camp)).toEqual(['daniel'])
     expect((await signup(camp, 'rachel')).waiting_since).toBeNull()
-    const again = await as('gabriel').rpc('create_event_link', { p_event: camp, p_person: id('olive') })
-    expect(again.error).toMatchObject({ code: '22023', hint: 'full' })
-    expect((await signup(camp, 'olive')).parent_answer).toBe(false)
     // Someone in line who leaves frees nothing.
     await leave('daniel', camp)
     expect(await count('event_place_got')).toBe(got + 3)
@@ -160,18 +155,13 @@ describe('places', () => {
     await ok(give('mei', 'esther'))
     expect(await line(camp)).toEqual(['esther', 'ivy', 'rachel'])
   })
-  test('someone waiting is not asked for money or a parent’s yes, and their parent’s phone stays hidden', async () => {
-    for (const who of ['joel', 'hannah', 'ivy', 'olive']) await ok(signUp(who, camp))
+  test('someone waiting is not asked for money', async () => {
+    for (const who of ['joel', 'hannah', 'ivy']) await ok(signUp(who, camp))
     const file = `${id('ivy')}/${crypto.randomUUID()}.pdf`
     const upload = () => as('ivy').storage.from('receipts').upload(file, new Blob(['%PDF'], { type: 'application/pdf' }), { contentType: 'application/pdf' })
     expect((await upload()).error).not.toBeNull()
     await expectRefused(as('esther').rpc('check_payment', { p_event: camp, p_person: id('ivy'), p_receipt: null, p_answer: 'paid' }))
-    for (const who of ['esther', 'gabriel']) await expectRefused(as(who).rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-    const phone = async () => (await ok(as('esther').rpc('event_people', { p_event: camp }))).find((p) => p.name === 'olive').parent_phone
-    expect(await phone()).toBeNull()
-    await leave('joel', camp); await leave('hannah', camp)
-    expect(await phone()).toBe('+60129990000')
-    await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
+    await leave('joel', camp)
     await ok(upload())
     try {
       // Back in line, with a file already sent.
@@ -196,22 +186,18 @@ describe('places', () => {
     const ways = {
       'another leaves': [off('joel', 'joel'), off('ivy', 'ivy')],
       'a leader puts them first in line': [() => as('esther').rpc('give_place', { p_event: camp, p_person: id('ivy') }), off('ivy', 'ivy')],
-      'a leader makes a link': [() => as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }), off('mei', 'olive')],
-      'a parent says no': [(token) => () => as('nobody').rpc('answer_event_link', { p_token: token, p_approve: false, p_parent_name: 'Mrs Tan', p_consent_version: 'test' }), off('olive', 'olive')],
-      'the dates change': [event({ starts_at: days(40), ends_at: days(43) }), off('mei', 'olive'), true],
+      'the dates change': [event({ starts_at: days(40), ends_at: days(43) }), off('mei', 'olive')],
       'it is cancelled': [event({ cancelled_at: days(0) }), off('mei', 'joel')],
       'more places': [event({ places: 3 }), off('ivy', 'ivy')],
       'they sign up again': [() => signUp('joel', camp), off('joel', 'joel')],
     }
     const stuck = []
-    for (const [way, [change, leaving, yes]] of Object.entries(ways)) for (const first of [true, false]) {
+    for (const [way, [change, leaving]] of Object.entries(ways)) for (const first of [true, false]) {
       await sql('delete from event_signups where event_id = $1', [camp])
       await sql('update events set places = 2, cancelled_at = null where id = $1', [camp])
       for (const who of ['olive', 'joel', 'ivy', 'rachel']) await ok(signUp(who, camp))
-      if (yes) await sql('update event_signups set parent_answer = true, parent_answered_at = now() where event_id = $1 and person_id = $2', [camp, id('olive')])
       await putMedical(sql, camp, id('joel'))
-      const now = way.startsWith('a parent') ? change(await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))) : change
-      const both = await together(sql, world.db, camp, ...(first ? [now, leaving] : [leaving, now]))
+      const both = await together(sql, world.db, camp, ...(first ? [change, leaving] : [leaving, change]))
       if (both.some((r) => r.error?.code === '40P01')) stuck.push(way)
       if (!way.includes('cancelled')) expect(await places('daniel', camp), way).toMatchObject({ places_left: 0 })
     }
@@ -271,8 +257,6 @@ describe('medical details', () => {
     const full = await putEvent(sql, { places: 1 })
     await putSignup(sql, full, id('hannah'))
     for (const e of [event, over, off, full]) { await putSignup(sql, e, id('joel')); await expectRefused(save('joel', e)) }
-    await putSignup(sql, camp, id('olive'), { parent_answer: false })
-    await expectRefused(save('olive'))
     // Over, they can still read it but not change or clear it.
     await putMedical(sql, over, id('joel'))
     await as('joel').from('camp_medical').delete().eq('event_id', over)
@@ -365,14 +349,10 @@ describe('medical details', () => {
     expect(await stored(recent, 'joel')).toBeDefined()
     for (const who of ['joel', 'esther', 'gabriel']) expect((await as(who).schema('private').rpc('clear_camp_medical')).error).not.toBeNull()
   })
-  test('they go when the person comes off the list, a parent says no, or the camp is cancelled or no longer a camp', async () => {
+  test('they go when the person comes off the list, or the camp is cancelled or no longer a camp', async () => {
     await ok(save('joel'))
     await leave('joel', camp)
     expect(await stored(camp, 'joel')).toBeUndefined()
-    await putSignup(sql, camp, id('olive')); await ok(save('olive'))
-    const token = await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-    await ok(as('nobody').rpc('answer_event_link', { p_token: token, p_approve: false, p_parent_name: 'Mrs Tan', p_consent_version: 'test' }))
-    expect(await stored(camp, 'olive')).toBeUndefined()
     await ok(save('hannah'))
     await ok(as('esther').from('events').update({ cancelled_at: days(0) }).eq('id', camp))
     expect(await stored(camp, 'hannah')).toBeUndefined()
@@ -421,60 +401,33 @@ describe('medical details', () => {
     await ok(as('esther').rpc('note_contacts_look', { p_event: late }))
     await expectRefused(as('esther').rpc('note_contacts_look', { p_event: next }))
   })
-  test('the parent’s page says they are asked for, and never shows them', async () => {
-    await putSignup(sql, camp, id('olive')); await ok(save('olive'))
-    const link = () => ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-    const read = async (token) => (await ok(as('nobody').rpc('read_event_link', { p_token: token })))[0]
-    const page = await read(await link())
-    expect(page).toMatchObject({ child_name: 'olive', asks_medical: true, asks_photos: true })
-    expect(JSON.stringify(page)).not.toMatch(/Asthma|Inhaler|5556666/)
-    await switched(false, ['camp_medical', 'camp_album'])
-    try { expect(await read(await link())).toMatchObject({ asks_medical: false, asks_photos: false }) } finally { await switched(true) }
-  })
+})
+
+describe('phone numbers, for an emergency contact and an event', () => {
+  const tidy = async (written) => (await sql('select private.tidy_phone($1) as p', [written]))[0].p
+  test.each(['012-345 6789', '0123456789', '60 12-345 6789', '+60 12 345 6789', '+60 (0)12-345 6789', '0060123456789'])(
+    'the phone "%s" is understood', async (written) => expect(await tidy(written)).toBe('+60123456789'))
+  test.each(['', '12345', '12-345 6789', '0123456', 'mum'])('the phone "%s" is refused, not guessed', async (written) => expect(await tidy(written) || '').toBe(''))
 })
 
 describe('a yes to photos', () => {
   let camp
   beforeEach(async () => { camp = await putEvent(sql); for (const who of ['joel', 'olive']) await putSignup(sql, camp, id(who)) })
   const say = (who, ok_, event = camp) => as(who).rpc('set_photo_ok', { p_event: event, p_ok: ok_ })
-  const link = (who = 'esther') => ok(as(who).rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-  const answer = (token, more = {}, approve = true) => as('nobody').rpc('answer_event_link', { p_token: token, p_approve: approve, p_parent_name: 'Mrs Tan', p_consent_version: 'test', ...more })
   const photoOk = async (who) => (await signup(camp, who)).photo_ok
 
-  test('an adult answers for themself and changes it, and nobody else answers for them', async () => {
-    expect(await photoOk('joel')).toBeNull()
-    for (const yes of [true, false]) { await ok(say('joel', yes)); expect(await photoOk('joel')).toBe(yes) }
+  test('everyone answers for themself, whatever their age, and changes it, and nobody else answers for them', async () => {
+    for (const who of ['joel', 'olive']) {
+      expect(await photoOk(who)).toBeNull()
+      for (const yes of [true, false]) { await ok(say(who, yes)); expect(await photoOk(who)).toBe(yes) }
+    }
     for (const who of [...LOCKED_OUT, 'hannah', 'esther', 'gabriel']) await expectRefused(say(who, true)) // not on the list
     for (const who of ['joel', 'esther', 'gabriel']) await expectRefused(as(who).from('event_signups').update({ photo_ok: true }).eq('event_id', camp))
     await expectRefused(signUp('hannah', camp, { photo_ok: true }))
     expect(await photoOk('joel')).toBe(false)
   })
-  test('a teen cannot, and nor can a leader for them: only the parent’s link', async () => {
-    for (const yes of [true, false]) await expectRefused(say('olive', yes))
-    expect(await photoOk('olive')).toBeNull()
-    await ok(answer(await link(), { p_photo_ok: true }))
-    expect(await photoOk('olive')).toBe(true)
-    await expectRefused(say('olive', false))
-    expect(await photoOk('olive')).toBe(true)
-  })
-  test('a yes to going says nothing about photos, from the old page or the new one', async () => {
-    await ok(answer(await link()))
-    expect(await signup(camp, 'olive')).toMatchObject({ parent_answer: true, photo_ok: null })
-    await sql('update event_signups set parent_answer = null, parent_name = null, parent_answered_at = null where event_id = $1', [camp])
-    await ok(answer(await link(), { p_photo_ok: false }))
-    expect(await signup(camp, 'olive')).toMatchObject({ parent_answer: true, photo_ok: false })
-    // And a no to going is a no.
-    await sql('update event_signups set parent_answer = null, parent_name = null, parent_answered_at = null where event_id = $1', [camp])
-    await ok(answer(await link(), { p_photo_ok: true }, false))
-    expect(await photoOk('olive')).toBeNull()
-  })
-  test('it goes when the parent is asked again', async () => {
-    await ok(answer(await link(), { p_photo_ok: true }))
-    await ok(as('esther').from('events').update({ starts_at: days(40), ends_at: days(43) }).eq('id', camp))
-    expect(await signup(camp, 'olive')).toMatchObject({ parent_answer: null, photo_ok: null })
-  })
-  test('a camp leader can take a yes back for a parent, which is logged, and never give one', async () => {
-    await ok(answer(await link(), { p_photo_ok: true }))
+  test('a camp leader can take a yes back for someone, which is logged, and never give one', async () => {
+    await ok(say('olive', true))
     const back = (who, person = 'olive') => as(who).rpc('take_back_photo_ok', { p_event: camp, p_person: id(person) })
     for (const who of NOT_CAMP) await expectRefused(back(who))
     expect(await photoOk('olive')).toBe(true)
@@ -485,141 +438,11 @@ describe('a yes to photos', () => {
     await ok(back('esther'))
     expect(await count('photo_yes_removed')).toBe(lines)
   })
-  test('a yes of their own goes when someone turns out to be under 18', async () => {
-    const other = await putEvent(sql)
-    for (const event of [camp, other]) { await putSignup(sql, event, id('ivy')); await ok(say('ivy', true, event)) }
-    await ok(say('joel', true))
-    try {
-      await ok(as('gabriel').rpc('mark_under_18', { p_person: id('ivy'), p_birth_year: new Date().getFullYear() - 14, p_parent_phone: '012-345 6789' }))
-      for (const event of [camp, other]) expect((await signup(event, 'ivy')).photo_ok).toBeNull()
-      expect(await photoOk('joel')).toBe(true)
-    } finally { await makeAdult(sql, id('ivy')); await sql(`update profiles set status = 'active' where id = $1`, [id('ivy')]) }
-  })
-  test('nor does one tapped at the same moment as they are marked under 18 stay', async () => {
-    await putSignup(sql, camp, id('ivy'))
-    const hold = new pg.Client(world.db)
-    await hold.connect()
-    try {
-      await hold.query('begin')
-      await hold.query('select 1 from profiles where id = $1 for update', [id('ivy')])
-      const yes = say('ivy', true, camp).then((r) => r)
-      await expect.poll(async () => (await sql('select 1 from pg_locks where not granted')).length).toBeGreaterThan(0)
-      await hold.query('update person_details set birth_year = extract(year from now())::int - 14 where person_id = $1', [id('ivy')])
-      await hold.query('commit')
-      await expectRefused(yes)
-      expect((await signup(camp, 'ivy')).photo_ok).toBeNull()
-    } finally { await hold.end(); await makeAdult(sql, id('ivy')) }
-  })
-  test('switched off, nobody but developers answers, and a parent is not recorded as asked', async () => {
-    const token = await link()
+  test('switched off, nobody but developers answers', async () => {
     await switched(false, ['camp_album'])
     try {
       await expectRefused(say('joel', true))
-      await ok(answer(token, { p_photo_ok: true }))
-      expect(await photoOk('olive')).toBeNull()
     } finally { await switched(true) }
-  })
-})
-
-describe('a link that asks a parent only about photos', () => {
-  let camp
-  const make = (who = 'esther', event = camp, person = 'olive') => as(who).rpc('create_photo_link', { p_event: event, p_person: id(person) })
-  const answer = (token, p_ok = true, who = 'nobody') => as(who).rpc('answer_photo_link', { p_token: token, p_ok })
-  const read = async (token) => (await ok(as('nobody').rpc('read_event_link', { p_token: token })))[0]
-  const olive = () => signup(camp, 'olive')
-  beforeEach(async () => { camp = await putEvent(sql); await putSignup(sql, camp, id('olive'), { parent_answer: true, parent_consent: 'first' }) })
-
-  test('camp leaders make one once a parent has said yes to going, and nobody else does', async () => {
-    for (const who of NOT_CAMP) await expectRefused(make(who))
-    await expectRefused(as('nobody').rpc('create_photo_link', { p_event: camp, p_person: id('olive') }))
-    // Not signed up, nothing said yet, or a no.
-    await expectRefused(make('esther', camp, 'hannah'))
-    for (const said of [null, false]) {
-      await sql('update event_signups set parent_answer = $1, parent_answered_at = case when $1::boolean is not null then now() end where event_id = $2', [said, camp])
-      for (const who of ['esther', 'gabriel']) await expectRefused(make(who))
-    }
-    await sql('update event_signups set parent_answer = true, parent_answered_at = now() where event_id = $1', [camp])
-    for (const who of ['esther', 'mei']) expect(await ok(make(who))).toMatch(/^[0-9a-f]{64}$/)
-    expect(await logged('photo_link_made')).toMatchObject([{ actor_id: id('mei'), person_id: id('olive') }])
-    // An adult answers in the app, and one yes is enough.
-    await putSignup(sql, camp, id('joel'), { parent_answer: true })
-    expect((await make('esther', camp, 'joel')).error).toMatchObject({ code: '22023', hint: 'adult' })
-    await sql('update event_signups set photo_ok = true where event_id = $1', [camp])
-    expect((await make()).error.code).toBe('22023')
-  })
-  test('the parent answers once, and their yes to going stays as it was', async () => {
-    const was = await olive()
-    for (const yes of [true, false]) {
-      await sql('update event_signups set photo_ok = null where event_id = $1', [camp])
-      const token = await ok(make())
-      expect(JSON.stringify(await sql('select * from private.event_links'))).not.toContain(token)
-      expect(await read(token)).toMatchObject({ child_name: 'olive', photos_only: true })
-      for (const who of ['olive', 'joel', 'esther', 'gabriel', 'pat']) await expectRefused(answer(token, yes, who))
-      expect((await answer(token, null)).error.code).toBe('22023')
-      // The other answer does nothing with this link, so it can never turn a yes to going into a no.
-      expect(await ok(as('nobody').rpc('answer_event_link', { p_token: token, p_approve: false, p_parent_name: 'Mr X', p_consent_version: 'test' }))).toBe(false)
-      expect(await ok(answer(token, yes))).toBe(true)
-      expect(await olive()).toEqual({ ...was, photo_ok: yes })
-      expect(await logged(yes ? 'photo_parent_yes' : 'photo_parent_no')).toMatchObject([{ actor_id: null, person_id: id('olive'), details: { link_made_by: id('esther') } }])
-      expect(await read(token)).toBeUndefined()
-      expect(await ok(answer(token, !yes))).toBe(false)
-      expect((await olive()).photo_ok).toBe(yes)
-    }
-  })
-  test('nor does a link about going answer only about photos', async () => {
-    await sql('update event_signups set parent_answer = null, parent_name = null, parent_answered_at = null where event_id = $1', [camp])
-    const token = await ok(as('esther').rpc('create_event_link', { p_event: camp, p_person: id('olive') }))
-    expect((await read(token)).photos_only).toBe(false)
-    expect(await ok(answer(token))).toBe(false)
-    expect(await olive()).toMatchObject({ parent_answer: null, photo_ok: null })
-  })
-  test('it stops working after 7 days, when a newer one is made, and with whoever made it', async () => {
-    const dead = async (token) => { expect(await read(token)).toBeUndefined(); expect(await ok(answer(token))).toBe(false) }
-    const old = await ok(make()); const token = await ok(make())
-    await dead(old)
-    const [{ left }] = await sql(`select extract(epoch from expires_at - now()) / 86400 as left from private.event_links where event_id = $1`, [camp])
-    expect(Number(left)).toBeCloseTo(7, 1)
-    await sql(`update private.event_links set expires_at = now() - interval '1 minute' where event_id = $1`, [camp]); await dead(token)
-    await sql(`update private.event_links set expires_at = now() + interval '1 day' where event_id = $1`, [camp])
-    try {
-      await paused('esther', true); await dead(token); await paused('esther', false)
-      await switched(false, ['camp_album']); await dead(token); await expectRefused(make()); await switched(true)
-    } finally { await paused('esther', false); await switched(true) }
-    expect(await ok(answer(token))).toBe(true)
-  })
-  test('it stops once they are old enough to answer for themself', async () => {
-    const token = await ok(make())
-    await makeAdult(sql, id('olive'))
-    try {
-      expect(await ok(as('nobody').rpc('read_event_link', { p_token: token }))).toEqual([])
-      await ok(as('olive').rpc('set_photo_ok', { p_event: camp, p_ok: false }))
-      expect(await ok(answer(token))).toBe(false)
-      expect((await olive()).photo_ok).toBe(false)
-    } finally { await makeTeen(sql, id('olive')) }
-  })
-  test('after a camp, answering it and coming off the list at the same moment both go through', async () => {
-    const event = await putEvent(sql, { days: -5 })
-    for (const first of [true, false]) {
-      await sql('delete from event_signups where event_id = $1', [event])
-      await putSignup(sql, event, id('olive'), { parent_answer: true })
-      const token = await ok(make('esther', event))
-      const both = [() => answer(token), () => as('mei').from('event_signups').delete().eq('event_id', event).eq('person_id', id('olive'))]
-      const all = await together(sql, world.db, event, ...(first ? both : both.reverse()))
-      expect(all.map((r) => r.error?.code)).not.toContain('40P01')
-    }
-  })
-  test('it works for as long as photos can be added, and new dates end it', async () => {
-    const token = await ok(make())
-    await ok(as('esther').from('events').update({ starts_at: days(40), ends_at: days(43) }).eq('id', camp))
-    expect(await ok(answer(token))).toBe(false)
-    expect(await olive()).toMatchObject({ parent_answer: null, photo_ok: null })
-    for (const [n, open] of [[-1, true], [-62, true], [-64, false]]) {
-      const event = await putEvent(sql, { days: n })
-      await putSignup(sql, event, id('olive'), { parent_answer: true })
-      if (open) expect(await ok(answer(await ok(make('esther', event))))).toBe(true)
-      else await expectRefused(make('esther', event))
-      expect((await signup(event, 'olive')).photo_ok).toBe(open || null)
-    }
   })
 })
 
@@ -672,17 +495,13 @@ describe('the camp album', () => {
     expect((await store('joel').list(camp)).data ?? []).toEqual([])
     expect(await ok(store('esther').list(camp))).toHaveLength(1)
   })
-  test('not someone who was waiting, whose parent said no or never answered, or who was taken off or paused', async () => {
+  test('not someone who was waiting, or who was taken off or paused', async () => {
     await putSignup(sql, camp, id('ivy'))
     await sql('update event_signups set waiting_since = now() where event_id = $1 and person_id = $2', [camp, id('ivy')])
     expect(await both('ivy')).toBe(false)
     await sql('update event_signups set waiting_since = null where event_id = $1', [camp])
     expect(await both('ivy')).toBe(true)
     await putSignup(sql, camp, id('olive'))
-    expect(await both('olive')).toBe(false)
-    await sql('update event_signups set parent_answer = false, parent_answered_at = now() where event_id = $1 and person_id = $2', [camp, id('olive')])
-    expect(await both('olive')).toBe(false)
-    await sql('update event_signups set parent_answer = true where event_id = $1 and person_id = $2', [camp, id('olive')])
     expect(await both('olive')).toBe(true)
     await leave('esther', camp, 'joel')
     expect(await both('joel')).toBe(false)

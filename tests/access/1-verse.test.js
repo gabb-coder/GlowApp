@@ -30,7 +30,7 @@ describe('reading', () => {
       expect(await ok(as(who).from('verse_reads').select().eq('person_id', id('joel')))).toEqual([])
     }
   })
-  test('someone waiting for a parent or paused does not even see their own', async () => {
+  test('someone paused does not even see their own', async () => {
     for (const who of ['sam', 'pat']) {
       expect(await daysOf(who)).toEqual([1])
       expect(await rows(who, 'verse_reads')).toEqual([])

@@ -45,17 +45,13 @@ describe('who may remove whom', () => {
     await ok(remove('mei', them.id))
     expect(await exists(them.id)).toBe(0)
   })
-  test('any developer can remove a leader, and someone who is paused or waiting', async () => {
+  test('any developer can remove a leader, and someone who is paused', async () => {
     for (const change of [`level = 'leader'`, `status = 'paused'`]) {
       const them = await someone()
       await sql(`update profiles set ${change} where id = $1`, [them.id])
       await ok(remove('mei', them.id))
       expect(await exists(them.id)).toBe(0)
     }
-    const teen = await someone()
-    await ok(as('mei').rpc('mark_under_18', { p_person: teen.id, p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }))
-    await ok(remove('mei', teen.id))
-    expect(await exists(teen.id)).toBe(0)
   })
   test('only the owner can remove a developer, even one who is paused', async () => {
     const them = await someone({ level: 'developer' })
@@ -116,7 +112,6 @@ describe('what goes with them', () => {
     const plan = await putPlan(sql, Lantern)
     await putRead(sql, plan, 1, me, id('joel'))
     await ok(as('gabriel').rpc('create_password_link', { p_person: me }))
-    await sql(`insert into parent_approvals (person_id, parent_phone) values ($1, '+60123334444')`, [me])
     await ok(as('gabriel').rpc('set_level', { p_person: me, p_level: 'leader' }))
     await ok(as('gabriel').rpc('give_leader_area', { p_person: me, p_area: 'pastor' }))
 
@@ -130,7 +125,7 @@ describe('what goes with them', () => {
       return [...new Set(found)]
     }
     const before = await holding()
-    for (const table of ['profiles', 'person_details', 'leader_areas', 'parent_approvals', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
+    for (const table of ['profiles', 'person_details', 'leader_areas', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
       'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'announcements', 'sermon_notes', 'plan_reads', 'private.password_links', 'auth.users']) expect(before).toContain(table)
 
     const history = () => sql(`select 1 from auth.audit_log_entries where payload::text like '%' || $1 || '%' or payload::text like '%' || $2 || '%'`, [me, them.email])
@@ -207,26 +202,18 @@ describe('what goes with them', () => {
     await sql('delete from events where id = $1', [camp])
   })
 
-  test('a camp leader who is adding photos or making a link at that moment', async () => {
-    const camp = await putEvent(sql, { days: -1 }), next = await putEvent(sql)
-    await sql(`update person_details set birth_year = extract(year from now())::int - 15 where person_id = $1`, [id('olive')])
-    await putSignup(sql, camp, id('olive'), { parent_answer: true }); await putSignup(sql, next, id('olive'))
-    const does = {
-      photo: [camp, (c) => c.rpc('add_camp_photo', { p_event: camp, p_photo: crypto.randomUUID() })],
-      'photo link': [camp, (c) => c.rpc('create_photo_link', { p_event: camp, p_person: id('olive') })],
-      link: [next, (c) => c.rpc('create_event_link', { p_event: next, p_person: id('olive') })],
-    }
-    for (const [what, [event, act]] of Object.entries(does)) for (const first of [true, false]) {
+  test('a camp leader who is adding photos at that moment', async () => {
+    const camp = await putEvent(sql, { days: -1 })
+    for (const first of [true, false]) {
       const leader = await someone({ level: 'leader' })
       await ok(as('gabriel').rpc('give_leader_area', { p_person: leader.id, p_area: 'camp', p_cell: null }))
-      const both = [() => act(leader.client), () => remove('gabriel', leader.id)]
-      const all = await together(sql, world.db, event, ...(first ? both : both.reverse()))
-      expect(all.map((r) => r.error?.code), what).not.toContain('40P01')
-      expect(await exists(leader.id), what).toBe(0)
+      const both = [() => leader.client.rpc('add_camp_photo', { p_event: camp, p_photo: crypto.randomUUID() }), () => remove('gabriel', leader.id)]
+      const all = await together(sql, world.db, camp, ...(first ? both : both.reverse()))
+      expect(all.map((r) => r.error?.code)).not.toContain('40P01')
+      expect(await exists(leader.id)).toBe(0)
     }
-    await sql('update person_details set birth_year = 2000 where person_id = $1', [id('olive')])
-    await sql('delete from events where id = any($1)', [[camp, next]])
-  }, 30000)
+    await sql('delete from events where id = $1', [camp])
+  })
 
   test('their place on a roster is left empty, and nobody is still asked to take it', async () => {
     const them = await someone()

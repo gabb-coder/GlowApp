@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { addPhoto, clearLoose, deletePhoto, useNear, usePicture } from '../lib/album.js'
-import { begun, hasPlace, parentSays, useEvent } from '../lib/events.js'
+import { begun, hasPlace, useEvent } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -12,18 +12,17 @@ import { FormPage, useUnsaved } from './FormPage.jsx'
 import { Row } from './Worship.jsx'
 
 const FIRST = 24
-// Whoever had a place, with a parent's yes where one was needed. The database decides it the same way.
+// Whoever had a place. The database decides it the same way.
 const sees = (event, me) => me.on('camp_album') && event.opened_at && event.signup_until && begun(event)
-  && (me.leadsCamp || (hasPlace(event.mine) && ['none', 'approved'].includes(parentSays(event))))
+  && (me.leadsCamp || hasPlace(event.mine))
 // Until 60 days after the end.
-export const takesPhotos = (event) => !event.cancelled_at && Date.parse(event.ends_at) > Date.now() - 60 * 864e5
+const takesPhotos = (event) => !event.cancelled_at && Date.parse(event.ends_at) > Date.now() - 60 * 864e5
 
 export function AlbumRow({ event }) {
   const { t, me } = useApp()
   return sees(event, me) ? <Row to={`/events/${event.id}/album`} title={t('photosTitle')} hint={t('photosHint')} /> : null
 }
 
-// An adult answers here. For anyone younger only their parent does, on the parent's page.
 export function PhotosOfYou({ event, reload }) {
   const { t, me } = useApp()
   const answer = useAction(async (p_ok) => {
@@ -32,7 +31,6 @@ export function PhotosOfYou({ event, reload }) {
   })
   if (!me.on('camp_album') || !event.opened_at) return null
   const { photo_ok } = event.mine
-  if (event.minor) return <section className="card"><strong>{t('photosOfYou')}</strong><span className="muted">{t(photo_ok ? 'photosParentYes' : parentSays(event) === 'waiting' ? 'photosParentAsked' : 'photosParentNo')}</span></section>
   const button = (yes, words) => <button type="button" className={`button ${photo_ok === yes ? (yes ? 'on-yes' : 'on-no') : ''}`} aria-pressed={photo_ok === yes} disabled={answer.busy} onClick={() => answer.run(yes)}>{t(words)}</button>
   return (
     <section className="card" aria-labelledby="photos-of-you"><strong id="photos-of-you">{t('photosOfYou')}</strong>

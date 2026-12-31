@@ -59,14 +59,12 @@ describe('who sees a birthday', () => {
     await sql('update profiles set cell_id = null where id = $1', [id('hannah')])
     expect(await whoSees('joel')).toEqual(all('joel', 'gabriel', 'mei'))
   })
-  test('nobody sees that of someone paused or waiting, and they see nothing themselves', async () => {
+  test('nobody sees that of someone paused, and they see nothing themselves', async () => {
     await put('joel')
     await put('hannah')
-    for (const status of ['paused', 'waiting_for_parent']) {
-      await sql('update profiles set status = $2 where id = $1', [id('joel'), status])
-      expect(await whoSees('joel'), status).toEqual([])
-      expect(await rows('joel', 'birthdays'), status).toEqual([])
-    }
+    await sql(`update profiles set status = 'paused' where id = $1`, [id('joel')])
+    expect(await whoSees('joel')).toEqual([])
+    expect(await rows('joel', 'birthdays')).toEqual([])
   })
   // Rachel is in the cell she leads, so everywhere else she would see it as a cellmate too.
   test('a leader who sits in another cell sees those of the cell they lead, until that is taken away', async () => {

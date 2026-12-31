@@ -24,10 +24,6 @@ let service, later
 afterEach(closePhones)
 beforeAll(async () => {
   await switched(true)
-  // The file before this one leaves Olive under 18 and waiting for a parent.
-  await sql('delete from parent_approvals where person_id = $1', [id('olive')])
-  await sql('update person_details set birth_year = 2000 where person_id = $1', [id('olive')])
-  await sql(`update profiles set status = 'active' where id = $1`, [id('olive')])
 })
 beforeEach(async () => {
   await clear()

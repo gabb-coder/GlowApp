@@ -138,7 +138,7 @@ describe('worship', () => {
 
 describe('a place from a waiting list', () => {
   test('tells only the person who got it, and someone still waiting is not told it is tomorrow', async () => {
-    const event = await putEvent(sql, { days: 1, places: 1, is_camp: false, needs_parent: false, fee_sen: null, pay_to: '', signup_until: null })
+    const event = await putEvent(sql, { days: 1, places: 1, is_camp: false, fee_sen: null, pay_to: '', signup_until: null })
     await sql(`update events set starts_at = (private.today() + 1 + time '18:00') at time zone 'Asia/Kuala_Lumpur', ends_at = (private.today() + 1 + time '20:00') at time zone 'Asia/Kuala_Lumpur' where id = $1`, [event])
     for (const who of ['joel', 'hannah', 'ivy']) await putSignup(sql, event, id(who))
     await sql('select private.remind_cells_and_events()')

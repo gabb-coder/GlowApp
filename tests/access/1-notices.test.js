@@ -141,6 +141,13 @@ describe('who is told', () => {
 })
 
 describe('sending', () => {
+  // Nothing is sent at night, so for these it is daytime, whenever they are run.
+  let waking
+  beforeAll(async () => {
+    waking = (await sql(`select pg_get_functiondef('private.waking'::regproc) f`))[0].f
+    await sql(`create or replace function private.waking(p_at timestamptz) returns timestamptz language sql stable set search_path = '' as $$ select p_at $$`)
+  })
+  afterAll(() => sql(waking))
   test('only the program gets in: not the app, not a developer, and not without the secret', async () => {
     await cancel('rachel', await meeting())
     await daytime()
