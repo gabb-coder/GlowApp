@@ -208,6 +208,17 @@ describe('serving with someone else in the same part', () => {
     expect(await friend.getByText("joel can't make").count()).toBe(0)
   })
 
+  test('whoever plans still sees who gave a place up, and is not offered them again', async () => {
+    await sql(`update worship_roster set person_id = null, coming = null where service_id = $1 and person_id = $2`, [service.id, id('joel')])
+    await sql(`insert into worship_roster (service_id, part, place, person_id) values ($1, 'guitar', 1, null) on conflict (service_id, part, place) do update set person_id = null, coming = null`, [service.id])
+    await sql(`insert into private.worship_swaps (service_id, part, place, person_id, gave_up) values ($1, 'guitar', 1, $2, true)`, [service.id, id('joel')])
+    const page = await phone('esther', `/worship/${service.id}/roster`)
+    await page.getByLabel('Guitar', { exact: true }).waitFor()
+    expect(await page.getByText('joel is free that day').count()).toBe(0)
+    await page.getByLabel('Guitar', { exact: true }).selectOption('joel')
+    await see(page, "Can't make it")
+  })
+
   test('whoever waits for an answer still sees that, after the same person said no to the other', async () => {
     await sql(`update worship_roster set coming = false where service_id = $1 and part = 'vocals'`, [service.id])
     await sql(`insert into private.worship_swaps (service_id, part, place, person_id, refused) values ($1, 'vocals', 1, $2, false), ($1, 'vocals', 2, $2, true)`, [service.id, id('hannah')])

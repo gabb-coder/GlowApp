@@ -1,5 +1,6 @@
 // Opens a downloaded backup:  node scripts/open-backup.js <the file>
-// It asks for the password and writes the contents beside it, ending in .json. That file is not locked, so delete it after use.
+// It asks for the password and writes two files beside it: the contents (.json), and what puts them back (.sql).
+// They are not locked, so delete both after use.
 // docs/stage-1-database.md, "Backups", says how to put it back.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
@@ -14,7 +15,8 @@ try {
   const text = await unlock(readFileSync(file, 'utf8'), password)
   const { taken_at: taken, tables } = JSON.parse(text)
   writeFileSync(`${file}.json`, text, { mode: 0o600 })
-  console.log(`Taken ${taken}. ${Object.entries(tables).map(([name, rows]) => `${name.replace('public.', '')}: ${rows.length}`).join(', ')}\nWritten to ${file}.json`)
+  writeFileSync(`${file}.sql`, `select * from private.put_back('${JSON.stringify(tables).replaceAll("'", "''")}');\n`, { mode: 0o600 })
+  console.log(`Taken ${taken}. ${Object.entries(tables).map(([name, rows]) => `${name.replace('public.', '')}: ${rows.length}`).join(', ')}\nWritten to ${file}.json and ${file}.sql`)
 } catch {
   console.error("That password doesn't open this file.")
   process.exit(1)

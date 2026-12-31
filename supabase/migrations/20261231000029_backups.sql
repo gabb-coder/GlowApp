@@ -31,14 +31,15 @@ begin
     everything := everything || jsonb_build_object(t.name, rows);
   end loop;
   insert into private.backups (tables) values (everything) on conflict (taken_at) do nothing;
-  delete from private.backups where taken_at < now() - interval '7 days';
+  -- Half a day less than a week, so a copy never stays another night because the next one was made a moment early.
+  delete from private.backups where taken_at < now() - interval '6 days 12 hours';
 end $$;
 
 -- Puts back rows that are gone. It never changes or takes away anything that is there now, so it cannot make things worse.
 -- p_person: only what belongs to one person, for someone removed by mistake. Run by hand in Supabase, never by the app.
 create function private.put_back(p_tables jsonb, p_person uuid default null) returns table (name text, rows bigint)
 language plpgsql security definer set search_path = '' as $$
-declare t record; columns text; belongs text;
+declare t record; columns text; belongs text; again boolean;
 begin
   -- Rows arrive in any order, and nothing is logged or sent for them.
   set local session_replication_role = replica;
@@ -63,6 +64,7 @@ begin
       join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
       where c.conrelid = t.tbl and c.contype = 'f' and c.confdeltype = 'c' and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass);
     if t.name = 'auth.users' then belongs := 'r.id = $2'; end if;
+    if t.name = 'public.prayers' then belongs := belongs || ' or r.request_id in (select q.id from public.prayer_requests q where q.person_id = $2)'; end if;
     continue when p_person is not null and belongs is null;
     execute format('insert into %1$s (%2$s) overriding system value select %2$s from jsonb_populate_recordset(null::%1$s, $1) r where $2 is null or %3$s on conflict do nothing',
       t.tbl, columns, coalesce(belongs, 'true')) using p_tables -> t.name, p_person;
@@ -70,6 +72,27 @@ begin
     name := t.name;
     if rows > 0 then return next; end if;
   end loop;
+  if p_person is not null and not exists (select 1 from auth.users where id = p_person) then
+    raise exception 'Nothing put back: this copy does not have that person, or someone else uses their email now';
+  end if;
+  -- What hangs on something that is gone is left out again, as if that had just been deleted.
+  loop
+    again := false;
+    for t in select b.name, b.tbl, c.confrelid::regclass as parent, c.confdeltype = 'c' or k.required as whole_row, k.*
+        from private.backed_up() b join pg_catalog.pg_constraint c on c.conrelid = b.tbl and c.contype = 'f'
+        cross join lateral (select bool_or(a.attnotnull) as required, string_agg(format('r.%I = p.%I', a.attname, f.attname), ' and ') as same,
+            string_agg(format('r.%I is not null', a.attname), ' and ') as filled, string_agg(format('%I = null', a.attname), ', ') as emptied
+          from unnest(c.conkey, c.confkey) u(a, f) join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.a
+          join pg_catalog.pg_attribute f on f.attrelid = c.confrelid and f.attnum = u.f) k loop
+      execute format(case when t.whole_row then 'delete from %1$s r' else 'update %1$s r set ' || t.emptied end
+        || ' where %2$s and not exists (select 1 from %3$s p where %4$s)', t.tbl, t.filled, t.parent, t.same);
+      get diagnostics rows = row_count;
+      if rows > 0 then again := true; name := case when t.whole_row then 'left out: ' else 'emptied: ' end || t.name; return next; end if;
+    end loop;
+    exit when not again;
+  end loop;
+  -- In a new project the numbers of the log start again at 1.
+  perform setval('public.activity_log_id_seq', greatest(nextval('public.activity_log_id_seq'), (select coalesce(max(id), 1) from public.activity_log)));
 end $$;
 
 create function private.put_back_from(p_taken_at timestamptz, p_person uuid default null) returns table (name text, rows bigint)

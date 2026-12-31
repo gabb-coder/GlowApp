@@ -239,3 +239,6 @@ $$;
 revoke execute on function private.places_taken(uuid), private.take_place(), private.fill_places(uuid), private.hold_events(), private.place_freed(), private.more_places(), private.back_in_line(),
   public.event_places(), public.give_place(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.event_places(), public.give_place(uuid, uuid) to authenticated;
+-- A table read by named columns gives nothing of a new one until it is named too.
+grant select (places) on public.events to authenticated;
+grant select (waiting_since, place_given_at) on public.event_signups to authenticated;

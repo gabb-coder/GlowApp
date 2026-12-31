@@ -122,8 +122,9 @@ function RosterForm({ service, services, everyone, away, back }) {
   const [, go] = useLocation()
   const team = everyone.filter((p) => p.parts.length)
   const isAway = (person) => away.includes(person)
-  // They have said they cannot come to this service, in whichever part.
-  const refused = (person) => service.team.some((p) => p.id === person && p.coming === false)
+  // They have said they cannot come to this service, in whichever part, or gave their place to someone else.
+  const has = (person) => service.team.find((p) => p.id === person)
+  const refused = (person) => service.team.some((p) => p.id === person && p.coming === false) || (!has(person) && service.team.some((p) => p.gave_up?.includes(person)))
   // The places of each part, in order: [{ place, who }].
   const placesIn = (s) => Object.fromEntries(PARTS.map((part) => {
     const places = s.team.filter((p) => p.part === part).map((p) => ({ place: p.place, who: p.id ?? NEEDED }))

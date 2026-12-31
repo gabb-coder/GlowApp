@@ -200,7 +200,7 @@ describe('Birthdays', () => {
       await inBoth('hannah', async (language) => {
         const cell = await phone('hannah', '/cell', small)
         await cell.locator('.near li').first().waitFor()
-        await see(cell, language === 'en' ? 'Birthdays coming up' : '快到的生日')
+        await see(cell, language === 'en' ? 'Birthdays coming up' : '即将到来的生日')
         await fits(cell, language)
         const page = await phone('hannah', '/settings', small)
         await press(page, language === 'en' ? 'My birthday' : '我的生日')
@@ -396,6 +396,8 @@ describe('Add to calendar', () => {
   })
 
   test('switched off, only developers have the button', async () => {
+    // Whatever the files before this one left.
+    await sql(`insert into meeting_replies (meeting_id, person_id, answer) values ($1, $2, 'coming') on conflict (meeting_id, person_id) do update set answer = 'coming'`, [meetings.Lantern, id('joel')])
     await switched(false, 'add_to_calendar')
     try {
       const page = await phone('joel', '/cell')

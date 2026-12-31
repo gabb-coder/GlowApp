@@ -235,6 +235,8 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 /* Worship */
 .alert { color: var(--coral-ink); font-weight: 600; }
 .sky.worship-sky { flex-direction: row; align-items: center; justify-content: space-between; min-height: calc(var(--top) + 176px); padding-top: calc(var(--top) + 24px); padding-bottom: 113px; }
+.worship-sky h1 { flex: none; }
+@media (max-width: 389px) { .worship-sky h1 { font-size: 26px; } .worship-sky .months { gap: 0; } }
 .months { display: flex; align-items: center; gap: 6px; margin-right: -4px; }
 .months strong { font-weight: 600; padding: 0 4px; }
 .chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }

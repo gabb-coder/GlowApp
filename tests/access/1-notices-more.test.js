@@ -102,6 +102,17 @@ describe('worship', () => {
       expect(body).not.toMatch(/joel|hannah|ivy/i)
     }
   })
+  test('nobody is told their part is taken once they have it again', async () => {
+    const service = await putService(sql, { roster: { keyboard: id('joel') } })
+    await answer('joel', service, false)
+    await ok(as('joel').rpc('ask_to_swap', { p_service: service.id, p_part: 'keyboard', p_person: id('ivy') }))
+    await ok(as('ivy').rpc('answer_swap', { p_service: service.id, p_part: 'keyboard', p_yes: true, p_place: 1 }))
+    await addPlace(sql, service, 'vocals', id('joel'), true)
+    expect(await stands('swap_taken')).toEqual(['joel']) // another part makes no difference
+    await ok(as('esther').rpc('save_roster', { p_service: service.id, p_changes: [{ part: 'keyboard', place: 1, was: id('ivy'), who: id('joel') }], p_send: false }))
+    expect(await stands('swap_taken')).toEqual([])
+    expect(await stands('serving_ask')).toEqual(['joel'])
+  })
   test('moved or cancelled: everyone in it, except whoever said they cannot come', async () => {
     const service = await putService(sql, { roster: { keyboard: id('joel') } })
     await addPlace(sql, service, 'keyboard', id('ivy'), false)
@@ -118,6 +129,8 @@ describe('worship', () => {
     await addPlace(sql, service, 'keyboard', id('hannah'), false)
     await sql('select private.remind_services()')
     expect(await stands('serving_tomorrow')).toEqual(['ivy', 'joel'])
+    // It says "tomorrow", so it is worth nothing after midnight.
+    expect((await sql(`select distinct until = (private.today() + 1)::timestamp at time zone 'Asia/Kuala_Lumpur' as midnight from private.notices where kind = 'serving_tomorrow'`))).toEqual([{ midnight: true }])
     expect((await facts('serving_tomorrow', 'joel')).answered).toBe(true)
     expect((await facts('serving_tomorrow', 'ivy')).answered).toBe(false)
   })

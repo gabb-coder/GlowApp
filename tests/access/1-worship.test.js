@@ -79,7 +79,8 @@ describe('reading', () => {
     expect(await place('rachel', service, 'drums')).toBeUndefined()
     expect(await place('rachel', service, 'guitar')).toMatchObject({ id: null, name: null, coming: null })
     // Only this much is given away about someone in another cell.
-    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'id', 'name', 'part', 'photo', 'place'])
+    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'gave_up', 'id', 'name', 'part', 'photo', 'place'])
+    expect((await one('rachel', service)).team.map((p) => p.gave_up).filter(Boolean)).toEqual([])
   })
   test('worship leaders and developers see drafts', async () => {
     for (const who of ['esther', 'mei', 'gabriel']) {

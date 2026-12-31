@@ -37,7 +37,9 @@ returns table (id uuid, starts_at timestamptz, rehearsal_at timestamptz, day dat
 language sql stable security definer set search_path = '' as $$
   select s.id, s.starts_at, s.rehearsal_at, s.day, s.sent_at is not null,
     (select coalesce(json_agg(json_build_object('part', r.part, 'place', r.place, 'id', p.id, 'name', p.name, 'avatar', p.avatar, 'photo', p.photo,
-        'coming', case when p.id is not null then r.coming end) order by r.part, r.place), '[]')
+        'coming', case when p.id is not null then r.coming end,
+        -- Who gave this place up, for whoever plans.
+        'gave_up', case when me.writes then (select json_agg(w.person_id) from private.worship_swaps w where w.service_id = s.id and w.part = r.part and w.place = r.place and w.gave_up) end) order by r.part, r.place), '[]')
       from public.worship_roster r left join public.profiles p on p.id = r.person_id and p.status = 'active'
         and (me.writes or p.id = auth.uid() or r.coming is distinct from false)
       where r.service_id = s.id),
@@ -209,3 +211,5 @@ $$;
 
 revoke execute on function public.answer_swap(uuid, public.worship_part, boolean, smallint) from public, anon, authenticated;
 grant execute on function public.answer_swap(uuid, public.worship_part, boolean, smallint) to authenticated;
+-- A table read by named columns gives nothing of a new one until it is named too.
+grant select (place) on public.worship_roster to authenticated;

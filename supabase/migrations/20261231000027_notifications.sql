@@ -73,11 +73,12 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- Never to whoever made the change, and only to people with a phone that wants it.
+-- Someone who is being removed, paused or moved at this very moment is passed over, not waited for: they may be waiting for this.
 create function private.notify(p_people uuid[], p_topic text, p_kind text, p_about uuid, p_key text, p_details jsonb, p_until timestamptz) returns void
 language sql security definer set search_path = '' as $$
   insert into private.notices (person_id, topic, kind, about, key, details, send_at, until)
-    select distinct who, p_topic, p_kind, p_about, p_key, p_details, private.waking(now()), p_until
-    from unnest(p_people) who
+    select who, p_topic, p_kind, p_about, p_key, p_details, private.waking(now()), p_until
+    from (select id as who from public.profiles where id = any (p_people) order by id for key share skip locked) p
     where who is distinct from auth.uid() and p_until > now() and private.may_be_told(who, p_topic)
       and exists (select 1 from private.phones where person_id = who)
   on conflict (person_id, key) do nothing
@@ -273,6 +274,8 @@ begin
   if not exists (select 1 from private.push_key) then return '{"key": null, "notices": []}'; end if;
   delete from private.notices n where n.until <= now() or (n.send_at <= now() and (n.tries >= 3 or not private.may_be_told(n.person_id, n.topic)
     or not private.notice_stands(n) or not exists (select 1 from private.phones where person_id = n.person_id)));
+  -- A second try, or what waited while the sender was away, does not come at night either.
+  update private.notices set send_at = private.waking(now()) where kind <> 'test' and send_at <= now() and private.waking(now()) > now();
   with due as (select id from private.notices where send_at <= now() and (taken_at is null or taken_at < now() - interval '5 minutes')
       order by send_at, id limit 40 for update skip locked),
     taken as (update private.notices n set taken_at = now(), tries = tries + 1 from due where n.id = due.id returning n.id)

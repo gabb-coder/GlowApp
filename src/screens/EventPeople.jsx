@@ -86,7 +86,7 @@ function Person({ event, person, first, reload, onClose }) {
   if (removing) {
     return (
       <Dialog title={t('removeSignUp', { name: person.name })} onClose={() => setRemoving(false)}>
-        <p>{t(person.paid_at || person.receipt ? 'removePaidSure' : 'removeSure', { name: person.name })}</p>
+        <p>{t(person.paid_at || person.receipt ? 'removePaidSure' : event.places_left === 0 ? 'removeFullSure' : 'removeSure', { name: person.name })}</p>
         <Problem>{remove.problem}</Problem>
         <button type="button" className="button coral" disabled={remove.busy} onClick={remove.run}>{t('removeFromEvent')}</button>
       </Dialog>

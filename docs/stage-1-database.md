@@ -92,6 +92,7 @@ None of the four gives out links to upload with later, because those skip the ru
 - A developer can remove members and leaders. Only the owner can remove a developer. Nobody can remove themselves or the owner.
 - It stops the same invite codes as pausing. With a new code they can join again, as someone new.
 - The log keeps their name, so the owner can see who was removed and by whom. That is one line, not one for each thing deleted.
+- Photos in event albums stay, because the app cannot tell who is in them. A camp leader deletes any that show the person.
 - A place they had on a roster is left empty. Notes and lists they wrote about others stay, without their name.
 
 **Photos**
@@ -100,7 +101,7 @@ None of the four gives out links to upload with later, because those skip the ru
 - Choosing a drawing takes your photo down, and the app then deletes the file.
 - A developer can take down someone else's, and the log keeps who did. Only the owner can take down a developer's, and nobody else the owner's.
 - A request on the prayer wall without a name never gives out the photo.
-- A photo opens with a link that lasts an hour, so someone who loses access may still see one already on their screen until then.
+- The app opens a photo with a link that lasts an hour, so someone who loses access may still see one already on their screen. Someone technical who may open a photo can make a link that lasts much longer, just as they could save the picture. It stops when the photo is changed or taken down.
 
 **Codes and sign-in**
 - Codes look like `LANTERN-7KQ4M2`. `LANTERN-27` from the mock-up is too easy to guess. Capitals, spaces and the dash do not matter when typing one.
@@ -118,7 +119,7 @@ None of the four gives out links to upload with later, because those skip the ru
 - A caller can ask how many rows the database expects to find, and that guess ignores the access rules. So it keeps no figures on any table people can reach. A new table needs `set statistics 0` on every column, and a test fails until it has it.
 
 **Nothing leaks from hidden columns**
-- Every row has hidden columns, such as `xmax`, that show which rows were saved together. That once made it possible to work out who asked for prayer without a name. People can now read only named columns. A new table needs `grant select (column, ...)`, never the whole table, and a test fails until it has it.
+- Every row has hidden columns, such as `xmax`, that show which rows were saved together. That once made it possible to work out who asked for prayer without a name. People can now read only named columns. A new table needs `grant select (column, ...)`, never the whole table, and a new column its own. A test fails until it has it.
 
 **Feature switches**
 - Everything new starts switched off for everyone but developers, so they can try it first.
@@ -216,8 +217,8 @@ None of the four gives out links to upload with later, because those skip the ru
 - Attendance trends give a cell's leaders, the youth pastor and developers totals for each week, without names.
 
 **Notifications**
-- People turn them on for each phone, and choose what to hear about. Signing out, being paused or removed, or a new password on another phone ends them.
-- Between 10 pm and 7:30 am everything waits until morning. The words never mention a payment or a person's name, because they can show on a locked phone. An announcement shows its title.
+- People turn them on for each phone, and choose what to hear about. Signing out, being removed, or a new password on another phone ends them. Being paused stops them until the person is let back in.
+- Between 10 pm and 7:30 am everything waits until morning. Something cancelled or changed at night that starts before 7:30 am sends nothing, so tell people yourself. The words never mention a payment or a person's name, because they can show on a locked phone. An announcement shows its title.
 - Whether each one still holds is checked again just before it is sent.
 - A small program at Supabase, `supabase/functions/push`, does the sending. Only the database can call it, with a secret kept in the vault. It makes its own signing key the first time.
 - Only the addresses of Apple, Google, Mozilla and Microsoft are taken, so the server cannot be sent anywhere else.
@@ -225,7 +226,8 @@ None of the four gives out links to upload with later, because those skip the ru
 **Backups**
 - The database copies itself every night and keeps 7 days. That includes accounts, so people can sign in again. It leaves out medical details, notifications and anything that soon runs out.
 - The owner can download a copy, after giving their password again. It is locked with a new password on the phone before it is saved. It holds only what the owner can read in the app, and each download is logged.
-- Putting something back adds only rows that are gone. It never changes what is there now.
+- Putting something back adds only rows that are gone. It never changes what is there now. What belonged to something that is still gone is left out, and the answer says how many.
+- Someone who has joined again since cannot be put back, because their email is in use.
 - Photos, receipts and chord sheets are in neither.
 
 To see the nightly copies, and put back everything that is missing, or only one person by the id they had:
@@ -236,7 +238,9 @@ select * from private.put_back_from('2026-12-31 19:20:00+00');
 select * from private.put_back_from('2026-12-31 19:20:00+00', 'the-person-id');
 ```
 
-To use a downloaded file, run `node scripts/open-backup.js <the file>`. Then run `select * from private.put_back('...')` with its "tables" part. Those people need a password link.
+To use a downloaded file, run `node scripts/open-backup.js <the file>`. Run the `.sql` file it writes with `psql "<the database address>" -f <the .sql file>`, or paste a small one into the SQL editor. Delete both files afterwards, because they are not locked.
+
+Those people need a password link. The owner makes their own as README.md says under "Forgotten passwords". In a new project every feature switch stays off until you turn it on again.
 
 ## What the app may ask the database to do
 
@@ -262,9 +266,9 @@ A camp leader or a developer: `event_people`, `create_event_link`, `check_paymen
 
 Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `use_my_photo`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. Also `news`, `my_reading_plans`, `save_camp_medical`, `set_photo_ok`, `event_places`, `my_notices`, `choose_notices`, `save_phone`, `test_notice`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`, `take_down_camp_photo`.
 
-Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`, `answer_photo_link`.
+Anyone signed in: `forget_phone`, for their own phone only, and `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`, `answer_photo_link`.
 
-Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`, and `forget_phone`, for whoever holds that phone's own address.
+Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`.
 
 Only the program that sends notifications: `keep_push_key`, `take_notices`, `settle_notices`.
 
@@ -286,17 +290,18 @@ Only the program that sends notifications: `keep_push_key`, `take_notices`, `set
 - **Someone who leads both a cell and the quizzes** could work out what each person in their cell picked, by changing a right answer and watching the scores. The log records each change.
 - **Whoever writes a quiz knows its answers**, and their own score still counts in their cell's average if they take it.
 - **Chord sheets that are taken out stay stored.** They have to be removed by hand in Supabase.
-- **A link to a chord sheet works for an hour**, for anyone who is given it.
+- **A link to a chord sheet works for an hour**, for anyone who is given it. Someone technical in the worship team can make one that lasts longer.
 - **A parent's phone cannot be corrected once the account is open.** A camp leader can copy the message and send it another way.
 - **A camp leader could answer an event link themselves**, for the same reason as a parent link. The log records who made each link.
 - **Sign-ups and receipts from past events stay stored** until someone removes them by hand in Supabase.
-- **A link to a receipt works for an hour**, for anyone who is given it.
+- **A link to a receipt works for an hour**, for anyone who is given it. Someone technical who may open it can make one that lasts longer.
 - **People do not see their own attendance or notes in the app.** The privacy notice says they can ask. A developer reads them out from Supabase.
 - **Attendance, visitors' names and notes stay stored** until someone removes them. A developer can remove a note in the app while the person is on the follow-up list. Removing the person deletes theirs. Otherwise, and for everything else, it is by hand in Supabase.
 - **A note is hidden once the person comes back**, but it stays stored and shows again if they miss a few more weeks.
 - **Nobody checks a request before it goes up.** A leader or developer can take it down afterwards. Only a developer can take down one from someone in no cell.
 - **In a small cell, people may guess** who asked without a name, or who prayed.
 - **Requests stay stored** after they leave the wall, until whoever asked takes them down or someone removes them by hand in Supabase.
+- **A developer may notice a missing number in the log** and guess that there is a note about them. A change that failed leaves the same gap.
 - **An album stays until a camp leader deletes the photos**, and nobody can stop a screenshot.
 - **The app cannot tell who is in a photo.** Camp leaders check the list of who to leave out by eye.
 - **A printed emergency list is outside the app's control.**

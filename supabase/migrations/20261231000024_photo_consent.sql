@@ -179,3 +179,5 @@ revoke execute on function private.can_use_album(), private.forget_photo_ok(), p
   public.read_event_link(text), public.answer_event_link(text, boolean, text, text, boolean) from public, anon, authenticated;
 grant execute on function private.can_use_album(), public.set_photo_ok(uuid, boolean), public.take_back_photo_ok(uuid, uuid), public.create_photo_link(uuid, uuid) to authenticated;
 grant execute on function public.answer_photo_link(text, boolean), public.read_event_link(text), public.answer_event_link(text, boolean, text, text, boolean) to anon, authenticated;
+-- A table read by named columns gives nothing of a new one until it is named too.
+grant select (photo_ok) on public.event_signups to authenticated;

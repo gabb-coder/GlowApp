@@ -1,4 +1,8 @@
 // Backups: only the owner downloads one, what is private stays out, and what was lost comes back.
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { lock, unlock } from '../../src/lib/backup.js'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
@@ -15,6 +19,19 @@ beforeAll(async () => {
 })
 const counts = async () => Object.fromEntries((await sql(`select name, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from %s', tbl), false, true, '')))[1]::text::int n from private.backed_up()`)).map((r) => [r.name, r.n]))
 afterAll(() => sql('delete from private.backups'))
+const LAST = '(select max(taken_at) from private.backups)'
+// Rows that point to something that is not there, in any table a backup holds.
+const orphans = async () => {
+  const found = []
+  for (const { child, parent, same, filled } of await sql(`select c.conrelid::regclass::text child, c.confrelid::regclass::text parent, k.same, k.filled
+    from private.backed_up() b join pg_constraint c on c.conrelid = b.tbl and c.contype = 'f'
+    cross join lateral (select string_agg(format('r.%I = p.%I', a.attname, f.attname), ' and ') same, string_agg(format('r.%I is not null', a.attname), ' and ') filled
+      from unnest(c.conkey, c.confkey) u(a, f) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.a join pg_attribute f on f.attrelid = c.confrelid and f.attnum = u.f) k`)) {
+    const [{ n }] = await sql(`select count(*)::int n from ${child} r where ${filled} and not exists (select 1 from ${parent} p where ${same})`)
+    if (n) found.push(`${child} -> ${parent}: ${n}`)
+  }
+  return found
+}
 
 describe('downloading', () => {
   test('only the owner: not another developer, a leader, a member or anyone else', async () => {
@@ -99,6 +116,64 @@ describe('the nightly copy', () => {
     await sql('select * from private.put_back_from((select max(taken_at) from private.backups), $1)', [id('ivy')])
     expect((await sql('select name from profiles where id = any ($1)', [[id('ivy'), id('olive')]])).map((p) => p.name)).toEqual(['ivy'])
     await sql('select * from private.put_back_from((select max(taken_at) from private.backups))')
+  })
+  test('one person comes back with the prayers others said for them', async () => {
+    const [{ id: request }] = await sql(`select id from prayer_requests where person_id = $1 limit 1`, [id('ivy')]).then((r) => r.length ? r
+      : sql(`insert into prayer_requests (person_id, cell_id, body) values ($1, $2, 'For my exams') returning id`, [id('ivy'), world.cells.Cedar]))
+    for (const who of ['joel', 'olive']) await sql('insert into prayers (request_id, person_id) values ($1, $2) on conflict do nothing', [request, id(who)])
+    const count = async () => (await sql('select count(*)::int n from prayers where request_id = $1', [request]))[0].n
+    const before = await count()
+    expect(before).toBeGreaterThanOrEqual(2)
+    await sql('select private.take_backup()')
+    await sql('delete from auth.users where id = $1', [id('ivy')])
+    expect(await count()).toBe(0)
+    await sql(`select * from private.put_back_from(${LAST}, $1)`, [id('ivy')])
+    expect(await count()).toBe(before)
+  })
+  test('what hung on something that is still gone is left out, and it says so', async () => {
+    await sql(`insert into quiz_answers (person_id, question_id, picked) select $1, id, 1 from quiz_questions limit 1 on conflict do nothing`, [id('ivy')])
+    await sql('select private.take_backup()')
+    await sql('delete from auth.users where id = $1', [id('ivy')])
+    await sql('delete from quizzes')
+    await sql('delete from events')
+    const back = await sql(`select * from private.put_back_from(${LAST}, $1)`, [id('ivy')])
+    expect(back.map((r) => r.name)).toContain('left out: public.quiz_answers')
+    expect(await sql('select name from profiles where id = $1', [id('ivy')])).toEqual([{ name: 'ivy' }])
+    expect(await orphans()).toEqual([])
+    await sql(`select * from private.put_back_from(${LAST})`)
+    expect(await orphans()).toEqual([])
+  })
+  test('someone who has joined again since is not put back beside themselves', async () => {
+    const [{ email }] = await sql('select email from auth.users where id = $1', [id('ivy')])
+    await sql('delete from auth.users where id = $1', [id('ivy')])
+    const again = '00000000-0000-4000-8000-00000000a9a1'
+    await sql(`insert into auth.users (id, instance_id, aud, role, email) values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2)`, [again, email])
+    const old = () => sql('select name from profiles where id = $1', [id('ivy')])
+    try {
+      await expect(sql(`select * from private.put_back_from(${LAST}, $1)`, [id('ivy')])).rejects.toThrow('Nothing put back')
+      expect(await old()).toEqual([])
+      await sql(`select * from private.put_back_from(${LAST})`)
+      expect(await old()).toEqual([])
+      expect(await orphans()).toEqual([])
+    } finally { await sql('delete from auth.users where id = $1', [again]) }
+    await sql(`select * from private.put_back_from(${LAST})`)
+    expect(await old()).toEqual([{ name: 'ivy' }])
+  })
+  test('a downloaded file in a new project: what the script writes runs as it is, and links can be made after it', async () => {
+    await sql(`update profiles set name = 'olive o''hara' where id = $1`, [id('olive')])
+    const folder = mkdtempSync(join(tmpdir(), 'backup-'))
+    try {
+      const file = join(folder, 'copy.backup')
+      writeFileSync(file, await lock(JSON.stringify(await download()), 'a long password 1', 1000))
+      expect(spawnSync('node', ['scripts/open-backup.js', file], { input: 'a long password 1\n', encoding: 'utf8' })).toMatchObject({ status: 0 })
+      await sql('delete from auth.users where id = $1', [id('olive')])
+      // A new project starts numbering its log at 1.
+      await sql(`begin; set local session_replication_role = replica; delete from activity_log; select setval('activity_log_id_seq', 1, false); commit`)
+      await sql(readFileSync(`${file}.sql`, 'utf8'))
+    } finally { rmSync(folder, { recursive: true }) }
+    expect(await sql('select name from profiles where id = $1', [id('olive')])).toEqual([{ name: "olive o'hara" }])
+    expect(await ok(as('gabriel').rpc('create_password_link', { p_person: id('olive') }))).toMatch(/^[0-9a-f]{64}$/)
+    await sql(`update profiles set name = 'olive' where id = $1`, [id('olive')])
   })
   test('a downloaded file can be put back too, and those people choose a new password with a link', async () => {
     const { tables } = await download()

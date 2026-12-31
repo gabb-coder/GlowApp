@@ -2,7 +2,7 @@ import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { dateRange } from '../lib/dates.js'
-import { gotPlace, nth, over, signUp, steps, toCheck, useEvents } from '../lib/events.js'
+import { begun, gotPlace, nth, over, signUp, steps, toCheck, useEvents } from '../lib/events.js'
 import { Icon, Loading, LoadFailed, Tent } from '../ui.jsx'
 import { signUpHint } from './Event.jsx'
 import { FormPage } from './FormPage.jsx'
@@ -16,7 +16,7 @@ function standing(event, t, language) {
   if (state === 'cancelled') return t('cancelled')
   if (state === 'draft') return t('eventDraft')
   if (!event.mine) return state === 'none' ? '' : state === 'closed' ? t('signUpClosed') : event.places_left > 0 ? t('placesLeft', { n: event.places_left, total: event.places }) : t(event.places ? 'fullJoin' : 'signUpOpen')
-  if (event.mine.waiting_since) return t(event.in_line ? 'inLine' : 'onWaitingList', { nth: nth(event.in_line, language) })
+  if (event.mine.waiting_since) return begun(event) ? t('noPlaceFree') : t(event.in_line ? 'inLine' : 'onWaitingList', { nth: nth(event.in_line, language) })
   const list = steps(event)
   const done = list.filter((s) => s.done).length
   return done === list.length ? t('placeConfirmed') : gotPlace(event) ? t('gotPlace') : t('stepsDone', { n: done, total: list.length })

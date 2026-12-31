@@ -94,7 +94,7 @@ create trigger tell_place after update of place_given_at on public.event_signups
 create function private.remind_services() returns void
 language sql security definer set search_path = '' as $$
   select private.notify(array(select person_id from public.worship_roster r where r.service_id = s.id and person_id is not null and coming is distinct from false),
-    'worship', 'serving_tomorrow', s.id, 'serving_tomorrow ' || s.id || s.starts_at, jsonb_build_object('at', s.starts_at), s.starts_at)
+    'worship', 'serving_tomorrow', s.id, 'serving_tomorrow ' || s.id || s.starts_at, jsonb_build_object('at', s.starts_at), (private.today() + 1)::timestamp at time zone 'Asia/Kuala_Lumpur')
   from public.worship_services s where s.sent_at is not null and s.cancelled_at is null and s.day = private.today() + 1
 $$;
 select cron.schedule('remind who serves tomorrow', '1 10 * * *', 'select private.remind_services()');
@@ -104,10 +104,10 @@ create or replace function private.remind_cells_and_events() returns void
 language sql security definer set search_path = '' as $$
   select private.notify(array(select p from unnest(private.people_in(m.cell_id)) p
       where not exists (select 1 from public.meeting_replies r where r.meeting_id = m.id and r.person_id = p and r.answer = 'not_this_week')),
-    'cell', 'meeting_tomorrow', m.id, 'meeting_tomorrow ' || m.id || m.starts_at, jsonb_build_object('at', m.starts_at), m.starts_at)
+    'cell', 'meeting_tomorrow', m.id, 'meeting_tomorrow ' || m.id || m.starts_at, jsonb_build_object('at', m.starts_at), (private.today() + 1)::timestamp at time zone 'Asia/Kuala_Lumpur')
   from public.cell_meetings m where m.cancelled_at is null and (m.starts_at at time zone 'Asia/Kuala_Lumpur')::date = private.today() + 1;
   select private.notify(array(select s.person_id from public.event_signups s where s.event_id = e.id and s.waiting_since is null and private.event_parent(s) in ('none', 'approved')),
-    'events', 'event_tomorrow', e.id, 'event_tomorrow ' || e.id || e.starts_at, jsonb_build_object('at', e.starts_at), e.starts_at)
+    'events', 'event_tomorrow', e.id, 'event_tomorrow ' || e.id || e.starts_at, jsonb_build_object('at', e.starts_at), (private.today() + 1)::timestamp at time zone 'Asia/Kuala_Lumpur')
   from public.events e where e.opened_at is not null and e.cancelled_at is null and (e.starts_at at time zone 'Asia/Kuala_Lumpur')::date = private.today() + 1;
 $$;
 
@@ -137,6 +137,8 @@ language sql stable security definer set search_path = '' as $$
       where w.service_id = n.about and w.person_id = n.person_id and not w.refused and r.coming = false and s.sent_at is not null and s.cancelled_at is null)
     when n.kind in ('swap_taken', 'service_cancelled') then exists (select 1 from public.worship_services
       where id = n.about and (cancelled_at is not null) = (n.kind = 'service_cancelled'))
+      -- Not if the same part is theirs again.
+      and not exists (select 1 from public.worship_roster r where r.service_id = n.about and r.person_id = n.person_id and n.key = 'swap_taken ' || r.service_id || r.part)
     when n.topic = 'worship' then exists (select 1 from public.worship_roster r join public.worship_services s on s.id = r.service_id
       where s.id = n.about and r.person_id = n.person_id and s.sent_at is not null and s.cancelled_at is null
         and (n.kind not in ('serving_tomorrow', 'service_moved') or s.starts_at = (n.details ->> 'at')::timestamptz)

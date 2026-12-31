@@ -1,6 +1,7 @@
 // Phone notifications: who is told, what gets out, and that only the sending program can fetch them.
 import { createECDH, randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import pg from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { as, expectRefused, id, ok, sql, world } from './world.js'
 import { send } from '../../supabase/functions/push/send.js'
@@ -113,6 +114,17 @@ describe('who is told', () => {
     expect(await names()).toEqual(['gabriel', 'joel', 'rachel'])
     await sql('delete from cell_meetings where id = $1', [m])
   })
+  test('someone being removed or paused at that very moment is passed over, and everyone else still hears', async () => {
+    const m = await meeting()
+    const other = new pg.Client({ connectionString: world.db })
+    await other.connect()
+    try {
+      await other.query('begin')
+      await other.query('select 1 from profiles where id = $1 for update', [id('hannah')])
+      expect(await Promise.race([cancel('rachel', m).then(() => 'done'), new Promise((r) => setTimeout(() => r('still waiting'), 3000))])).toBe('done')
+    } finally { await other.query('rollback'); await other.end() }
+    expect(await names()).toEqual(['gabriel', 'joel'])
+  })
   test('nothing that fails here stops the change itself', async () => {
     const m = await meeting()
     await sql('alter table private.notices rename to notices_away')
@@ -184,6 +196,18 @@ describe('sending', () => {
     }
     expect(tries).toBe(3)
     expect(await waiting()).toEqual([])
+  })
+  test('a second try that would come at night waits for the morning too, but a test does not', async () => {
+    const [{ f: waking }] = await sql(`select pg_get_functiondef('private.waking'::regproc) f`)
+    await cancel('rachel', await meeting())
+    await ok(as('joel').rpc('test_notice'))
+    await sql(`update private.notices set send_at = now() - interval '6 minutes', taken_at = now() - interval '6 minutes', tries = 1`)
+    await sql(`create or replace function private.waking(p_at timestamptz) returns timestamptz language sql stable set search_path = '' as $$ select p_at + interval '9 hours' $$`)
+    try {
+      expect((await call('take_notices', { p_door: door })).notices.map((n) => n.kind)).toEqual(['test'])
+    } finally { await sql(waking) }
+    expect(await sql(`select 1 from private.notices where kind <> 'test' and send_at <= now() + interval '8 hours'`)).toEqual([])
+    expect(await sql(`select 1 from private.notices where kind <> 'test'`)).toHaveLength(3)
   })
   test('what no longer holds is not sent', async () => {
     const none = async () => { let n = 0; await send(call, door, async () => { n++; return new Response(null, { status: 201 }) }); return n }

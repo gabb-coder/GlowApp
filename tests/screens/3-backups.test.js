@@ -33,7 +33,7 @@ test('the owner makes, saves and can open the file', async () => {
   expect(text).not.toContain('joel')
   expect(JSON.parse(await unlock(text, 'a long password 1')).tables['public.profiles'].map((p) => p.name)).toContain('joel')
   await press(page, 'Close')
-  await see(page, 'You last downloaded one')
+  await see(page, 'Last download: ')
 })
 
 test('another developer does not see it', async () => {

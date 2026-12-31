@@ -167,7 +167,7 @@ function Form({ event, reload, onClose }) {
     // Refused because the event has changed, so the page is loaded again.
     <Dialog title={t(leaving ? 'takeBack' : joining)} onClose={() => { onClose(); if (save.problem || leave.problem) reload() }}>
       {leaving ? <>
-        <p>{t(signUp(event) === 'open' ? 'takeBackSure' : 'takeBackClosed')}</p>
+        <p>{t(signUp(event) !== 'open' ? 'takeBackClosed' : event.places_left === 0 ? 'takeBackFull' : 'takeBackSure')}</p>
         <Problem>{leave.problem}</Problem>
         <button type="button" className="button coral" disabled={leave.busy} onClick={leave.run}>{t('takeBack')}</button>
       </> : (
