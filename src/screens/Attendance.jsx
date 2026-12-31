@@ -35,7 +35,7 @@ export default function Attendance({ id }) {
   const closed = data && (data.meeting.cancelled_at || inputDate(data.meeting.starts_at) > inputDate(Date.now()) || !(me.isDeveloper || me.leads.includes(cell)))
   if (data === null || closed) return <Redirect to={back} replace />
   return (
-    <FormPage title={t('whosHere')} sub={data && meetingTitle(data.meeting, t, language)} back={back}>
+    <FormPage title={t('whosHere')} sub={data && meetingTitle(data.meeting, t, language)} back={back} roomy>
       <main className="sheet faces-sheet">
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <Faces {...data} reload={reload} back={back} />}
       </main>

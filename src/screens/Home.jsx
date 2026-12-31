@@ -21,8 +21,20 @@ import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 export default function Home() {
   const { t, language, me } = useApp()
   const showCell = me.on('cell_groups')
+  const first = <>
+    {me.on('announcements') && <NewsCards />}
+    {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
+    {me.on('notifications') && <NoticesOffer />}
+    <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
+  </>
+  const last = me.isDeveloper && (
+    <Link href="/console" className="tile">
+      <span className="day" style={{ width: 46, height: 46, background: '#fff', color: 'var(--violet-ink)' }}><Icon name="people" size={24} /></span>
+      <span><strong>{t('console')}</strong><span>{t('consoleHint')}</span></span>
+    </Link>
+  )
   return (
-    <Screen scene="home">
+    <Screen scene="home" roomy>
       <header className="sky greeting">
         <div className="who">
           <Face person={me} size={52} />
@@ -31,26 +43,17 @@ export default function Home() {
         <Link href="/settings" className="round" aria-label={t('settings')}><Icon name="gear" size={24} /></Link>
       </header>
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
-      <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
-        {me.on('announcements') && <NewsCards />}
-        {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
-        {me.on('notifications') && <NoticesOffer />}
-        <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
-        {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
-          {showCell && <Week />}
-          <Tiles />
-        </>}
-        {me.isDeveloper && (
-          <Link href="/console" className="tile">
-            <span className="day" style={{ width: 46, height: 46, background: '#fff', color: 'var(--violet-ink)' }}><Icon name="people" size={24} /></span>
-            <span><strong>{t('console')}</strong><span>{t('consoleHint')}</span></span>
-          </Link>
-        )}
+      <main className="sheet over-nav halves" style={{ paddingTop: 22, gap: 13 }}>
+        {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} first={first} last={last} />
+          : <Halves first={<>{first}{showCell && <Week />}</>} last={<><Tiles />{last}</>} />}
       </main>
       <Nav />
     </Screen>
   )
 }
+
+// One under the other on a phone, side by side where there is room.
+const Halves = ({ first, last }) => <><div className="half">{first}</div><div className="half">{last}</div></>
 
 function TodaysVerse() {
   const { t, language } = useApp()
@@ -68,18 +71,14 @@ function TodaysVerse() {
 }
 
 // In a week you serve, the service comes first and cell steps back to a tile beside the quiz, as in the design.
-function WeekWithWorship({ showCell }) {
+function WeekWithWorship({ showCell, first, last }) {
   const { me } = useApp()
   const worship = useWorship(me)
   const week = thisWeek(worship.data, me)
   const serving = week?.team.some((p) => p.id === me.id)
-  if (!worship.data && !worship.error) return <Loading />
-  return <>
-    <WorshipNow worship={worship} />
-    {showCell && !serving && <Week />}
-    <Tiles>{showCell && serving && <CellTile />}</Tiles>
-    <WorshipLater data={worship.data} />
-  </>
+  const ready = worship.data || worship.error
+  return <Halves first={<>{first}{ready ? <><WorshipNow worship={worship} />{showCell && !serving && <Week />}</> : <Loading />}</>}
+    last={<>{ready && <><Tiles>{showCell && serving && <CellTile />}</Tiles><WorshipLater data={worship.data} /></>}{last}</>} />
 }
 
 function CellTile() {

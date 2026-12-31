@@ -35,12 +35,12 @@ export default function Events() {
         <span className={me.leadsCamp && toCheck(e) ? 'alert small' : 'muted small'}>{me.leadsCamp && e.opened_at && e.signup_until ? signUpHint(e, t) : standing(e, t, language) || t('justCome')}</span></span><Icon name="next" /></Link>
   )
   return (
-    <FormPage title={t('events_and_camp')} back="/">
+    <FormPage title={t('events_and_camp')} back="/" roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
-          {coming.length ? <div className="rows">{coming.map(line)}</div> : <section className="card"><strong>{t('noEvents')}</strong><span className="muted">{t('noEventsHint')}</span></section>}
+          {coming.length ? <div className="rows many">{coming.map(line)}</div> : <section className="card"><strong>{t('noEvents')}</strong><span className="muted">{t('noEventsHint')}</span></section>}
           {me.leadsCamp && <Link href="/events/new" className="button"><Icon name="plus" weight={2.3} />{t('planEvent')}</Link>}
-          {rest.length > 0 && <section className="rows" style={{ marginTop: 8 }} aria-labelledby="earlier"><h2 id="earlier">{t('earlierEvents')}</h2>{rest.map(line)}</section>}
+          {rest.length > 0 && <section className="rows many" style={{ marginTop: 8 }} aria-labelledby="earlier"><h2 id="earlier">{t('earlierEvents')}</h2>{rest.map(line)}</section>}
         </>}
       </main>
     </FormPage>

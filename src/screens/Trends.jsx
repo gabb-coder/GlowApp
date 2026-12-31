@@ -20,7 +20,7 @@ export default function Trends() {
   const named = (c) => t('cellName', { name: ourName(c, language) })
   const back = params.has('follow-up') ? '/follow-up' : cell && (me.isDeveloper || me.leads.includes(cell.cell_id)) ? `/cell?cell=${cell.cell_id}` : '/cell'
   return (
-    <FormPage title={t('attendance_trends')} sub={data?.length === 1 ? named(cell) : undefined} back={back}>
+    <FormPage title={t('attendance_trends')} sub={data?.length === 1 ? named(cell) : undefined} back={back} roomy>
       <main className="sheet follow-up">
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : !data.length ? <Empty /> : <>
           {data.length > 1 && (
@@ -31,7 +31,7 @@ export default function Trends() {
               </select>
             </label>
           )}
-          {cell ? <OneCell key={cell.cell_id} cell={cell} /> : <AllCells cells={data} named={named} show={show} />}
+          <div className="pairs">{cell ? <OneCell key={cell.cell_id} cell={cell} /> : <AllCells cells={data} named={named} show={show} />}</div>
           <p className="muted small">{t('trendsHint')}</p>
         </>}
       </main>

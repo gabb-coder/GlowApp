@@ -1,6 +1,6 @@
 # Glow Gen
 
-The Glow Gen youth app. A phone-first web app in English and Simplified Chinese that people add to their home screen.
+The Glow Gen youth app. A web app in English and Simplified Chinese that people add to their home screen. It is drawn for phones first, and fits tablets, computers and TVs too.
 Stage 1 has joining and sign-in, parent approval for under-18s, the cell page, and the developer console.
 Today's verse came next: a verse for every date in both languages, and a lantern for each day it is read.
 Then the quiz: ten questions on a chapter, written in the app by quiz leaders, with each cell's average.

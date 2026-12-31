@@ -40,14 +40,14 @@ export default function Sermons() {
   const { t, language, me } = useApp()
   const { data, error, reload } = useSermons(me)
   return (
-    <FormPage title={t('sermon_notes')} back="/">
+    <FormPage title={t('sermon_notes')} back="/" roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {error && <LoadFailed again={reload} />}
           {data.left.map((id) => <Leftover key={id} person={me.id} sermon={id} onGone={reload} />)}
           {!data.sermons.length && <section className="card"><strong>{t('sermonNone')}</strong><span className="muted">{t('sermonNoneHint')}</span></section>}
           {me.writesSermons && <Link href="/sermons/new" className="button"><Icon name="plus" weight={2.3} />{t('sermonNew')}</Link>}
-          <div className="rows">
+          <div className="rows many">
             {data.sermons.map((s) => (
               <Link key={s.id} href={`/sermons/${s.id}`} className="line draft sermon-line"><span className="bulb sun"><Notebook size={34} /></span>
                 <span><strong>{inLang(s, 'title', language)}</strong><span className="muted small">{[dayMonthShort(s.day, language), s.speaker, s.passage].filter(Boolean).join(comma(language))}</span>

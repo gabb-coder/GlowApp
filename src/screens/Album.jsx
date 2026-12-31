@@ -63,7 +63,7 @@ export default function Album({ id }) {
   const error = rest.error ?? album.error
   const grid = (list) => list.map((p, i) => <Tile key={p.id} photo={p} label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} list={album.data} onFail={setBroken} onOpen={() => setOpen(p.id)} />)
   return (
-    <FormPage title={t('photosTitle')} sub={event && eventName(event, language)} back={`/events/${id}`}>
+    <FormPage title={t('photosTitle')} sub={event && eventName(event, language)} back={`/events/${id}`} roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!event || !album.data ? error ? <LoadFailed again={() => { rest.reload(); album.reload() }} /> : <Loading /> : <>
           {(error || broken === album.data) && <LoadFailed again={() => { rest.reload(); album.reload() }} />}

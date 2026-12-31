@@ -45,14 +45,14 @@ export default function EventPeople({ id }) {
   const error = rest.error ?? people.error
   const reload = () => Promise.all([rest.reload(), people.reload(), medical.reload()])
   return (
-    <FormPage title={t('signUps')} sub={event && eventName(event, language)} back={`/events/${id}`}>
+    <FormPage title={t('signUps')} sub={event && eventName(event, language)} back={`/events/${id}`} roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!event || !people.data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {!people.data.length && <section className="card"><strong>{t('nobodySignedUp')}</strong></section>}
           {event.places_left !== undefined && <p className="muted">{event.places_left ? t('placesLeft', { n: event.places_left, total: event.places }) : t('fullOf', { total: event.places })}</p>}
           {medical.error && <LoadFailed again={medical.reload} />}
           {GROUPS.map((key) => [key, people.data.filter((p) => group(p, event) === key)]).filter(([, list]) => list.length).map(([key, list]) => (
-            <section key={key} className="rows" aria-labelledby={key}>
+            <section key={key} className="rows many" aria-labelledby={key}>
               <div className="heading"><h2 id={key}>{t(`group_${key}`)}</h2><strong>{list.length}</strong></div>
               {list.map((p) => (
                 <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p.id)}><Face person={p} size={42} />

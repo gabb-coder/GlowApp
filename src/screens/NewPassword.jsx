@@ -39,9 +39,9 @@ export default function NewPassword() {
 
   return (
     <Screen scene="join">
-      <header className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24 }}>
+      <header className="sky low lower">
         <div className="corner"><Languages /></div>
-        <h1 style={{ maxWidth: 170 }}>{t('newPasswordTitle')}</h1>
+        <h1 className="beside">{t('newPasswordTitle')}</h1>
       </header>
       {dead || (!person && link.data === null) ? (
         <main className="sheet" style={{ paddingTop: 26 }}>

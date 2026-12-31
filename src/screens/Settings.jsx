@@ -165,7 +165,9 @@ function PlacePhoto({ photo, save, busy }) {
         onPointerDown={(e) => { if (e.isPrimary) { e.currentTarget.setPointerCapture(e.pointerId); from.current = [e.clientX, e.clientY] } }}
         onPointerMove={(e) => {
           if (!e.isPrimary || !e.buttons) return
-          move(e.clientX - from.current[0], e.clientY - from.current[1])
+          // Everything is drawn larger on a big screen, but the pointer is still measured in the screen's own size.
+          const larger = e.currentTarget.currentCSSZoom ?? 1
+          move((e.clientX - from.current[0]) / larger, (e.clientY - from.current[1]) / larger)
           from.current = [e.clientX, e.clientY]
         }}>
         <img src={photo.src} alt="" draggable={false} style={{ width: w * scale, height: h * scale, left: CIRCLE / 2 - at.x * scale, top: CIRCLE / 2 - at.y * scale }} />

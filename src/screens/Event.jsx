@@ -23,28 +23,32 @@ export default function Event({ id }) {
   const state = event && signUp(event)
   const close = () => setOpen('')
   return (
-    <Screen scene={!event || event.is_camp ? 'camp' : 'home'}>
+    <Screen scene={!event || event.is_camp ? 'camp' : 'home'} roomy>
       <header className={`sky event-sky ${event && !event.is_camp ? 'town' : ''}`}>
         <Link href={back} className="round" aria-label={t('back')}><Icon name="back" size={22} weight={2.1} /></Link>
         {event && <div><h1>{ourName({ name: event.title, name_zh: event.title_zh }, language)}</h1>
           <p>{dateRange(event.starts_at, event.ends_at, language)}{language === 'en' ? ', ' : '，'}{inLang(event, 'venue', language)}</p></div>}
       </header>
-      <main className="sheet event-sheet">
+      <main className="sheet event-sheet halves">
         {!event ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
-          {state === 'cancelled' && <p className="note">{t(event.mine && event.fee_sen ? 'eventCancelledPaid' : 'eventCancelled')}</p>}
-          {state === 'draft' && <p className="muted">{t('eventDraft')}</p>}
-          {state === 'none' && <section className="card"><strong>{t('justCome')}</strong></section>}
-          {state === 'closed' && !event.mine && <section className="card"><strong>{t('signUpClosed')}</strong><span className="muted">{t('signUpClosedOn', { date: shortDate(event.signup_until, language) })}</span></section>}
-          {(event.mine ? state !== 'cancelled' : state === 'open' || (state === 'draft' && event.signup_until)) && (event.mine?.waiting_since ? <InLine event={event} /> : <SignUp event={event} open={setOpen} />)}
-          {hasPlace(event.mine) && state !== 'cancelled' && <MedicalRow event={event} />}
-          <AlbumRow event={event} />
-          {hasPlace(event.mine) && state !== 'cancelled' && <PhotosOfYou event={event} reload={reload} />}
-          <Quiet event={event} open={setOpen} />
-          <Details event={event} />
-          {event.opened_at && state !== 'cancelled' && !over(event) && <AddToCalendar items={[{ uid: `event-${event.id}`, title: ourName({ name: event.title, name_zh: event.title_zh }, language),
-            start: event.starts_at, end: event.ends_at, place: inLang(event, 'venue', language) }]} />}
-          {event.mine && state !== 'cancelled' && !begun(event) && <button type="button" className="link" onClick={() => setOpen('form')}>{t('changeForm')}</button>}
-          {me.leadsCamp && <ForLeaders event={event} state={state} reload={reload} />}
+          <div className="half">
+            {state === 'cancelled' && <p className="note">{t(event.mine && event.fee_sen ? 'eventCancelledPaid' : 'eventCancelled')}</p>}
+            {state === 'draft' && <p className="muted">{t('eventDraft')}</p>}
+            {state === 'none' && <section className="card"><strong>{t('justCome')}</strong></section>}
+            {state === 'closed' && !event.mine && <section className="card"><strong>{t('signUpClosed')}</strong><span className="muted">{t('signUpClosedOn', { date: shortDate(event.signup_until, language) })}</span></section>}
+            {(event.mine ? state !== 'cancelled' : state === 'open' || (state === 'draft' && event.signup_until)) && (event.mine?.waiting_since ? <InLine event={event} /> : <SignUp event={event} open={setOpen} />)}
+            {hasPlace(event.mine) && state !== 'cancelled' && <MedicalRow event={event} />}
+            <AlbumRow event={event} />
+            {hasPlace(event.mine) && state !== 'cancelled' && <PhotosOfYou event={event} reload={reload} />}
+            <Quiet event={event} open={setOpen} />
+          </div>
+          <div className="half">
+            <Details event={event} />
+            {event.opened_at && state !== 'cancelled' && !over(event) && <AddToCalendar items={[{ uid: `event-${event.id}`, title: ourName({ name: event.title, name_zh: event.title_zh }, language),
+              start: event.starts_at, end: event.ends_at, place: inLang(event, 'venue', language) }]} />}
+            {event.mine && state !== 'cancelled' && !begun(event) && <button type="button" className="link" onClick={() => setOpen('form')}>{t('changeForm')}</button>}
+            {me.leadsCamp && <ForLeaders event={event} state={state} reload={reload} />}
+          </div>
           {open === 'form' && <Form event={event} reload={reload} onClose={close} />}
           {open === 'pay' && <Pay event={event} reload={reload} onClose={close} />}
           {open === 'bring' && <Dialog title={t('whatToBring')} onClose={close}><Bring event={event} /></Dialog>}

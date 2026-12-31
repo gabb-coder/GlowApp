@@ -1,18 +1,32 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
 import { usePhoto } from './lib/photos.js'
 import sceneJoin from './art/scene-join.svg'
+import wideJoin from './art/wide-join.svg'
 import sceneHome from './art/scene-home.svg'
+import wideHome from './art/wide-home.svg'
 import sceneCell from './art/scene-cell.svg'
+import wideCell from './art/wide-cell.svg'
 import sceneForm from './art/scene-form.svg'
+import wideForm from './art/wide-form.svg'
 import sceneVerse from './art/scene-verse.svg'
+import wideVerse from './art/wide-verse.svg'
 import sceneQuiz from './art/scene-quiz.svg'
+import wideQuiz from './art/wide-quiz.svg'
 import sceneResults from './art/scene-results.svg'
+import wideResults from './art/wide-results.svg'
 import sceneWorship from './art/scene-worship.svg'
+import wideWorship from './art/wide-worship.svg'
 import sceneCamp from './art/scene-camp.svg'
+import wideCamp from './art/wide-camp.svg'
+import sceneConsole from './art/scene-console.svg'
 
-const scenes = { join: [sceneJoin, 290], home: [sceneHome, 380], cell: [sceneCell, 330], form: [sceneForm, 172], verse: [sceneVerse], quiz: [sceneQuiz, 360], results: [sceneResults, 300], worship: [sceneWorship, 230], camp: [sceneCamp, 380] }
+// The picture for phones, the same one drawn on for wider screens, and how tall it stands.
+const scenes = {
+  join: [sceneJoin, wideJoin, 290], home: [sceneHome, wideHome, 380], cell: [sceneCell, wideCell, 330], form: [sceneForm, wideForm, 172], verse: [sceneVerse, wideVerse],
+  quiz: [sceneQuiz, wideQuiz, 360], results: [sceneResults, wideResults, 300], worship: [sceneWorship, wideWorship, 230], camp: [sceneCamp, wideCamp, 380],
+}
 const faces = Object.values(import.meta.glob('./art/face-*.svg', { eager: true, import: 'default' }))
 export const faceCount = faces.length
 
@@ -146,27 +160,50 @@ export function usePageTitle() {
   return page
 }
 
-export function Screen({ scene, children }) {
+// 'roomy' pages use the width of a tablet or computer for two columns, or more things side by side.
+export function Screen({ scene, roomy = false, children }) {
   const page = usePageTitle()
-  const [src, height] = scenes[scene]
+  const [src, wide, height] = scenes[scene]
   return (
-    <div ref={page} className={`screen ${scene === 'verse' ? 'verse-screen' : ''}`}>
-      <div className="scene" style={{ height: height ? `calc(var(--top) + ${height}px)` : '100%' }}><img src={src} alt="" /></div>
+    <div ref={page} className={`screen ${scene}-screen ${roomy ? 'roomy' : ''}`}>
+      <div className="scene" style={height && { '--tall': `${height}px` }}><picture><source media="(min-width: 500px)" srcSet={wide} /><img src={src} alt="" /></picture></div>
       {children}
     </div>
   )
 }
 
-export function Nav() {
+function useMenu() {
   const { t, me } = useApp()
   const [path] = useLocation()
-  const items = [['/', 'home', t('home')], ...(me.on('quiz') ? [['/quiz', 'quiz', t('quiz')]] : []), ...(me.on('worship_schedule') ? [['/worship', 'music', t('worshipTab')]] : []), ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
-  return (
-    <nav className="nav" aria-label="Glow Gen">
-      {items.map(([to, icon, label]) => (
-        <Link key={to} href={to} aria-current={path === to || (to !== '/' && path.startsWith(`${to}/`)) ? 'page' : undefined}><span><Icon name={icon} size={22} /></span>{label}</Link>
-      ))}
-    </nav>
+  return [['/', 'home', t('home')], ...(me.on('quiz') ? [['/quiz', 'quiz', t('quiz')]] : []), ...(me.on('worship_schedule') ? [['/worship', 'music', t('worshipTab')]] : []), ...(me.on('cell_groups') ? [['/cell', 'people', t('cell')]] : [])]
+    .map(([to, icon, label]) => ({ to, icon, label, here: path === to || (to !== '/' && path.startsWith(`${to}/`)) ? 'page' : undefined }))
+}
+
+export const Nav = () => (
+  <nav className="nav" aria-label="Glow Gen">
+    {useMenu().map(({ to, icon, label, here }) => <Link key={to} href={to} aria-current={here}><span><Icon name={icon} size={22} /></span>{label}</Link>)}
+  </nav>
+)
+
+// Where there is room beside the page, the menu stands there on every page, like the one in the console.
+const beside = matchMedia('(min-width: 960px)')
+const heard = (tell) => { beside.addEventListener('change', tell); return () => beside.removeEventListener('change', tell) }
+export function Side({ leave }) {
+  const { t, me } = useApp()
+  const [path] = useLocation()
+  const menu = useMenu()
+  const room = useSyncExternalStore(heard, () => beside.matches)
+  return room && (
+    <aside className="side app-side">
+      <div className="side-top">
+        <span className="serif">Glow Gen</span>
+        <nav aria-label="Glow Gen">
+          {menu.map(({ to, icon, label, here }) => <Link key={to} href={to} aria-current={here} onClick={leave(to)}><Icon name={icon} />{label}</Link>)}
+        </nav>
+      </div>
+      <div className="side-scene"><img src={sceneConsole} alt="" /></div>
+      <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br /><Link href="/settings" aria-current={path === '/settings' ? 'page' : undefined} onClick={leave('/settings')}>{t('settings')}</Link></span></div>
+    </aside>
   )
 }
 

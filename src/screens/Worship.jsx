@@ -28,7 +28,7 @@ export default function Worship() {
   const after = shown && services.find((s) => month(s) > month(shown))
   const next = services.filter((s) => s.sent && s !== shown && toCome(s) && serves(s, me).length).slice(0, 2)
   return (
-    <Screen scene="worship">
+    <Screen scene="worship" roomy>
       <header className="sky worship-sky">
         <h1>{t('worshipTab')}</h1>
         {shown && (
@@ -39,40 +39,44 @@ export default function Worship() {
           </span>
         )}
       </header>
-      <main className="sheet over-nav" style={{ gap: 13 }}>
+      <main className="sheet over-nav halves" style={{ gap: 13 }}>
         {error && !data ? <LoadFailed again={reload} /> : !data ? <Loading /> : <>
-          {services.map((s) => <Asked key={s.id} service={s} reload={reload} />)}
-          {shown ? <>
-            <div role="group" aria-label={t('chooseService')} className="chips">
-              {inMonth.map((s) => {
-                const on = serves(s, me).length > 0
-                return (
-                  <button key={s.id} type="button" aria-pressed={s === shown} className={`chip ${on ? 'serving' : ''} ${s.sent ? '' : 'unsent'}`} onClick={() => show(s)}
-                    aria-label={`${serviceTitle(s.day, language)}${on ? comma(language) + t('youServe') : ''}${s.sent ? '' : comma(language) + t('state_draft')}`}>
-                    <span>{weekdayOf(s.day, language)}</span><b>{dayNumber(s.starts_at)}</b><i />
-                  </button>
-                )
-              })}
-            </div>
-            <Planned service={shown} />
-          </> : <section className="card"><strong>{t('noService')}</strong><span className="muted">{t('noServiceHint')}</span></section>}
-          {next.length > 0 && <>
-            <h2>{t('nextOn')}</h2>
-            <div className="next-on">
-              {next.map((s) => (
-                <Link key={s.id} href={`/worship/${s.id}`}><Music />
-                  <span><strong>{dayMonth(s.day, language)}</strong><span>{serves(s, me).map((p) => t(p.part === 'sound' ? 'soundDesk' : `part_${p.part}`)).join(comma(language))}</span></span></Link>
-              ))}
-            </div>
-          </>}
-          {data.onTeam && <button type="button" className="button slim" onClick={() => setAway(true)}><Icon name="calendar" />{t('markAway')}</button>}
-          {me.writesWorship && (
-            <section className="rows" style={{ marginTop: 8 }} aria-labelledby="planners">
-              <h2 id="planners">{t('forWorshipLeaders')}</h2>
-              <Row to="/worship/new" title={t('planService')} hint={t('planServiceHint')} />
-              <Row to="/worship/team" title={t('worshipTeam')} hint={t('worshipTeamHint')} />
-            </section>
-          )}
+          <div className="half">
+            {services.map((s) => <Asked key={s.id} service={s} reload={reload} />)}
+            {shown ? <>
+              <div role="group" aria-label={t('chooseService')} className="chips">
+                {inMonth.map((s) => {
+                  const on = serves(s, me).length > 0
+                  return (
+                    <button key={s.id} type="button" aria-pressed={s === shown} className={`chip ${on ? 'serving' : ''} ${s.sent ? '' : 'unsent'}`} onClick={() => show(s)}
+                      aria-label={`${serviceTitle(s.day, language)}${on ? comma(language) + t('youServe') : ''}${s.sent ? '' : comma(language) + t('state_draft')}`}>
+                      <span>{weekdayOf(s.day, language)}</span><b>{dayNumber(s.starts_at)}</b><i />
+                    </button>
+                  )
+                })}
+              </div>
+              <Planned service={shown} />
+            </> : <section className="card"><strong>{t('noService')}</strong><span className="muted">{t('noServiceHint')}</span></section>}
+          </div>
+          <div className="half">
+            {next.length > 0 && <>
+              <h2>{t('nextOn')}</h2>
+              <div className="next-on">
+                {next.map((s) => (
+                  <Link key={s.id} href={`/worship/${s.id}`}><Music />
+                    <span><strong>{dayMonth(s.day, language)}</strong><span>{serves(s, me).map((p) => t(p.part === 'sound' ? 'soundDesk' : `part_${p.part}`)).join(comma(language))}</span></span></Link>
+                ))}
+              </div>
+            </>}
+            {data.onTeam && <button type="button" className="button slim" onClick={() => setAway(true)}><Icon name="calendar" />{t('markAway')}</button>}
+            {me.writesWorship && (
+              <section className="rows" style={{ marginTop: 8 }} aria-labelledby="planners">
+                <h2 id="planners">{t('forWorshipLeaders')}</h2>
+                <Row to="/worship/new" title={t('planService')} hint={t('planServiceHint')} />
+                <Row to="/worship/team" title={t('worshipTeam')} hint={t('worshipTeamHint')} />
+              </section>
+            )}
+          </div>
           {away && <Away data={data} reload={reload} onClose={() => setAway(false)} />}
         </>}
       </main>

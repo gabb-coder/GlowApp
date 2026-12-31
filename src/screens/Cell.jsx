@@ -26,25 +26,30 @@ export default function Cell() {
   const leading = cell && (me.isDeveloper || me.leads.includes(cell.id))
   const place = cell && (inLang(data.meeting, 'place', language) || inLang(cell, 'place', language))
   return (
-    <Screen scene="cell">
-      <header className="sky" style={{ minHeight: 'calc(var(--top) + 256px)' }}>
-        <h1 style={{ maxWidth: 170, overflowWrap: 'anywhere' }}>{cell ? t('cellName', { name: ourName(cell, language) }) : t('cell')}</h1>
-        {place && <span className="sub" style={{ maxWidth: 170 }}><Icon name="pin" size={18} /><span>{place}</span></span>}
+    <Screen scene="cell" roomy>
+      <header className="sky cell-sky">
+        <h1>{cell ? t('cellName', { name: ourName(cell, language) }) : t('cell')}</h1>
+        {place && <span className="sub"><Icon name="pin" size={18} /><span>{place}</span></span>}
       </header>
-      <main className="sheet over-nav">
-        {all.data?.length > 1 && (
-          <label><span className="hidden">{t('chooseCell')}</span>
-            <select className="input" value={cellId ?? ''} onChange={(e) => setParams({ cell: e.target.value }, { replace: true })}>
-              {all.data.map((c) => <option key={c.id} value={c.id}>{t('cellName', { name: ourName(c, language) })}</option>)}
-            </select>
-          </label>
-        )}
-        {error && !data ? <LoadFailed again={reload} />
-          : cellId && data === undefined ? <Loading />
-            : !data ? <section className="card"><strong>{t('noCell')}</strong><span className="muted">{t('noCellHint')}</span></section>
-              : <Meeting {...data} reload={reload} />}
-        {!leading && me.isPastor && me.seesTrends && <TrendsRow />}
-        {leading && <ForLeaders {...data} reload={reload} />}
+      <main className="sheet over-nav halves">
+        <div className="half">
+          {all.data?.length > 1 && (
+            <label><span className="hidden">{t('chooseCell')}</span>
+              <select className="input" value={cellId ?? ''} onChange={(e) => setParams({ cell: e.target.value }, { replace: true })}>
+                {all.data.map((c) => <option key={c.id} value={c.id}>{t('cellName', { name: ourName(c, language) })}</option>)}
+              </select>
+            </label>
+          )}
+          {error && !data ? <LoadFailed again={reload} />
+            : cellId && data === undefined ? <Loading />
+              : !data ? <section className="card"><strong>{t('noCell')}</strong><span className="muted">{t('noCellHint')}</span></section>
+                : <Meeting {...data} reload={reload} />}
+        </div>
+        <div className="half">
+          {data && <AlsoHere cell={data.cell} />}
+          {!leading && me.isPastor && me.seesTrends && <TrendsRow />}
+          {leading && <ForLeaders {...data} reload={reload} />}
+        </div>
       </main>
       <Nav />
     </Screen>
@@ -52,8 +57,7 @@ export default function Cell() {
 }
 
 function Meeting({ cell, meeting, people, reload }) {
-  const { t, language, me } = useApp()
-  const prayer = me.on('prayer_wall')
+  const { t, language } = useApp()
   const active = people.filter((p) => p.status === 'active')
   const coming = meeting ? active.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'coming')) : []
   return <>
@@ -79,6 +83,13 @@ function Meeting({ cell, meeting, people, reload }) {
           : <p className="muted">{t('noQuestions')}</p>}
       </section>
     )}
+  </>
+}
+
+function AlsoHere({ cell }) {
+  const { t, me } = useApp()
+  const prayer = me.on('prayer_wall')
+  return <>
     {me.on('birthdays') && <ComingUp cell={cell} />}
     {(prayer || cell.whatsapp_url) && <div className={prayer && cell.whatsapp_url ? 'two cell-links' : 'fields'}>
       {prayer && <Link href="/prayer" className="button coral"><Icon name="heart" />{t('prayer_wall')}</Link>}

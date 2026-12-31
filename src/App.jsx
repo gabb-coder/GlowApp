@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { AppProvider, useApp } from './lib/app.jsx'
 import { canPost } from './lib/news.js'
-import { Loading, LoadFailed, Screen } from './ui.jsx'
+import { Loading, LoadFailed, Screen, Side } from './ui.jsx'
 import { mayLeave } from './screens/FormPage.jsx'
 import Join, { forgetForm } from './screens/Join.jsx'
 import Locked from './screens/Locked.jsx'
@@ -55,9 +55,9 @@ function Inside() {
   const { session, me, failed, reloadMe } = useApp()
   const joined = Boolean(me)
   useEffect(() => { if (joined) forgetForm() }, [joined])
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   useEffect(() => {
-    const opened = ({ data }) => { if (/^\/(?!\/)/.test(data?.open) && mayLeave()) go(data.open) }
+    const opened = ({ data }) => { if (/^\/(?!\/)/.test(data?.open) && mayLeave(data.open)) go(data.open) }
     navigator.serviceWorker?.addEventListener('message', opened)
     return () => navigator.serviceWorker?.removeEventListener('message', opened)
   }, [go])
@@ -66,7 +66,9 @@ function Inside() {
   if (failed && !me) return <Plain><LoadFailed again={session ? reloadMe : reloadPage} /></Plain>
   if (!me) return <Plain><Loading /></Plain>
   if (me.status !== 'active') return <Locked />
-  return (
+  // The console has a menu of its own.
+  return <>
+    {path !== '/console' && <Side leave={(to) => (e) => { if (!mayLeave(to)) e.preventDefault() }} />}
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/cell" component={Cell} />
@@ -112,7 +114,7 @@ function Inside() {
       <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>
-  )
+  </>
 }
 
 export default function App() {

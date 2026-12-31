@@ -9,19 +9,23 @@ export default function Quizzes() {
   const open = data?.filter((q) => q.state === 'open').reverse()
   const closed = data?.filter((q) => q.state === 'closed')
   return (
-    <Screen scene="quiz">
+    <Screen scene="quiz" roomy>
       <header className="sky quiz-sky"><h1>{t('quiz')}</h1></header>
-      <main className="sheet over-nav">
+      <main className="sheet over-nav halves">
         {error && !data ? <LoadFailed again={reload} /> : !data ? <Loading /> : <>
-          {open.map((q) => <QuizTile key={q.id} quiz={q} />)}
-          {!open.length && <section className="card"><strong>{t('noQuiz')}</strong><span className="muted">{t('noQuizHint')}</span></section>}
-          {me.writesQuizzes && <ForWriters quizzes={data} />}
-          {closed.length > 0 && (
-            <section className="rows" aria-labelledby="earlier">
-              <h2 id="earlier">{t('earlierQuizzes')}</h2>
-              {closed.map((q) => <Closed key={q.id} quiz={q} />)}
-            </section>
-          )}
+          <div className="half">
+            {open.map((q) => <QuizTile key={q.id} quiz={q} />)}
+            {!open.length && <section className="card"><strong>{t('noQuiz')}</strong><span className="muted">{t('noQuizHint')}</span></section>}
+            {me.writesQuizzes && <ForWriters quizzes={data} />}
+          </div>
+          <div className="half">
+            {closed.length > 0 && (
+              <section className="rows" aria-labelledby="earlier">
+                <h2 id="earlier">{t('earlierQuizzes')}</h2>
+                {closed.map((q) => <Closed key={q.id} quiz={q} />)}
+              </section>
+            )}
+          </div>
         </>}
       </main>
       <Nav />

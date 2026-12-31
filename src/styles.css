@@ -7,8 +7,13 @@
   --shadow: 0 1px 2px rgba(27, 39, 80, .05), 0 14px 30px -16px rgba(27, 39, 80, .28);
   --serif: 'Playfair Display Variable', 'Noto Serif SC Variable', serif;
   --sans: 'Figtree Variable', 'Noto Sans SC Variable', sans-serif;
-  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --notch: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  /* How much larger everything is drawn, and the height of the screen measured in that. */
+  --zoom: 1; --one: 1vh; --tall-screen: calc(100 * var(--one) / var(--zoom));
+  /* How wide the words may run, and how much less sky a low screen has. */
+  --col: 600px; --cut: 0px;
 }
+@supports (height: 1dvh) { :root { --one: 1dvh; } }
 *, *::before, *::after { box-sizing: border-box; }
 /* Keeps whatever has focus clear of the floating menu. */
 html { background: var(--night); -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--bottom) + 108px); }
@@ -27,16 +32,22 @@ button { cursor: pointer; }
 .link { background: none; border: 0; padding: 10px 4px; font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* A phone screen: night sky on top, a sheet over it. */
-.screen { position: relative; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--page); display: flex; flex-direction: column; overflow: hidden; }
-.scene { position: absolute; left: 0; top: 0; width: 100%; background: var(--night); }
+/* Every page: night sky on top, a sheet over it. */
+.screen { --beside: max(calc((100% - var(--col)) / 2), calc(var(--notch) + 20px)); position: relative; min-height: var(--tall-screen); background: var(--page); display: flex; flex-direction: column; overflow: hidden; }
+.scene { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--top) + var(--tall, var(--tall-screen)) - var(--cut)); overflow: hidden; background: var(--night); }
+.verse-screen .scene { height: 100%; }
+.scene picture { display: contents; }
 .scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
-.sky { position: relative; color: #fff; padding: calc(var(--top) + 26px) 22px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.sky { position: relative; color: #fff; padding: calc(var(--top) + 26px) max(22px, var(--beside)) 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .sky h1 { font-size: 34px; line-height: 1.12; }
-.sky.low { min-height: calc(var(--top) + 236px); }
+.sky.low { min-height: calc(var(--top) + 236px - var(--cut)); }
+.sky.lower { padding: calc(var(--top) + 40px) max(24px, var(--beside)) 0; }
+.sky.cell-sky { min-height: calc(var(--top) + 256px - var(--cut)); }
+.cell-sky h1 { max-width: 170px; overflow-wrap: anywhere; }
+.cell-sky .sub, .beside { max-width: 170px; }
 .sky .sub { color: #dde4f7; display: flex; align-items: center; gap: 6px; }
-.sheet { position: relative; flex: 1; background: var(--page); border-radius: 32px 32px 0 0; padding: 20px 20px calc(var(--bottom) + 24px); display: flex; flex-direction: column; gap: 12px; }
-.bare { display: contents; }
+.sheet { position: relative; flex: 1; background: var(--page); border-radius: 32px 32px 0 0; padding: 20px max(20px, var(--beside)) calc(var(--bottom) + 24px); display: flex; flex-direction: column; gap: 12px; }
+.bare, .half, .pairs { display: contents; }
 .sheet.over-nav { padding-bottom: calc(var(--bottom) + 108px); }
 .push { margin-top: auto; }
 
@@ -57,6 +68,7 @@ button { cursor: pointer; }
 .button.coral { background: var(--coral); color: var(--coral-ink); }
 .button.white { background: #fff; }
 .button.slim { min-height: 44px; font-size: 15px; padding: 0 16px; flex: none; white-space: nowrap; }
+@media (max-width: 319px) { .button.slim { padding: 4px 8px; white-space: normal; } }
 .answers .button { min-height: 48px; padding: 0 8px; }
 .week .button.yes { background: var(--glow); box-shadow: 0 12px 24px -10px rgba(232, 146, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .6); }
 .button:disabled { opacity: .6; cursor: default; }
@@ -91,31 +103,31 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 .faces { display: flex; flex-wrap: wrap; min-height: 41px; padding-left: 11px; }
 .faces .face { border: 2.5px solid #fff; margin-left: -11px; }
 
-.greeting { flex-direction: row; justify-content: space-between; align-items: center; padding: calc(var(--top) + 17px) 20px 0; }
+.greeting { flex-direction: row; justify-content: space-between; align-items: center; padding: calc(var(--top) + 17px) max(20px, var(--beside)) 0; }
 .who { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; color: #fff; line-height: 1.2; min-width: 0; }
 .who .face { border: 3px solid rgba(255, 255, 255, .5); }
 .who h1 { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
 .who h1, .sky > h1, .sky .sub > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sky > h1 { -webkit-line-clamp: 3; padding-bottom: .06em; }
 /* The join screens in the design have no switch, so it sits in the corner without moving the title. */
-.corner { position: absolute; top: calc(var(--top) + 14px); right: 20px; z-index: 1; }
+.corner { position: absolute; top: calc(var(--top) + 14px); right: max(20px, var(--beside)); z-index: 1; }
 .languages { display: flex; flex: none; background: rgba(12, 20, 52, .42); border-radius: 23px; padding: 3px; font-size: 14px; }
 .languages button { min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 20px; background: none; color: #fff; font-weight: 600; }
 .languages button[aria-pressed='true'] { background: #fff; color: var(--ink); font-weight: 700; }
 .languages.light { background: var(--quiet); }
 .languages.light button { color: var(--ink); }
 .languages.light button[aria-pressed='true'] { background: var(--ink); color: #fff; }
-.verse { position: relative; color: #fff; padding: 17px 24px 26px; min-height: 249px; display: flex; flex-direction: column; gap: 12px; }
+.verse { position: relative; color: #fff; padding: 17px max(24px, var(--beside)) 26px; min-height: calc(249px - var(--cut)); display: flex; flex-direction: column; gap: 12px; }
 .verse > span:first-child { font-family: var(--serif); font-weight: 500; font-size: 23px; line-height: 1.32; max-width: 286px; text-wrap: pretty; }
 .verse > .long:first-child { font-size: 20px; }
 .verse > span:last-child { font-size: 14px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .days { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px; border-radius: 15px; background: rgba(12, 20, 52, .42); }
 
 /* Today's verse: the whole screen is sky, and the lanterns sit at the bottom. */
-.screen.verse-screen { background: var(--hill); color: #fff; --gap: clamp(28px, 12.4dvh, 104px); }
-.form-top.verse-top { padding: calc(var(--top) + 20px) 24px 0; }
+.screen.verse-screen { background: var(--hill); color: #fff; --gap: clamp(28px, calc(.124 * var(--tall-screen)), 104px); }
+.form-top.verse-top { padding: calc(var(--top) + 20px) max(24px, var(--beside)) 0; }
 .form-top.verse-top h1 { font: 600 16px/1.4 var(--sans); }
-.verse-page { position: relative; flex: 1; padding: var(--gap) 24px calc(var(--bottom) + 26px); display: flex; flex-direction: column; text-align: center; }
+.verse-page { position: relative; flex: 1; padding: var(--gap) max(24px, var(--beside)) calc(var(--bottom) + 26px); display: flex; flex-direction: column; text-align: center; }
 .verse-page .first { font-family: var(--serif); font-weight: 500; font-size: 28px; line-height: 1.34; text-wrap: balance; }
 .verse-page .first.long { font-size: 24px; }
 .verse-page .second { margin-top: 26px; font-family: var(--serif); font-weight: 500; font-size: 18px; line-height: 1.75; color: #e8ecfa; text-wrap: balance; }
@@ -146,7 +158,7 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 .line > svg { color: var(--muted); }
 
 /* Quiz */
-.sky.quiz-sky { padding: calc(var(--top) + 20px) 20px 24px; min-height: calc(var(--top) + 314px); align-items: stretch; gap: 14px; }
+.sky.quiz-sky { padding: calc(var(--top) + 20px) max(20px, var(--beside)) 24px; min-height: calc(var(--top) + 314px - var(--cut)); align-items: stretch; gap: 14px; }
 .quiz-sky h1 { font-size: 26px; line-height: 1.24; text-wrap: balance; overflow-wrap: anywhere; outline: none; -webkit-line-clamp: none; }
 /* A long question gets room of its own, clear of the rooftops. */
 .quiz-sky h1::after { content: ''; display: block; height: 95px; }
@@ -182,7 +194,7 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 
 .form-top.results-top { padding-bottom: 0; }
 .form-top.results-top h1 { font-size: 26px; }
-.my-score { position: relative; min-height: 198px; padding: 10px 20px 22px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
+.my-score { position: relative; min-height: calc(198px - var(--cut)); padding: 10px max(20px, var(--beside)) 22px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
 .my-score .days { padding: 0 14px; font-size: 14px; font-weight: 600; background: rgba(13, 20, 50, .6); }
 .sheet .ranks { list-style: none; padding: 8px; background: #fff; border-radius: 24px; box-shadow: var(--shadow); display: grid; grid-template-columns: 38px minmax(68px, auto) minmax(90px, 1fr) 44px; gap: 2px 10px; }
 /* The rows share their columns, so every bar starts in the same place and is measured the same way. */
@@ -234,7 +246,7 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 
 /* Worship */
 .alert { color: var(--coral-ink); font-weight: 600; }
-.sky.worship-sky { flex-direction: row; align-items: center; justify-content: space-between; min-height: calc(var(--top) + 176px); padding-top: calc(var(--top) + 24px); padding-bottom: 113px; }
+.sky.worship-sky { flex-direction: row; align-items: center; justify-content: space-between; min-height: calc(var(--top) + 176px - var(--cut)); padding-top: calc(var(--top) + 24px); padding-bottom: calc(113px - var(--cut)); }
 .worship-sky h1 { flex: none; }
 @media (max-width: 389px) { .worship-sky h1 { font-size: 26px; } .worship-sky .months { gap: 0; } }
 .months { display: flex; align-items: center; gap: 6px; margin-right: -4px; }
@@ -317,7 +329,7 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .bulb.coral { background: var(--coral); }
 
 /* Events and camp */
-.sky.event-sky { padding: calc(var(--top) + 20px) 20px 28px; min-height: calc(var(--top) + 332px); gap: 14px; }
+.sky.event-sky { padding: calc(var(--top) + 20px) max(20px, var(--beside)) 28px; min-height: calc(var(--top) + 332px - var(--cut)); gap: 14px; }
 .event-sky .round { background: rgba(255, 255, 255, .18); }
 .event-sky > div { padding-left: 4px; display: flex; flex-direction: column; gap: 3px; max-width: 100%; }
 .event-sky h1 { font-size: 32px; overflow-wrap: anywhere; }
@@ -339,7 +351,7 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .steps li > span:last-child > span:not(.alert) { color: var(--muted); }
 .quiet { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .quiet .button { padding: 6px 10px; overflow-wrap: anywhere; line-height: 1.25; }
-.event-sheet > .link { align-self: center; }
+.event-sheet > .half > .link { align-self: center; }
 .facts { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .facts div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
 .facts dt { color: var(--muted); overflow-wrap: anywhere; }
@@ -404,7 +416,7 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .pray[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .answered { min-height: 36px; padding: 6px 14px 6px 12px; border-radius: 18px; background: var(--sun); color: var(--sun-ink); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
 .answered > span { min-width: 0; overflow-wrap: anywhere; }
-.ask-bar { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; padding: 16px 20px calc(var(--bottom) + 24px); background: linear-gradient(transparent, var(--page) 45%); }
+.ask-bar { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; padding: 16px max(20px, var(--beside)) calc(var(--bottom) + 24px); background: linear-gradient(transparent, var(--page) 45%); }
 .ask-bar .button { width: 100%; }
 .tile.prayer-tile { background: var(--coral); }
 .two.cell-links { gap: 10px; }
@@ -446,11 +458,11 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .nav a[aria-current='page'] { font-weight: 700; color: var(--ink); }
 .nav a[aria-current='page'] > span { background: var(--glow); }
 
-.form-top { position: relative; color: #fff; padding: calc(var(--top) + 20px) 20px 22px; display: flex; align-items: center; gap: 14px; }
+.form-top { position: relative; color: #fff; padding: calc(var(--top) + 20px) max(20px, var(--beside)) 22px; display: flex; align-items: center; gap: 14px; }
 .form-top h1 { font-size: 27px; line-height: 1.15; }
 .round { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .22); color: #fff; display: flex; align-items: center; justify-content: center; }
 
-dialog { width: min(calc(100% - 32px), 420px); max-height: calc(100dvh - 48px); overflow: auto; border: 0; border-radius: 28px; padding: 0; background: var(--page); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(14, 23, 54, .6); }
+dialog { width: min(calc(100% - 32px), 420px); max-height: calc(var(--tall-screen) - 48px); overflow: auto; border: 0; border-radius: 28px; padding: 0; background: var(--page); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(14, 23, 54, .6); }
 dialog::backdrop { background: rgba(14, 23, 54, .55); }
 dialog .inside { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .shown-code { font-size: 25px; font-weight: 700; letter-spacing: .04em; background: #fff; border-radius: 16px; padding: 14px; text-align: center; user-select: all; overflow-wrap: anywhere; }
@@ -458,7 +470,7 @@ dialog .inside { padding: 22px; display: flex; flex-direction: column; gap: 14px
 .divided { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 
 /* Developer console */
-.console { min-height: 100dvh; display: flex; flex-wrap: wrap; }
+.console { min-height: var(--tall-screen); display: flex; flex-wrap: wrap; }
 .side { flex: 1 1 232px; background: var(--night); color: #fff; display: flex; flex-direction: column; overflow: hidden; }
 .side-top { padding: calc(var(--top) + 28px) 18px 24px; display: flex; flex-direction: column; gap: 26px; }
 .side-top > .serif { font-size: 27px; padding-left: 10px; }
@@ -561,7 +573,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .outline, .outline ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .outline ul { margin-top: 6px; gap: 5px; color: var(--muted-blue); }
 .saved { color: var(--sun-ink); font-weight: 600; }
-.left-over { max-height: 40vh; overflow: auto; padding: 12px 14px; border-radius: 16px; background: #fff; }
+.left-over { max-height: calc(.4 * var(--tall-screen)); overflow: auto; padding: 12px 14px; border-radius: 16px; background: #fff; }
 
 /* Reading plan */
 .tile.plan-tile { background: var(--blue); flex-wrap: wrap; }
@@ -645,7 +657,7 @@ summary.label { cursor: pointer; padding: 12px 0; }
 .album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .album button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--quiet); }
 .album img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.big-photo { display: block; width: 100%; height: min(50vh, 520px); object-fit: contain; border-radius: 12px; background: var(--quiet); }
+.big-photo { display: block; width: 100%; height: min(calc(.5 * var(--tall-screen)), 520px); object-fit: contain; border-radius: 12px; background: var(--quiet); }
 .names { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .names li { padding: 4px 12px; border-radius: 14px; background: var(--coral); color: var(--coral-ink); font-weight: 600; overflow-wrap: anywhere; }
 .card.photo-ask { display: grid; }
@@ -654,3 +666,84 @@ summary.label { cursor: pointer; padding: 12px 0; }
 
 /* Backups */
 .backups { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* From a small tablet up: the wide pictures, with what stands in them near the end of the words. */
+@media (min-width: 500px) {
+  .scene img { position: absolute; bottom: 0; right: min(0px, calc(var(--beside) - 610px)); width: auto; min-width: 100%; max-width: none; height: max(100%, var(--tall, 0px)); }
+  :is(.verse-screen, .results-screen) .scene img { right: auto; left: 50%; transform: translateX(-50%); }
+}
+@media (min-width: 700px) {
+  .screen { --col: 640px; }
+  .screen.roomy { --col: min(1040px, calc(100% - 2 * (var(--notch) + 32px))); }
+  .beside, .cell-sky :is(h1, .sub), .event-sky.town h1 { max-width: none; }
+  .verse > span:first-child { font-size: 26px; max-width: 480px; }
+  .verse > .long:first-child { font-size: 22px; }
+  .halves { flex-direction: row; gap: 24px !important; align-items: flex-start; }
+  .halves > .half { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 13px; }
+  /* With nothing for the other side, the words still do not run too wide. */
+  .halves > .half:empty { display: none; }
+  .halves:has(> .half:empty) > .half { flex: 0 1 640px; }
+  .halves > .half > .rows:first-child { margin-top: 0 !important; }
+  .halves > :not(.half) { flex: 1; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .many > :is(h2, .heading, p) { grid-column: 1 / -1; }
+  .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .faces-sheet .lights { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .album { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  /* What stands alone is as wide as one of the two. */
+  .roomy .sheet > :is(.card, .button, .muted, .push, label) { width: calc((100% - 16px) / 2); }
+  dialog { width: min(calc(100% - 32px), 460px); }
+  dialog:has(.big-photo) { width: min(calc(100% - 32px), 900px); }
+  .big-photo { height: calc(.62 * var(--tall-screen)); }
+}
+
+/* A phone on its side, and other low screens: less sky, and a lower menu. */
+@media (min-width: 500px) and (max-height: 560px) {
+  :root { --cut: 90px; }
+  /* Too little sky already. */
+  .form-screen { --cut: 0px; }
+  .sky.lower { padding-top: calc(var(--top) + 18px); }
+  .nav { height: 52px; bottom: calc(var(--bottom) + 10px); }
+  .nav a { flex-direction: row; height: 44px; gap: 6px; font-size: 13px; }
+  .nav a > span { width: auto; }
+  .nav a[aria-current='page'] { border-radius: 22px; background: var(--glow); }
+  .nav a[aria-current='page'] > span { background: none; }
+  .sheet.over-nav { padding-bottom: calc(var(--bottom) + 80px); }
+  .big-photo { height: calc(.5 * var(--tall-screen)); }
+}
+
+/* The menu beside every page, where there is room for it. */
+.app-side { position: fixed; z-index: 2; left: 0; top: 0; width: calc(232px + var(--notch)); height: var(--tall-screen); padding-left: var(--notch); overflow: hidden auto; }
+.app-side .side-top { flex: none; }
+.app-side .side-scene { min-height: 0; overflow: hidden; }
+.app-side .side-me { flex: none; }
+.app-side .side-me strong { overflow-wrap: anywhere; }
+.app-side ~ .screen { margin-left: calc(232px + var(--notch)); }
+.app-side ~ .screen .ask-bar { left: calc(232px + var(--notch)); }
+.app-side ~ .screen .nav { display: none; }
+.app-side ~ .screen .sheet.over-nav { padding-bottom: calc(var(--bottom) + 32px); }
+@media (max-height: 640px) { .app-side .side-scene { display: none; } .app-side .side-me { margin-top: auto; } }
+@media print { .app-side { display: none; } .app-side ~ .screen { margin-left: 0; } }
+
+@media (hover: hover) {
+  :is(a, button):is(.tile, .line, .card, .button, .choice, .chip, .round, .nav a, .not-serving, .next-on a):not(:disabled):hover { filter: brightness(.96); }
+}
+
+/* Everything is drawn larger on a very big screen, and larger again on a TV, which is watched from across the room. */
+@supports (zoom: 1) {
+  :root { zoom: var(--zoom); }
+  @media (min-width: 1800px) and (min-height: 850px) { :root { --zoom: 1.2; } }
+  @media (min-width: 2400px) and (min-height: 1100px) { :root { --zoom: 1.5; } }
+  @media (min-width: 3400px) and (min-height: 1700px) { :root { --zoom: 2.2; } }
+  @media (min-width: 5000px) and (min-height: 2500px) { :root { --zoom: 3; } }
+  @media (min-width: 1200px) { :root.tv { --zoom: 1.25; } }
+  @media (min-width: 1800px) { :root.tv { --zoom: 1.75; } }
+  @media (min-width: 3400px) { :root.tv { --zoom: 3.5; } }
+}
+.tv { --cut: 60px; }
+.tv .form-screen { --cut: 0px; }
+.tv :is(button, a, input, select, textarea, summary, label):focus-visible { outline: 5px solid #ffb94a; outline-offset: 3px; box-shadow: 0 0 0 11px var(--ink); }
+
+/* Older browsers, such as the ones in TVs, which cannot share columns between rows. */
+@supports not (grid-template-columns: subgrid) { .ranks li { grid-template-columns: 38px minmax(68px, 1fr) minmax(90px, 2fr) 44px; column-gap: 10px; } }
