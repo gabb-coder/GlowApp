@@ -22,7 +22,7 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | --- | --- | --- | --- |
 | `profiles` | Name, language, picture, photo, level, status, cell | Yourself. Active people in your cell. A cell's leader sees everyone in it, including waiting and paused. Developers see all. | You: your language, name and picture. Everything else goes through the console actions below. |
 | `person_details` | Email, year of birth, privacy consent | Yourself and developers | Nobody directly |
-| `leader_areas` | Which areas a leader has: a cell, youth pastor, worship, quizzes, camp | Yourself and developers | Developers |
+| `leader_areas` | Which areas a leader has: a cell, youth pastor, worship, quizzes, camp, announcements, sermon notes | Yourself and developers | Developers |
 | `parent_approvals` | Parent's phone, their answer, their name | That cell's leader until the parent says yes, and developers | Only the parent's link sets the answer |
 | `invite_codes` | Code, cell, uses, expiry | That cell's leader and developers | Developers |
 | `owner` | Who the owner is. It can only hold one person. | Developers | Nobody in the app |
@@ -30,7 +30,7 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `cell_meetings` | Time, place, passage | Same as its cell | Its leader and developers. Cancelled, never deleted. One at a time for each cell. |
 | `study_questions` | Questions in English and Chinese | Same as its cell | Its leader and developers |
 | `meeting_replies` | "I'm coming" or "Not this week" | Cellmates see who is coming. "Not this week" is seen by you, your cell leader and developers. | You, for yourself, in your own cell, before it starts |
-| `feature_switches` | The seven switches in the console | Active people | Developers |
+| `feature_switches` | The switches in the console | Active people | Developers |
 | `verse_reads` | The days each person marked today's verse as read | Only yourself. Not leaders, not developers. | You, for yourself, today only |
 | `quizzes` | Book, chapter, closing time, and whether it has opened | Active people once it opens. Drafts: quiz leaders and developers. | Quiz leaders and developers |
 | `quiz_questions` | Ten questions, four answers each and the verse, in English and Chinese | Same as its quiz | Quiz leaders and developers |
@@ -48,17 +48,27 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `follow_up_notes` | Short notes about someone who has missed a few weeks | The leaders of that person's cell now, the youth pastor and developers. Never the person it is about. | The same people add them, under their own name. Nobody changes one. You remove your own, and a developer any. |
 | `prayer_requests` | What someone asks prayer for, whether their name shows, and how it was answered | Their cell, or everyone, for 30 days. The words and the name if it shows come from `prayer_wall`. Nobody can read who wrote one from the table. | You ask, answer and take down your own. That cell's leaders and developers can take one down. |
 | `prayers` | Who prayed for a request | Only yourself. Not leaders, not developers, not whoever asked. Everyone else sees how many. | You, for yourself, for a request you can see |
+| `birthdays` | A day and month, never the year | Yourself. Your cell, its leaders and developers while it is switched on. | You, for yourself. You can always take it away. |
+| `announcements` | News for a cell or for everyone, and the last day it shows | Whoever it is for, until that day. After it, only those who could post it. The words come from `news`. | That cell's leaders for a cell, leaders with the area for everyone, developers both. Who it is for never changes. |
+| `sermons` | Title, speaker, passage and outline of a sermon | Active people once published. Drafts: whoever writes them. | Leaders with the "Sermon notes" area and developers |
+| `sermon_notes` | What someone wrote for themselves about a sermon | Only yourself. Not leaders, not developers. | You |
+| `reading_plans`, `reading_plan_days` | A Bible reading plan and the chapters for each day | That cell, or everyone, and developers | A cell's leader for their cell, developers any. Started or ended, never changed. |
+| `plan_reads` | Who read which day | Only yourself. Not leaders, not developers. | You, for today or an earlier day |
+| `camp_medical` | Conditions, medicines and who to call | Yourself. Camp leaders and developers through `camp_medical_of` and `camp_contacts`, once the look is logged, until 7 days after the camp. | You, until the camp ends |
+| `camp_photos` | Which photos are in an event's album | People who had a place, camp leaders and developers. One taken down: camp leaders and developers. Never who added it. | Camp leaders and developers. Anyone who sees one can take it down. |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
-Five more tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
+More tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, who has been asked to swap on a worship roster, phones that get notifications and what is waiting to be sent to them, and the nightly backups. The app cannot reach them directly.
 
-There are three private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
+There are four private file stores. The first is `chord-sheets`, for PDFs and pictures up to 10 MB. The worship team and developers open files in it, and worship leaders and developers add them. Nobody replaces or deletes one in the app, because an earlier service may still use it. The team is whoever a worship leader has given a part to, or put on a sent roster that is not over.
 
 The second is `receipts`, for the same kinds of file. Everyone has a folder of their own, which only they, camp leaders and developers can open. You can add a file only while you have something to pay for, and never more than ten that no sign-up uses. A receipt in use cannot be replaced or deleted.
 
 The third is `photos`, for people's own pictures: JPEG only, up to half a megabyte, because the app shrinks each one first. Everyone with an open account has a folder of their own, and nobody else can add to it. A photo opens only for someone the app shows that person to: whoever can read their profile, worship leaders, who choose from everyone, or someone who finds them on a sent roster, a swap, a camp list, an attendance list, the youth pastor's list or a named prayer request. Knowing the file's name is not enough. The one in use cannot be replaced or deleted, and never more than five others can wait there.
 
-None of the three gives out links to upload with later, because those skip the rules.
+The fourth is `camp-photos`, for event albums. Camp leaders and developers add to it. Everyone else in the album can only open a photo while signed in, so nobody can make a link that outlasts their access.
+
+None of the four gives out links to upload with later, because those skip the rules.
 
 ## Rules worth knowing
 
@@ -107,7 +117,11 @@ None of the three gives out links to upload with later, because those skip the r
 **Nothing leaks from the database's own guesses**
 - A caller can ask how many rows the database expects to find, and that guess ignores the access rules. So it keeps no figures on any table people can reach. A new table needs `set statistics 0` on every column, and a test fails until it has it.
 
+**Nothing leaks from hidden columns**
+- Every row has hidden columns, such as `xmax`, that show which rows were saved together. That once made it possible to work out who asked for prayer without a name. People can now read only named columns. A new table needs `grant select (column, ...)`, never the whole table, and a test fails until it has it.
+
 **Feature switches**
+- Everything new starts switched off for everyone but developers, so they can try it first.
 - Switching off "Cell groups" makes the database hide it from everyone but developers, leaders included.
 - Switching off "Today's verse" closes the reading days the same way, and nothing is lost. Members then see one fixed verse.
 - Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
@@ -140,7 +154,8 @@ None of the three gives out links to upload with later, because those skip the r
 - An ask ends if the first person can come after all, or a worship leader puts someone else in or takes that part away from whoever was asked.
 - Neither the roster nor the time can change once the service has started. It can still be cancelled.
 - When two people change the songs at once, the second is told to open them again, so nothing is lost.
-- The app sends no messages. The roster shows on Home, and a worship leader can share it on WhatsApp.
+- A part can have up to six people. Each place has its own person, answer and swap.
+- The roster shows on Home, and a worship leader can share it on WhatsApp.
 
 **Events and camp**
 - A camp leader is a leader with the "Camp sign-ups" area. A developer gives it in the console.
@@ -154,7 +169,8 @@ None of the three gives out links to upload with later, because those skip the r
 - A receipt can be sent only once a parent has said yes, if one is needed.
 - People can take back their own sign-up until they have sent a receipt or paid, a parent has said no, or the event starts. After that a camp leader does it, which is logged. Taking off their own is logged only once a receipt or payment is on it. After a no, only a developer can.
 - An open event cannot go back to a draft, and a cancelled one stays cancelled. A changed cost or bank account is logged on its own.
-- The app sends no messages and moves no money.
+- The app moves no money.
+- An event can have a number of places. After that people join a waiting list, and a place that comes free goes to the first in line who is not paused. A parent is asked, and money is due, only once there is a place.
 
 **Attendance and follow-up**
 - Attendance can be taken from the start of the day of the meeting, for as long as you like after. Each save is logged.
@@ -181,6 +197,44 @@ None of the three gives out links to upload with later, because those skip the r
 - You can have five requests from one day up at a time. Taking one down frees its place.
 - Developers see every cell's requests, as they do cells.
 
+**Medical details**
+- Only for a camp, and only from people with a place. An emergency contact is always needed.
+- Camp leaders and developers open them one person at a time, or as a list of who to call while the camp is on. Each look is logged first, without what it said.
+- They are deleted 7 days after the camp ends, or when the camp is cancelled or stops being a camp, the parent says no, or the person comes off the list. This runs every night. They are in no backup.
+
+**The camp album**
+- Everyone who had a place sees it. Someone under 18 needs their parent's yes to the event first.
+- Whether someone may be in photos is asked separately. Under 18, only the parent's link can say yes. The app lists who to leave out, but cannot tell who is in a photo.
+- Anyone who can see a photo can take it down at once, ten a day. A camp leader then deletes it or puts it back.
+
+**Birthdays, sermon notes, reading plans and announcements**
+- How many people read a day shows only when at least three others have, so nobody can work out who.
+- A sermon that someone has written notes about cannot be deleted. The writer learns that there are notes, not whose.
+- Attendance trends give a cell's leaders, the youth pastor and developers totals for each week, without names.
+
+**Notifications**
+- People turn them on for each phone, and choose what to hear about. Signing out, being paused or removed, or a new password on another phone ends them.
+- Between 10 pm and 7:30 am everything waits until morning. The words never mention a payment or a person's name, because they can show on a locked phone. An announcement shows its title.
+- Whether each one still holds is checked again just before it is sent.
+- A small program at Supabase, `supabase/functions/push`, does the sending. Only the database can call it, with a secret kept in the vault. It makes its own signing key the first time.
+- Only the addresses of Apple, Google, Mozilla and Microsoft are taken, so the server cannot be sent anywhere else.
+
+**Backups**
+- The database copies itself every night and keeps 7 days. That includes accounts, so people can sign in again. It leaves out medical details, notifications and anything that soon runs out.
+- The owner can download a copy, after giving their password again. It is locked with a new password on the phone before it is saved. It holds only what the owner can read in the app, and each download is logged.
+- Putting something back adds only rows that are gone. It never changes what is there now.
+- Photos, receipts and chord sheets are in neither.
+
+To see the nightly copies, and put back everything that is missing, or only one person by the id they had:
+
+```sql
+select taken_at from private.backups;
+select * from private.put_back_from('2026-12-31 19:20:00+00');
+select * from private.put_back_from('2026-12-31 19:20:00+00', 'the-person-id');
+```
+
+To use a downloaded file, run `node scripts/open-backup.js <the file>`. Then run `select * from private.put_back('...')` with its "tables" part. Those people need a password link.
+
 ## What the app may ask the database to do
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`, `remove_photo`, `remove_person`.
@@ -191,17 +245,25 @@ The same, and the youth pastor: `follow_up_list`.
 
 A cell's leader or a developer, about a request with no name: `note_look`, which logs the look, then `who_asked`.
 
+The same, and the youth pastor: `attendance_trends`.
+
+A cell's leader for their cell, or a developer: `make_reading_plan`, `end_reading_plan`.
+
+The owner only: `backup_state`, `download_backup`.
+
 A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
 A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_roster`, `save_songs`.
 
-A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`.
+A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`, `give_place`, `camp_medical_states`, `add_camp_photo`, `put_back_camp_photo`, `delete_camp_photo`, `take_back_photo_ok`. Also `note_medical_look`, then `camp_medical_of`, and `note_contacts_look`, then `camp_contacts`: the look is logged before anything is given.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `use_my_photo`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `use_my_photo`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. Also `news`, `my_reading_plans`, `save_camp_medical`, `set_photo_ok`, `event_places`, `my_notices`, `choose_notices`, `save_phone`, `test_notice`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`, `take_down_camp_photo`.
 
 Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`.
 
-Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`.
+Anyone holding a password link: `read_password_link`, `use_password_link`. Anyone: `free_unjoined_email`, and `forget_phone`, for whoever holds that phone's own address.
+
+Only the program that sends notifications: `keep_push_key`, `take_notices`, `settle_notices`.
 
 ## Known limits
 
@@ -217,14 +279,11 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **An adult with a code gets in at once** and sees the cell's names, place and WhatsApp link, as the brief describes.
 - **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes, moves cell or is paused could work out that person's score. Past averages follow the people who are in the cell now.
 - **The yes from a parent is still needed after the year turns.** Someone who joined as under 18 stays locked until their parent answers, even once they are old enough to join without one.
-- **The app sends no messages.** When a meeting or service is cancelled, the leader tells people on WhatsApp.
+- **Not everyone gets notifications.** On an iPhone they need the app on the home screen, and people can say no. Leaders still tell people on WhatsApp.
 - **Someone who leads both a cell and the quizzes** could work out what each person in their cell picked, by changing a right answer and watching the scores. The log records each change.
 - **Whoever writes a quiz knows its answers**, and their own score still counts in their cell's average if they take it.
-- **One person for each part of a service**, as in the design. Two singers need two parts, which the app does not have.
 - **Chord sheets that are taken out stay stored.** They have to be removed by hand in Supabase.
 - **A link to a chord sheet works for an hour**, for anyone who is given it.
-- **An event has no limit on places.** To stop at a number, change the closing time.
-- **The event form asks only about food.** There is no medical form or emergency contact beyond the parent's phone.
 - **A parent's phone cannot be corrected once the account is open.** A camp leader can copy the message and send it another way.
 - **A camp leader could answer an event link themselves**, for the same reason as a parent link. The log records who made each link.
 - **Sign-ups and receipts from past events stay stored** until someone removes them by hand in Supabase.
@@ -235,6 +294,11 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **Nobody checks a request before it goes up.** A leader or developer can take it down afterwards. Only a developer can take down one from someone in no cell.
 - **In a small cell, people may guess** who asked without a name, or who prayed.
 - **Requests stay stored** after they leave the wall, until whoever asked takes them down or someone removes them by hand in Supabase.
+- **An album stays until a camp leader deletes the photos**, and nobody can stop a screenshot.
+- **The app cannot tell who is in a photo.** Camp leaders check the list of who to leave out by eye.
+- **A printed emergency list is outside the app's control.**
+- **In a very small cell, totals can still show who came.**
+- **A nightly backup is lost if the whole Supabase project is.** Only a downloaded one helps then.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -256,6 +320,8 @@ npm run test:access
 
 ## Changed since approval
 
+- **The twelve parts added after stage 1.** Announcements, sermon notes, reading plans, birthdays, attendance trends, add to calendar, places and waiting lists, medical details, camp albums, several people in a part of a service, notifications and backups.
+- **Hidden columns can no longer be read**, on any table.
 - **One owner chooses the developers.** Before, making a developer took two developers.
 - **Email and password instead of emailed codes**, because the app has no email service.
 - **Leaders lose sight of the parent's phone once the parent says yes.** They used to keep it, which did not match the privacy notice.

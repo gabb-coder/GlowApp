@@ -8,11 +8,12 @@ Then the worship schedule: rosters, songs with chord sheets, swaps and days away
 Then events and camp: sign-up, a parent's yes, payment receipts and the list for camp leaders.
 Then attendance and follow-up: who came to cell, who has missed a few weeks, and notes for whoever checks in on them.
 Then the prayer wall: requests for a cell or for everyone, with or without a name.
+Then twelve smaller parts, such as announcements, sermon notes, reading plans, camp albums, phone notifications and backups. Each starts switched off for everyone but developers.
 
 The database, not the screens, decides what each person can see and change.
 [docs/stage-1-database.md](docs/stage-1-database.md) lists every table and rule.
 
-Playing a quiz live together and "Privacy and backup" come in later stages.
+Playing a quiz live together comes in a later stage.
 
 ## Run it on a computer
 
@@ -55,6 +56,21 @@ This **empties the database on your computer** and fills it with test people. It
    Whoever joins with this code becomes the owner, so treat it like a password. It works once, for 7 days.
    The owner then adds cells, makes invite codes and chooses developers, all in the developer console.
 
+5. **Notifications.** They are sent by a small program, `supabase/functions/push`. Run `npx supabase functions deploy push --no-verify-jwt`,
+   then tell the database where it is, in the SQL editor:
+
+   ```sql
+   select vault.create_secret('https://<project>.supabase.co/functions/v1/push', 'push_address');
+   ```
+
+   Without this address nothing is sent, so a copy of the database can never message anyone.
+
+## Backups
+
+The database copies itself every night and keeps 7 days. The owner can also download a locked copy in the developer console, and should keep one outside Supabase.
+[docs/stage-1-database.md](docs/stage-1-database.md) says how to put something back, under "Backups".
+On Supabase's free plan a project is paused after about a week without use. Someone then has to open the Supabase dashboard and restore it.
+
 ## Forgotten passwords
 
 A developer opens the person in the console and makes a password link to send them. Only the owner can do this for a developer.
@@ -71,7 +87,7 @@ Only the owner can remove a developer. To lock someone out and keep everything, 
 
 ## Before under-18s join
 
-The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, and version 3 what happens when someone is removed. Both are waiting for the owner's approval.
+The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, version 3 what happens when someone is removed, and version 4 the twelve parts added after stage 1. All three are waiting for the owner's approval.
 Its words are in `src/text/en.js` and `src/text/zh.js`. When they change, get them approved again
 and change the version in `src/lib/consent.js`.
 
@@ -88,4 +104,6 @@ and `parent_approvals.consent_version`.
 | `src/lib` | Sign-in, dates and loading |
 | `src/art` | Drawings taken from the designs |
 | `supabase/migrations` | Tables, access rules and actions |
+| `supabase/functions/push` | Sends phone notifications |
+| `scripts` | Opens a downloaded backup |
 | `tests` | Access tests and browser tests |
