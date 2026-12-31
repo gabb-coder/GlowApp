@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
+import { hoursAfter } from '../lib/calendar.js'
 import { serviceTitle, time } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
 import { ask, supabase } from '../lib/supabase.js'
@@ -9,6 +10,7 @@ import { useLoad } from '../lib/useLoad.js'
 import { doing, missing, placesOf, started, useService } from '../lib/worship.js'
 import { Face, Icon, Loading, LoadFailed, Music, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
+import { AddToCalendar } from './AddToCalendar.jsx'
 import { changed } from './MeetingForm.jsx'
 import { Row, TeamFaces } from './Worship.jsx'
 
@@ -31,6 +33,7 @@ export default function Service({ id }) {
         {service.sent && mine.length > 0 && !started(service) && (
           <section className="card" style={{ gap: 12 }}>
             <Answer service={service} reload={reload} />
+            {!cant && <AddToCalendar items={calendarItems(service, t)} />}
           </section>
         )}
         {me.writesWorship && !service.sent && <p className="muted">{t('draftService')}</p>}
@@ -60,6 +63,12 @@ export default function Service({ id }) {
     </FormPage>
   )
 }
+
+// The rehearsal ends when the service starts, if that comes first.
+const calendarItems = ({ id, starts_at: start, rehearsal_at: first }, t) => [
+  { uid: `service-${id}`, title: t('youthService'), start, end: hoursAfter(start, 2) },
+  ...(first ? [{ uid: `rehearsal-${id}`, title: t('worshipRehearsal'), start: first, end: new Date(Math.min(Date.parse(hoursAfter(first, 2)), Date.parse(start))).toISOString() }] : []),
+]
 
 const Key = ({ song }) => {
   const { t } = useApp()

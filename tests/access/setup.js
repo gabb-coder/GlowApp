@@ -122,6 +122,9 @@ export default async function setup({ provide }) {
   await putPrayer(query, people.gabriel.id, cells.Lantern, { daysAgo: 200 })
   await query('insert into prayers (request_id, person_id) values ($1, $2)', [await putPrayer(query, people.mei.id, cells.Cedar, { daysAgo: 200 }), people.gabriel.id])
 
+  // A birthday far enough ahead to show on no screen.
+  await query(`insert into birthdays (person_id, month, day) select $1, extract(month from d), extract(day from d) from (select private.today() + 170 as d) x`, [people.gabriel.id])
+
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))
   await db.end()

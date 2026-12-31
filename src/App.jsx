@@ -25,6 +25,7 @@ import EventPeople from './screens/EventPeople.jsx'
 import EventParent from './screens/EventParent.jsx'
 import Attendance from './screens/Attendance.jsx'
 import FollowUp from './screens/FollowUp.jsx'
+import Trends from './screens/Trends.jsx'
 import Prayer from './screens/Prayer.jsx'
 import Privacy from './screens/Privacy.jsx'
 import NewPassword from './screens/NewPassword.jsx'
@@ -60,6 +61,7 @@ function Inside() {
       <Route path="/cell/details" component={CellForm} />
       {me.takesAttendance && <Route path="/attendance/:id">{({ id }) => <Attendance key={id} id={id} />}</Route>}
       {me.followsUp && <Route path="/follow-up" component={FollowUp} />}
+      {me.seesTrends && <Route path="/trends" component={Trends} />}
       {me.on('prayer_wall') && <Route path="/prayer" component={Prayer} />}
       <Route path="/settings" component={Settings} />
       <Route path="/verse">{me.on('todays_verse') ? <Verse /> : <Redirect to="/" replace />}</Route>

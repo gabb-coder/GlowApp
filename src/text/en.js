@@ -442,8 +442,17 @@ export default {
   // Sermon notes
   // Reading plan
   // Attendance trends
+  seeTrends: 'How many come, week by week', percentCame: '{n}% came', lastMeetings: 'Over the last {n} meetings.', fourBefore: 'In the 4 before, {n}%.',
+  cameShort: 'Came', onTheList: 'On the list', countCame: '{n} of {total} came', chartOf: 'Chart of {n} meetings, from {from} to {to}', seeNumbers: 'See the numbers', showFewer: 'Show fewer',
+  noTrends: 'Not enough weeks yet', noTrendsHint: 'This shows once attendance has been taken at 2 meetings in the last 26 weeks.',
+  newInCell: 'New in the cell', newInCellHint: "People who joined with this cell's code, or were moved in. It leaves out anyone waiting for a parent, or no longer in Glow Gen.", joinedSince: 'New in the cell since {month}: {n}',
+  trendsHint: 'Only totals show here, from the last 26 weeks. Meetings without attendance are left out.',
   // Birthdays
+  birthday: 'My birthday', birthdaysNear: 'Birthdays coming up', birthDay: 'Day', birthMonth: 'Month', needBirthday: 'Choose a day and a month.', removeBirthday: 'Take it away',
+  birthdaySeen: "People in your cell, its leaders and the app's developers will see the day and month. It never shows a year or your age. You can take it away at any time.", birthdayLeap: 'In most years it shows on 28 February.',
   // Add to calendar
+  googleCalendar: 'Google Calendar', otherCalendar: 'Apple or other calendar', worshipRehearsal: 'Worship rehearsal',
+  calendarHint: "Your calendar gets the name, time and place. It won't follow if they change, so check here too.",
   // Places and waiting list
   // Medical details
   // Camp album

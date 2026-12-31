@@ -6,6 +6,7 @@ import { clearPhotos, cutPhoto, openPhoto, savePhoto } from '../lib/photos.js'
 import { ask, noteGuess, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { Dialog, Face, faceCount, Field, Icon, Languages, Password, Problem } from '../ui.jsx'
+import { MyBirthday } from './Birthdays.jsx'
 import { FormPage } from './FormPage.jsx'
 
 // Already opened from the home screen, so there is nothing to add.
@@ -41,6 +42,7 @@ export default function Settings() {
         </section>
         <section className="card options">
           <div className="option"><Icon name="globe" /><span>{t('language')}</span><Languages light /></div>
+          {me.on('birthdays') && <Option icon="cake" onClick={() => setOpen('birthday')}>{t('birthday')}</Option>}
           {!installed() && <Option icon="phone" onClick={() => setOpen('install')}>{t('addToHome')}</Option>}
         </section>
         <section className="card options">
@@ -52,6 +54,7 @@ export default function Settings() {
       </main>
       {open === 'name' && <Name onClose={close('name')} />}
       {open === 'picture' && <Picture onClose={close('picture')} />}
+      {open === 'birthday' && <MyBirthday onClose={close('birthday')} />}
       {open === 'password' && <NewPassword unsure={unsure.current} onClose={close('password')} />}
       {open === 'others' && <Others onClose={close('others')} />}
       {open === 'install' && (
