@@ -8,7 +8,7 @@ import { closePhones, phone, press, see } from './browser.js'
 afterEach(closePhones)
 
 test('the owner makes, saves and can open the file', async () => {
-  const page = await phone('gabriel', '/console')
+  const page = await phone('gabriel', '/console/backups')
   await press(page, 'Download a backup')
   const box = page.getByRole('dialog')
   await box.getByRole('textbox', { name: 'Your own Glow Gen password' }).fill('not this one')
@@ -37,7 +37,9 @@ test('the owner makes, saves and can open the file', async () => {
 })
 
 test('another developer does not see it', async () => {
-  const page = await phone('mei', '/console')
-  await see(page, 'What people can use')
+  const page = await phone('mei', '/console/backups')
+  await see(page, 'People and access')
+  expect(new URL(page.url()).pathname).toBe('/console')
+  expect(await page.locator('.console nav a').allInnerTexts()).toEqual(['People', 'Features', 'Changes', 'Cells'])
   expect(await page.getByText('Download a backup').count()).toBe(0)
 })

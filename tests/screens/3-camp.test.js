@@ -71,7 +71,7 @@ describe('Places and the waiting list', () => {
     await see(page, 'One came free, and you were next in line.')
     await see(page, 'Place confirmed')
     // The log says it happened by itself.
-    const dev = await phone('gabriel', '/console')
+    const dev = await phone('gabriel', '/console/changes')
     await see(dev, 'joel got a place from the waiting list, Glow Generation 2027')
     await see(dev, 'Automatic')
   })
@@ -157,7 +157,7 @@ describe('Medical details', () => {
     await press(leader, 'Open medical details')
     await see(leader, 'Asthma')
     await see(leader, '+60125556666')
-    const dev = await phone('gabriel', '/console')
+    const dev = await phone('gabriel', '/console/changes')
     await see(dev, "Opened ivy's medical details, Glow Generation 2027")
     expect(await dev.getByText('Asthma').count()).toBe(0)
 
@@ -269,7 +269,7 @@ describe('Medical details', () => {
     await press(again, "Yes, that's fine")
     await see(again, "We've kept your answer")
     await stored('select parent_answer, parent_name, photo_ok from event_signups where event_id = $1', [camp], [{ parent_answer: true, parent_name: 'Mrs Tan', photo_ok: true }])
-    await see(await phone('gabriel', '/console'), "ivy's parent said yes to photos, Glow Generation 2027")
+    await see(await phone('gabriel', '/console/changes'), "ivy's parent said yes to photos, Glow Generation 2027")
     await again.reload()
     await see(again, 'It may have been used')
   })

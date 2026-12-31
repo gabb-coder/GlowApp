@@ -589,7 +589,7 @@ test('the log says what was done, never what it said', async () => {
   const news = await putNews(sql, id('rachel'), Lantern, { title: 'Hidden words' })
   await ok(as('mei').from('announcements').delete().eq('id', news))
   await ok(as('mei').rpc('end_reading_plan', { p_plan: await putPlan(sql, null) }))
-  const page = await phone('gabriel', '/console')
+  const page = await phone('gabriel', '/console/changes')
   await see(page, "Took down rachel's announcement, Lantern")
   await see(page, 'Ended the reading plan for everyone')
   expect(await page.getByText('Hidden words').count()).toBe(0)

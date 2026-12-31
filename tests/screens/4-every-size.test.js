@@ -5,6 +5,7 @@ import { sql } from '../access/world.js'
 import { closePhones, phone, press, see } from './browser.js'
 import { fill } from './everything.js'
 import { isTv, next } from '../../src/lib/remote.js'
+import { times } from '../../src/lib/size.js'
 
 const SIZES = {
   'a very small phone': [280, 653], 'a small phone': [320, 568], 'a phone': [390, 844], 'a big phone': [440, 956],
@@ -28,7 +29,7 @@ function faults({ name, menu, outside }) {
   if (document.documentElement.scrollWidth > wide) found.push(`scrolls sideways by ${document.documentElement.scrollWidth - wide}`)
   if (!document.querySelector('h1, .verse')) found.push('nothing on it')
   const shown = [...document.querySelectorAll('nav')].filter((n) => n.getClientRects().length)
-  const want = name === 'console' || (!outside && matchMedia('(min-width: 960px)').matches) || menu ? 1 : 0
+  const want = name.startsWith('console') || (!outside && matchMedia('(min-width: 960px)').matches) || menu ? 1 : 0
   if (shown.length !== want) found.push(`${shown.length} menus, not ${want}`)
   const scrolls = (el) => { for (let up = el.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowX) && up.scrollWidth > up.clientWidth) return true; return false }
   const presses = [...document.querySelectorAll('a, button, input, select, textarea, summary')].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !scrolls(el))
@@ -100,6 +101,49 @@ describe('Every size', () => {
     await page.setViewportSize({ width: 1366, height: 768 })
     const [[a], [b]] = await sides()
     expect(b - a).toBeGreaterThan(400)
+  })
+
+  test('the button at the bottom is as wide as what is above it, beside the menu too', async () => {
+    const page = await phone(...pages.prayer)
+    await page.locator('.prayer').first().waitFor()
+    for (const [width, height] of [[390, 844], [768, 1024], [960, 600], [1366, 768], [1920, 1080]]) {
+      await page.setViewportSize({ width, height })
+      const sides = await page.evaluate(() => ['.prayer', '.ask-bar .button'].map((one) => { const box = document.querySelector(one).getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)] }))
+      expect(Math.abs(sides[0][0] - sides[1][0]) + Math.abs(sides[0][1] - sides[1][1]), `${width}: ${sides}`).toBeLessThanOrEqual(2)
+    }
+  })
+
+  test('the sky reaches behind the round corners, however long the words above are', async () => {
+    const page = await phone(...pages.results, { viewport: { width: 844, height: 390 } })
+    await page.locator('.my-score').waitFor()
+    for (const [width, height] of [[844, 390], [667, 375]]) {
+      await page.setViewportSize({ width, height })
+      expect(await page.evaluate(() => document.querySelector('.scene').getBoundingClientRect().bottom - document.querySelector('.sheet').getBoundingClientRect().top)).toBeGreaterThanOrEqual(32)
+    }
+  })
+
+  test('no word on a tile is broken in two', async () => {
+    const page = await phone(...pages.home)
+    await see(page, 'Glow Generation 2027')
+    for (const width of [700, 744, 768, 960, 1024, 1366]) {
+      await page.setViewportSize({ width, height: 900 })
+      const broken = await page.locator('.tile strong').evaluateAll((all) => all.flatMap((el) => {
+        const text = el.firstChild, range = document.createRange()
+        return [...text.data.matchAll(/\S+/g)].filter((word) => { range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length); return range.getClientRects().length > 1 }).map(String)
+      }))
+      expect([width, broken]).toEqual([width, []])
+    }
+  })
+
+  test('things are drawn by the size of the window, and Ctrl and + always makes them larger', () => {
+    const drawn = (wide, high, ctrl = 1) => times({ tv: false, outer: [wide, high], inner: [wide / ctrl, (high - 90) / ctrl] })
+    expect([[390, 844], [1366, 768], [1920, 1040], [2560, 1440], [3840, 2160]].map((size) => drawn(...size))).toEqual([1, 1, 1.2, 1.5, 2.2])
+    for (const size of [[1920, 1040], [2560, 1440], [3840, 2160]]) {
+      const seen = [1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4].map((ctrl) => drawn(...size, ctrl) * ctrl)
+      for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1] - .001)
+      expect(seen[1]).toBeGreaterThan(seen[0])
+    }
+    expect([960, 1280, 1920, 3840].map((wide) => times({ tv: true, outer: [0, 0], inner: [wide, wide * 9 / 16] }))).toEqual([1, 1.25, 1.75, 3.5])
   })
 
   test('the app may turn with the phone or tablet', () => {
@@ -186,9 +230,9 @@ describe('A TV', () => {
             for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
               from.focus({ preventScroll: true }); from.scrollIntoView({ block: 'center', behavior: 'instant' })
               // Where there is nothing near, the page scrolls, and pressing again goes on from there.
-              for (let i = 0; i < 12; i++) {
-                if (!from.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) || !/Up|Down/.test(key)) break
-                scrollBy({ top: innerHeight * (key === 'ArrowDown' ? .3 : -.3), behavior: 'instant' })
+              for (let i = 0; i < 12 && document.activeElement === from; i++) {
+                from.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+                if (!/Up|Down/.test(key)) break
               }
               const to = document.activeElement
               if (!reached.has(to)) { reached.add(to); todo.push(to) }
@@ -221,6 +265,55 @@ describe('A TV', () => {
       expect(await page.evaluate(() => Boolean(document.activeElement.closest('dialog')) || document.activeElement === document.body)).toBe(true)
     }
     await press(page, 'Leave')
+  })
+
+  test('OK ticks a box, and does not send the form', async () => {
+    const page = await phone('joel', '/prayer', { ...TV, viewport: { width: 1920, height: 1080 } })
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('Only by remote')
+    const hide = page.getByRole('dialog').getByRole('checkbox').last()
+    await hide.focus()
+    const was = await hide.isChecked()
+    await page.keyboard.press('Enter')
+    expect(await hide.isChecked()).toBe(!was)
+    expect(await sql(`select 1 from prayer_requests where body = 'Only by remote'`)).toEqual([])
+  })
+
+  test('OK opens a date, a time or a list for changing, and closes it again', async () => {
+    const page = await phone(...pages.serviceTime, { ...TV, viewport: { width: 1920, height: 1080 } })
+    const day = page.locator('input[type="date"]').first()
+    await day.waitFor()
+    const was = await day.inputValue(), address = page.url()
+    await day.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowUp')
+    const now = await day.inputValue()
+    expect(now).not.toBe(was)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    expect([await day.inputValue(), page.url(), await day.evaluate((el) => el === document.activeElement)]).toEqual([now, address, false])
+
+    const page2 = await phone('gabriel', '/news/new', { ...TV, viewport: { width: 1920, height: 1080 } })
+    const list = page2.getByLabel('Who is it for?')
+    await list.focus()
+    const first = await list.inputValue()
+    await page2.keyboard.press('Enter'); await page2.keyboard.press('ArrowDown'); await page2.keyboard.press('Enter')
+    expect(await list.inputValue()).not.toBe(first)
+    expect(await page2.getByText('Leave without saving?').count()).toBe(0)
+  })
+
+  test('up and down stay on the page, and left goes to the menu', async () => {
+    const page = await phone(...pages.privacy, { ...TV, viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
+    await page.locator('h1').waitFor()
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown')
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500)
+
+    const other = await phone(...pages.sermon, { ...TV, viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
+    await other.locator('.screen a').first().focus()
+    const inMenu = () => other.evaluate(() => Boolean(document.activeElement.closest('.side')))
+    for (let i = 0; i < 12; i++) { await other.keyboard.press(i < 8 ? 'ArrowDown' : 'ArrowUp'); expect(await inMenu()).toBe(false) }
+    await other.keyboard.press('ArrowLeft'); await other.keyboard.press('ArrowLeft'); await other.keyboard.press('ArrowLeft')
+    expect(await inMenu()).toBe(true)
   })
 
   test('on a computer the arrows still scroll', async () => {

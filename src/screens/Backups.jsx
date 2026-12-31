@@ -16,17 +16,17 @@ export function Backups() {
   const [open, setOpen] = useState(false)
   const { data, error, reload } = useLoad(() => ask(supabase.rpc('backup_state')), [])
   const old = data && !(Date.now() - Date.parse(data.downloaded) < MONTH)
-  return (
-    <section className="panel backups" id="backups">
-      <h2>{t('backups')}</h2>
-      {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
+  return <>
+    <h1>{t('backups')}</h1>
+    {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : (
+      <section className="panel backups" aria-label={t('backups')}>
         <p className="muted small">{t(data.nightly ? 'backupNightly' : 'backupNone', { at: data.nightly && logTime(data.nightly, language) })}</p>
         <p className={old ? 'alert small' : 'muted small'}>{data.downloaded ? t('backupLast', { at: logTime(data.downloaded, language) }) : t('backupNever')}</p>
         <button type="button" className="button slim" onClick={() => setOpen(true)}><Icon name="lock" />{t('backupGet')}</button>
-      </>}
-      {open && <Download onClose={() => { setOpen(false); reload() }} />}
-    </section>
-  )
+      </section>
+    )}
+    {open && <Download onClose={() => { setOpen(false); reload() }} />}
+  </>
 }
 
 function Download({ onClose }) {

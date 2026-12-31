@@ -57,6 +57,6 @@ export async function fill() {
     worship: ['joel', '/worship'], worshipLeader: ['gabriel', '/worship'], service: ['joel', `/worship/${service.id}`], serviceLeader: ['gabriel', `/worship/${service.id}`], roster: ['esther', `/worship/${service.id}/roster`], songs: ['esther', `/worship/${service.id}/songs`], team: ['esther', '/worship/team'], serviceTime: ['esther', '/worship/new'],
     events: ['esther', '/events'], camp: ['joel', `/events/${camp}`], campLeader: ['esther', `/events/${camp}`], games: ['joel', `/events/${games}`], eventForm: ['esther', `/events/${camp}/edit`], eventPeople: ['esther', `/events/${camp}/people`], contacts: ['esther', `/events/${camp}/contacts`], medical: ['joel', `/events/${camp}/medical`], album: ['esther', `/events/${past}/album`],
     prayer: ['joel', '/prayer'], news: ['gabriel', '/news'], newsForm: ['gabriel', '/news/new'], sermons: ['esther', '/sermons'], sermon: ['joel', `/sermons/${sermon}`], sermonForm: ['gabriel', `/sermons/${sermon}/edit`], plan: ['joel', '/plan'], planForm: ['rachel', '/plan/new'],
-    console: ['gabriel', '/console'],
+    console: ['gabriel', '/console'], consoleFeatures: ['gabriel', '/console/features'], consoleChanges: ['gabriel', '/console/changes'], consoleCells: ['gabriel', '/console/cells'], consoleBackups: ['gabriel', '/console/backups'],
   }
 }

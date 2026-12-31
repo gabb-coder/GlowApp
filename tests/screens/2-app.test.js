@@ -59,6 +59,9 @@ test('it can be added to the home screen', async () => {
   }
 })
 
+// Presses a part in the console's menu.
+const part = (page, name) => page.locator('.console nav').getByRole('link', { name, exact: true }).click()
+
 describe('Joining', () => {
   test('an adult joins with a code and gets in', async () => {
     const page = await phone(null)
@@ -90,7 +93,7 @@ describe('Joining', () => {
     await teen.getByLabel("Parent or guardian's phone").fill('012-999 8888')
     await press(teen, 'Ask my parent to approve')
     await see(teen, 'Waiting for your parent')
-    for (const path of ['/cell', '/console', '/cell/meeting']) {
+    for (const path of ['/cell', '/console', '/console/features', '/console/backups', '/cell/meeting']) {
       await teen.goto(app + path)
       await see(teen, 'Waiting for your parent')
       expect(await teen.getByText('Mark 2:1-12').count()).toBe(0)
@@ -351,7 +354,7 @@ describe('Cell page', () => {
     const page = await phone('joel', '/cell')
     await see(page, 'Mark 2:1-12')
     expect(await page.getByText('For leaders').count()).toBe(0)
-    for (const path of ['/console', `/cell/meeting?cell=${cells.Lantern}`, `/cell/details?cell=${cells.Lantern}`]) {
+    for (const path of ['/console', '/console/changes', `/cell/meeting?cell=${cells.Lantern}`, `/cell/details?cell=${cells.Lantern}`]) {
       await page.goto(app + path)
       await page.waitForURL((url) => ['/', '/cell'].includes(url.pathname))
       await page.getByRole('navigation').waitFor()
@@ -571,6 +574,7 @@ describe('Settings', () => {
     await stored('select photo from profiles where id = $1', [id('esther')], [{ photo: null }])
     await developer.getByRole('button', { name: 'Take down photo' }).waitFor({ state: 'detached' })
     await press(developer, 'Close')
+    await part(developer, 'Changes')
     await see(developer, "Took down esther's photo")
   })
 
@@ -831,8 +835,10 @@ describe("Today's verse", () => {
   })
 
   test('switched off, members keep the usual verse and cannot open the page, and developers can', async () => {
-    const dev = await phone('gabriel', '/console', { viewport: { width: 1200, height: 900 } })
-    await dev.getByRole('switch', { name: "Today's verse" }).click()
+    const dev = await phone('gabriel', '/console/features', { viewport: { width: 1200, height: 900 } })
+    await dev.getByRole('switch', { name: "Today's verse", checked: true }).click()
+    await dev.getByRole('switch', { name: "Today's verse", checked: false }).waitFor()
+    await part(dev, 'Changes')
     await see(dev, "Switched off Today's verse")
     try {
       const page = await phone('joel', '/verse')
@@ -943,6 +949,48 @@ describe('Developer console', () => {
   const level = (page, name) => page.getByLabel(`Account level for ${name}`)
   const stands = `select level::text, status::text from profiles where id = $1`
 
+  test('each part is a page of its own, one press away', async () => {
+    const page = await phone('gabriel', '/console')
+    // [in the menu, its address, its title, something only it has]
+    const parts = [['People', '/console', 'People and access', page.getByLabel('Find a person')], ['Features', '/console/features', 'What people can use', page.getByRole('switch', { name: 'Prayer wall' })],
+      ['Changes', '/console/changes', 'Recent changes', page.locator('.log small')], ['Cells', '/console/cells', 'Cells', page.getByRole('link', { name: 'New cell' })], ['Backups', '/console/backups', 'Backups', page.getByRole('button', { name: 'Download a backup' })]]
+    const only = async ([name, path, title, thing]) => {
+      await thing.first().waitFor()
+      expect([new URL(page.url()).pathname, await page.locator('h1').allInnerTexts(), await page.title(), await page.locator('.console [aria-current]').allInnerTexts()]).toEqual([path, [title], `${title}, Glow Gen`, [name]])
+      for (const other of parts) if (other[0] !== name) expect(await other[3].count(), `${other[0]} on ${name}`).toBe(0)
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+      await page.evaluate(() => scrollTo(0, 1e6))
+    }
+    for (const one of [...parts, parts[0]]) { await part(page, one[0]); await only(one) }
+    // The way back in the browser, and opening an address again, keep to the page.
+    await page.goBack(); await only(parts[4])
+    await page.reload(); await only(parts[4])
+    // From a cell's details they come back to the cells.
+    await part(page, 'Cells')
+    await page.getByRole('link', { name: 'Change: Lantern cell' }).click()
+    await page.getByRole('link', { name: 'Back', exact: true }).click()
+    await only(parts[3])
+  })
+
+  test('the way back to the app is a big button that stays in view', async () => {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
+      const page = await phone('gabriel', '/console', { viewport })
+      await page.getByLabel('Find a person').waitFor()
+      const seen = (name) => page.locator('.console .side').getByRole('link', { name, exact: true }).evaluate((el) => {
+        const box = el.getBoundingClientRect(), top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return el.contains(top) && box.x >= 0 && box.right <= innerWidth && Math.min(box.width, box.height) >= 44
+      })
+      for (const down of [0, 1e6]) {
+        await page.evaluate((y) => scrollTo(0, y), down)
+        for (const name of ['Back to the app', 'People', 'Features', 'Changes', 'Cells', 'Backups']) expect(await seen(name), `${name} at ${viewport.width}, ${down}`).toBe(true)
+      }
+      await page.getByRole('link', { name: 'Back to the app' }).click()
+      await see(page, 'Your week')
+      expect(new URL(page.url()).pathname).toBe('/')
+      await page.context().close()
+    }
+  })
+
   test('finds people and changes a level, and the change is logged', async () => {
     const page = await phone('gabriel', '/console', wide)
     await page.getByLabel('Find a person').fill('oliv')
@@ -955,6 +1003,7 @@ describe('Developer console', () => {
     await page.getByLabel('Quizzes').click()
     await stored(`select area::text from leader_areas where person_id = $1`, [id('olive')], [{ area: 'quizzes' }])
     await press(page, 'Close')
+    await part(page, 'Changes')
     await see(page, 'Made olive a leader')
     await see(page, 'Gave olive access to quizzes')
   })
@@ -988,8 +1037,10 @@ describe('Developer console', () => {
     await level(owner, 'ivy').selectOption('developer')
     await stored(stands, [id('ivy')], [{ level: 'member', status: 'active' }])
     await press(owner, 'Yes, do it')
-    await see(owner, 'Made ivy a developer')
     await stored(stands, [id('ivy')], [{ level: 'developer', status: 'active' }])
+    await part(owner, 'Changes')
+    await see(owner, 'Made ivy a developer')
+    await part(owner, 'People')
     await level(owner, 'ivy').selectOption('member')
     await see(owner, 'Take developer access from ivy?')
     await see(owner, 'They become a member')
@@ -1015,7 +1066,7 @@ describe('Developer console', () => {
     await see(mine, 'daniel')
     expect(mine.url()).not.toContain('#')
 
-    await page.reload()
+    await page.goto(`${app}/console/changes`)
     await see(page, 'daniel has a new password')
     await see(page, 'Link from mei')
 
@@ -1082,7 +1133,7 @@ describe('Developer console', () => {
   })
 
   test('a slow console change does not bring the last person back after they sign out', async () => {
-    const page = await phone('mei', '/console')
+    const page = await phone('mei', '/console/features')
     let release
     const held = new Promise((r) => { release = r })
     await page.route('**/rest/v1/feature_switches?*key=eq*', async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }) })
@@ -1144,9 +1195,11 @@ describe('Developer console', () => {
   })
 
   test('switching cell groups off closes it for members but not developers', async () => {
-    const page = await phone('gabriel', '/console', wide)
-    const cellGroups = page.getByRole('switch', { name: 'Cell groups' })
-    await cellGroups.click()
+    const page = await phone('gabriel', '/console/features', wide)
+    const cellGroups = (checked) => page.getByRole('switch', { name: 'Cell groups', checked })
+    await cellGroups(true).click()
+    await cellGroups(false).waitFor()
+    await part(page, 'Changes')
     await see(page, 'Switched off Cell groups')
     try {
       const member = await phone('joel', '/cell')
@@ -1156,8 +1209,10 @@ describe('Developer console', () => {
       await page.goto(`${app}/cell?cell=${cells.Lantern}`)
       await see(page, 'Mark 2:1-12')
     } finally {
-      await page.goto(`${app}/console`)
-      await cellGroups.click()
+      await page.goto(`${app}/console/features`)
+      await cellGroups(false).click()
+      await cellGroups(true).waitFor()
+      await part(page, 'Changes')
       await see(page, 'Switched on Cell groups')
     }
   })
@@ -1221,6 +1276,7 @@ describe('Developer console', () => {
     await change.waitFor({ state: 'detached' })
     await press(page, 'Yes, remove them')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await part(page, 'Changes')
     await see(page, 'Removed Wendy Ooi from Glow Gen')
     // Lines from before they left still say who it was.
     await see(page, 'Wendy Ooi joined')
@@ -1756,7 +1812,7 @@ describe('Worship', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel this service' }).click()
     await stored('select cancelled_at is not null as gone from worship_services where id = $1', [service.id], [{ gone: true }])
     await see(page, 'No leader yet')
-    const dev = await phone('gabriel', '/console')
+    const dev = await phone('gabriel', '/console/changes')
     await see(dev, 'Changed what ivy can do in worship')
     await see(dev, 'Cancelled the service')
   })
@@ -2350,6 +2406,8 @@ describe('Attendance and follow-up', () => {
     await page.getByRole('button', { name: 'Change access for esther' }).click()
     await page.getByRole('checkbox', { name: 'Youth pastor' }).click()
     await stored(`select count(*)::int n from leader_areas where person_id = $1 and area = 'pastor'`, [id('esther')], [{ n: 1 }])
+    await press(page, 'Close')
+    await part(page, 'Changes')
     await page.getByText('Gave esther access to follow-up in every cell').waitFor()
     try {
       const pastor = await phone('esther')
@@ -2511,7 +2569,7 @@ describe('Prayer wall', () => {
     await press(leader, 'Take it down')
     await see(leader, 'Nothing here yet')
 
-    const dev = await phone('gabriel', '/console', { viewport: { width: 1280, height: 900 } })
+    const dev = await phone('gabriel', '/console/changes', { viewport: { width: 1280, height: 900 } })
     await see(dev, 'Took down a prayer request, Lantern cell')
     await see(dev, 'Looked up who asked for prayer, Lantern cell')
   })
@@ -2664,7 +2722,7 @@ describe('Prayer wall', () => {
 test('nothing runs off the side of a small phone, in either language', async () => {
   const small = { viewport: { width: 320, height: 640 } }
   await Promise.all(['en-GB', 'zh-CN'].map(async (locale) => {
-    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['gabriel', '/'], ['gabriel', '/verse'], ['gabriel', '/quiz'], ['gabriel', '/quiz/new'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console']]) {
+    for (const [who, path] of [[null, '/'], [null, '/privacy'], [null, '/password#none'], ['hannah', '/'], ['hannah', '/settings'], ['gabriel', '/'], ['gabriel', '/verse'], ['gabriel', '/quiz'], ['gabriel', '/quiz/new'], ['rachel', '/cell'], ['rachel', `/cell/meeting?cell=${cells.Lantern}`], ['gabriel', '/console'], ['gabriel', '/console/features'], ['gabriel', '/console/changes'], ['gabriel', '/console/cells'], ['gabriel', '/console/backups']]) {
       const page = await phone(who, path, { ...small, locale })
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)

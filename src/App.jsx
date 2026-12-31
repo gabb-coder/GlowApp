@@ -68,7 +68,7 @@ function Inside() {
   if (me.status !== 'active') return <Locked />
   // The console has a menu of its own.
   return <>
-    {path !== '/console' && <Side leave={(to) => (e) => { if (!mayLeave(to)) e.preventDefault() }} />}
+    {!/^\/console(\/|$)/.test(path) && <Side leave={(to) => (e) => { if (!mayLeave(to)) e.preventDefault() }} />}
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/cell" component={Cell} />
@@ -111,7 +111,7 @@ function Inside() {
       {me.on('sermon_notes') && <Route path="/sermons/:id">{({ id }) => <Sermon key={id} id={id} />}</Route>}
       {me.on('reading_plan') && <Route path="/plan" component={Plan} />}
       {me.on('reading_plan') && <Route path="/plan/new" component={NewPlan} />}
-      <Route path="/console">{me.isDeveloper ? <Suspense fallback={null}><Console /></Suspense> : <Redirect to="/" replace />}</Route>
+      <Route path="/console/:part?">{({ part }) => (me.isDeveloper ? <Suspense fallback={null}><Console part={part} /></Suspense> : <Redirect to="/" replace />)}</Route>
       <Route><Redirect to="/" replace /></Route>
     </Switch>
   </>

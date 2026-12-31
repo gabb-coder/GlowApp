@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'wouter'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { quizName } from '../lib/quiz.js'
@@ -19,115 +19,106 @@ const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse',
   'announcements', 'sermon_notes', 'reading_plan', 'birthdays', 'attendance_trends', 'add_to_calendar', 'camp_medical', 'camp_album', 'notifications']
 const PAGE = 20
-const LOG_PAGE = 8
 
 const run = (name, args) => ask(supabase.rpc(name, args))
 
 const whyNot = (t) => (error) => (/not active/.test(error.message) ? t('needsActive') : '')
 
 // Supabase returns at most 1,000 rows at a time, so ask again until there are no more.
-async function everyone() {
+async function everyone(columns) {
   const all = []
   for (;;) {
     const page = await ask(supabase.from('profiles')
-      .select('id, name, avatar, photo, level, status, cell_id, person_details(email, birth_year), leader_areas(area, cell_id), parent_approvals(parent_phone, answer)')
-      .order('created_at').order('id').range(all.length, all.length + 999))
+      .select(columns).order('created_at').order('id').range(all.length, all.length + 999))
     all.push(...page)
-    // Whoever has the most access comes first, as in the design.
-    if (page.length < 1000) return all.sort((a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || a.name.localeCompare(b.name))
+    if (page.length < 1000) return all
   }
 }
 
-export default function Console() {
-  const { t, language, me } = useApp()
-  const page = usePageTitle()
-  const [open, setOpen] = useState(null)
-  const [section, setSection] = useState(location.hash.slice(1) || 'people')
-  const [logSize, setLogSize] = useState(LOG_PAGE)
-  const { data, error, reload } = useLoad(async () => {
-    const [people, cells, owners, codes, switches, links, gone] = await Promise.all([
-      everyone(),
-      ask(supabase.from('cells').select('*').order('name')),
-      ask(supabase.from('owner').select('person_id')),
-      ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
-      ask(supabase.from('feature_switches').select('*')),
-      ask(supabase.rpc('parent_links')),
-      ask(supabase.from('activity_log').select('person_id, details').eq('action', 'person_removed').order('id', { ascending: false })),
-    ])
-    const owner = owners[0]?.person_id
-    // The owner always comes first.
-    people.sort((a, b) => (b.id === owner) - (a.id === owner))
-    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches, links, gone: gone.map((g) => ({ id: g.person_id, name: g.details.name })) }
-  }, [])
-  const log = useLoad(() => ask(supabase.from('activity_log').select('*').order('id', { ascending: false }).limit(logSize + 1)), [logSize])
-  // Keep showing the shorter list while a longer one loads.
-  const [shownLog, setShownLog] = useState(null)
-  if (log.data && log.data !== shownLog) setShownLog(log.data)
+const allCells = () => ask(supabase.from('cells').select('*').order('name'))
 
-  const refresh = () => Promise.all([reload(), log.reload()])
-  const cellName = (id) => {
-    const cell = data?.cells.find((c) => c.id === id)
+function useCellName(cells) {
+  const { t, language } = useApp()
+  return (id) => {
+    const cell = cells?.find((c) => c.id === id)
     return cell ? t('cellName', { name: ourName(cell, language) }) : t('noParticularCell')
   }
-  const person = data?.people.find((p) => p.id === open?.id)
-  // The log can still name whoever was removed.
-  const named = data && [...data.people, ...data.gone]
+}
 
+// Each part is a page of its own, at /console and /console/<id>.
+const PARTS = [
+  { id: '', name: 'people', icon: 'people', Page: People },
+  { id: 'features', name: 'features', icon: 'switch', Page: Features },
+  { id: 'changes', name: 'changes', icon: 'clock', Page: Changes },
+  { id: 'cells', name: 'cells', icon: 'cells', Page: Cells },
+  { id: 'backups', name: 'backups', icon: 'lock', Page: Backups, ownerOnly: true },
+]
+
+export default function Console({ part = '' }) {
+  const { me } = useApp()
+  const parts = PARTS.filter((p) => !p.ownerOnly || me.isOwner)
+  const here = parts.find((p) => p.id === part)
+  return here ? <Frame parts={parts} here={here} /> : <Redirect to="/console" replace />
+}
+
+function Frame({ parts, here }) {
+  const { t, me } = useApp()
+  const page = usePageTitle()
+  useLayoutEffect(() => { scrollTo(0, 0) }, [here])
   return (
     <div ref={page} className="console">
       <aside className="side">
         <div className="side-top">
-          <span className="serif">Glow Gen</span>
+          <div className="side-head">
+            <Link href="/" className="round out" aria-label={t('backToApp')} title={t('backToApp')}><Icon name="back" size={26} weight={2.8} /></Link>
+            <span><span className="serif">Glow Gen</span><small>{t('console')}</small></span>
+          </div>
           <nav aria-label={t('console')}>
-            {[['people', 'people'], ['features', 'tick'], ['changes', 'book'], ['cells', 'home']].map(([id, icon]) => (
-              <a key={id} href={`#${id}`} aria-current={section === id ? 'location' : undefined} onClick={() => setSection(id)}><Icon name={icon} />{t(id)}</a>
+            {parts.map(({ id, name, icon }) => (
+              <Link key={id} href={id ? `/console/${id}` : '/console'} aria-current={id === here.id ? 'page' : undefined}><Icon name={icon} />{t(name)}</Link>
             ))}
           </nav>
         </div>
         <div className="side-scene"><img src={scene} alt="" /></div>
-        <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br /><Link href="/">{t('backToApp')}</Link></span></div>
+        <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br />{t(me.isOwner ? 'owner' : 'developer')}</span></div>
       </aside>
-      <main className="board" id="people">
-        {!data ? <div className="wide">{error ? <LoadFailed again={reload} /> : <Loading />}</div> : <>
-          <People data={data} cellName={cellName} refresh={refresh} onOpen={setOpen}>
-            <section className="panel" id="changes">
-              <h2>{t('recentChanges')}</h2>
-              {log.error && !shownLog ? <LoadFailed again={log.reload} /> : !shownLog ? <Loading /> : <>
-                <ul className="log across">
-                  {shownLog.slice(0, logSize).map((entry) => <Change key={entry.id} entry={entry} people={named} cellName={cellName} />)}
-                </ul>
-                {shownLog.length === 0 && <p className="muted">{t('noChanges')}</p>}
-                {shownLog.length > logSize && <button type="button" className="button slim" onClick={() => setLogSize(logSize + 20)}>{t('showMore')}</button>}
-              </>}
-            </section>
-          </People>
-          <div className="narrow">
-            <Features switches={data.switches} refresh={refresh} />
-            <section className="panel" id="cells">
-              <h2>{t('cells')}</h2>
-              <ul className="log">
-                {data.cells.map((c) => (
-                  <li key={c.id} className="between"><span>{cellName(c.id)}</span>
-                    <Link href={`/cell/details?cell=${c.id}&from=console`} className="link" aria-label={`${t('change')}: ${cellName(c.id)}`}>{t('change')}</Link></li>
-                ))}
-              </ul>
-              <Link href="/cell/details?from=console" className="button slim"><Icon name="plus" weight={2.3} />{t('newCell')}</Link>
-            </section>
-            {me.isOwner && <Backups />}
-          </div>
-        </>}
-      </main>
-      {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onRemove={() => setOpen({ kind: 'remove', person })} onClose={() => setOpen(null)} />}
-      {/* Keeps the person itself: they leave the list before their files are gone. */}
-      {open?.kind === 'remove' && <Remove person={open.person} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={refresh} onClose={() => setOpen(null)}
-        onDone={() => setOpen(open.level === 'leader' ? { kind: 'person', id: person.id } : null)} />}
+      <main className="board"><here.Page /></main>
     </div>
   )
 }
 
-function People({ data, cellName, refresh, onOpen, children }) {
+function People() {
+  const { t } = useApp()
+  const [open, setOpen] = useState(null)
+  const { data, error, reload } = useLoad(async () => {
+    const [people, cells, owners, codes, links] = await Promise.all([
+      everyone('id, name, avatar, photo, level, status, cell_id, person_details(email, birth_year), leader_areas(area, cell_id), parent_approvals(parent_phone, answer)'),
+      allCells(),
+      ask(supabase.from('owner').select('person_id')),
+      ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
+      ask(supabase.rpc('parent_links')),
+    ])
+    const owner = owners[0]?.person_id
+    // The owner first, then whoever has the most access, as in the design.
+    people.sort((a, b) => (b.id === owner) - (a.id === owner) || LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || a.name.localeCompare(b.name))
+    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), links }
+  }, [])
+  const cellName = useCellName(data?.cells)
+  const person = data?.people.find((p) => p.id === open?.id)
+  const close = () => setOpen(null)
+  if (!data) return <><h1>{t('peopleAndAccess')}</h1>{error ? <LoadFailed again={reload} /> : <Loading />}</>
+  return <>
+    <List data={data} cellName={cellName} onOpen={setOpen} />
+    {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={reload} onClose={close} />}
+    {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={reload} onRemove={() => setOpen({ kind: 'remove', person })} onClose={close} />}
+    {/* Keeps the person itself: they leave the list before their files are gone. */}
+    {open?.kind === 'remove' && <Remove person={open.person} refresh={reload} onClose={close} />}
+    {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={reload} onClose={close}
+      onDone={() => setOpen(open.level === 'leader' ? { kind: 'person', id: person.id } : null)} />}
+  </>
+}
+
+function List({ data, cellName, onOpen }) {
   const { t, language, me } = useApp()
   const [search, setSearch] = useState('')
   const [size, setSize] = useState(PAGE)
@@ -155,40 +146,91 @@ function People({ data, cellName, refresh, onOpen, children }) {
         <button type="button" className="button main" onClick={() => onOpen({ kind: 'code' })}><Icon name="plus" weight={2.3} />{t('newInviteCode')}</button>
       </div>
     </div>
-    <div className="wide">
-      <section className="panel" aria-label={t('people')}>
-        <div className="scroll">
-          <table role="table">
-            <thead role="rowgroup"><tr role="row">
-              <th scope="col" role="columnheader" style={{ width: '31%' }}>{t('person')}</th><th scope="col" role="columnheader" style={{ width: 140 }}>{t('accountLevel')}</th>
-              <th scope="col" role="columnheader">{t('cellOrArea')}</th><th scope="col" role="columnheader" style={{ width: 154 }}>{t('status')}</th><th scope="col" role="columnheader" style={{ width: 58 }}><span className="hidden">{t('change')}</span></th>
-            </tr></thead>
-            <tbody role="rowgroup">
-              {shown.map((p) => (
-                <tr key={p.id} role="row">
-                  <th scope="row" role="rowheader"><span className="person"><Face person={p} size={40} /><span><strong>{p.name}</strong><small>{p.person_details?.email}</small></span></span></th>
-                  <td role="cell">
-                    <span className={`level ${p.level}`}>
-                      <select aria-label={t('levelFor', { name: p.name })} value={p.level} disabled={fixed(p)} onChange={(e) => choose(p, e.target.value)}>
-                        {levels(p).map((l) => <option key={l} value={l}>{t(p.id === data.owner ? 'owner' : l)}</option>)}
-                      </select>
-                      <Icon name="down" size={16} weight={2.4} />
-                    </span>
-                  </td>
-                  <td role="cell" className="leads">{area(p)}</td>
-                  <td role="cell"><span className={`badge ${p.status}`}>{t(p.status)}</span></td>
-                  <td role="cell" className="open"><button type="button" className="link" aria-label={t('editPerson', { name: p.name })} onClick={() => onOpen({ kind: 'person', id: p.id })}>{t('edit')}</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!found.length && <p style={{ paddingTop: 14 }}>{t('nobodyFound')}</p>}
-        <p className="muted small" style={{ paddingTop: 14 }}>{t('showing', { n: shown.length, total: data.people.length })}</p>
-        {found.length > size && <button type="button" className="button slim" style={{ marginTop: 12 }} onClick={() => setSize(size + 50)}>{t('showMore')}</button>}
+    <section className="panel" aria-label={t('people')}>
+      <div className="scroll">
+        <table role="table">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader" style={{ width: '31%' }}>{t('person')}</th><th scope="col" role="columnheader" style={{ width: 140 }}>{t('accountLevel')}</th>
+            <th scope="col" role="columnheader">{t('cellOrArea')}</th><th scope="col" role="columnheader" style={{ width: 154 }}>{t('status')}</th><th scope="col" role="columnheader" style={{ width: 58 }}><span className="hidden">{t('change')}</span></th>
+          </tr></thead>
+          <tbody role="rowgroup">
+            {shown.map((p) => (
+              <tr key={p.id} role="row">
+                <th scope="row" role="rowheader"><span className="person"><Face person={p} size={40} /><span><strong>{p.name}</strong><small>{p.person_details?.email}</small></span></span></th>
+                <td role="cell">
+                  <span className={`level ${p.level}`}>
+                    <select aria-label={t('levelFor', { name: p.name })} value={p.level} disabled={fixed(p)} onChange={(e) => choose(p, e.target.value)}>
+                      {levels(p).map((l) => <option key={l} value={l}>{t(p.id === data.owner ? 'owner' : l)}</option>)}
+                    </select>
+                    <Icon name="down" size={16} weight={2.4} />
+                  </span>
+                </td>
+                <td role="cell" className="leads">{area(p)}</td>
+                <td role="cell"><span className={`badge ${p.status}`}>{t(p.status)}</span></td>
+                <td role="cell" className="open"><button type="button" className="link" aria-label={t('editPerson', { name: p.name })} onClick={() => onOpen({ kind: 'person', id: p.id })}>{t('edit')}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!found.length && <p style={{ paddingTop: 14 }}>{t('nobodyFound')}</p>}
+      <p className="muted small" style={{ paddingTop: 14 }}>{t('showing', { n: shown.length, total: data.people.length })}</p>
+      {found.length > size && <button type="button" className="button slim" style={{ marginTop: 12 }} onClick={() => setSize(size + 50)}>{t('showMore')}</button>}
+    </section>
+  </>
+}
+
+function Changes() {
+  const { t } = useApp()
+  const [size, setSize] = useState(PAGE)
+  const { data, error, reload } = useLoad(async () => {
+    const [people, cells, gone, log] = await Promise.all([
+      everyone('id, name, avatar, photo'),
+      allCells(),
+      ask(supabase.from('activity_log').select('person_id, details').eq('action', 'person_removed').order('id', { ascending: false })),
+      ask(supabase.from('activity_log').select('*').order('id', { ascending: false }).limit(size + 1)),
+    ])
+    // The log can still name whoever was removed.
+    return { people: [...people, ...gone.map((g) => ({ id: g.person_id, name: g.details.name }))], cells, log: log.slice(0, size), more: log.length > size }
+  }, [size])
+  // Keep showing the shorter list while a longer one loads.
+  const [shown, setShown] = useState(null)
+  if (data && data !== shown) setShown(data)
+  const cellName = useCellName(shown?.cells)
+  return <>
+    <h1>{t('recentChanges')}</h1>
+    {!shown && !error && <Loading />}
+    {shown && (
+      <section className="panel" aria-label={t('recentChanges')}>
+        <ul className="log">{shown.log.map((entry) => <Change key={entry.id} entry={entry} people={shown.people} cellName={cellName} />)}</ul>
+        {shown.log.length === 0 && <p className="muted">{t('noChanges')}</p>}
+        {shown.more && !error && <button type="button" className="button slim" disabled={!data} onClick={() => setSize(size + PAGE)}>{t('showMore')}</button>}
       </section>
-      {children}
+    )}
+    {error && <LoadFailed again={reload} />}
+  </>
+}
+
+function Cells() {
+  const { t } = useApp()
+  const { data, error, reload } = useLoad(allCells, [])
+  const cellName = useCellName(data)
+  return <>
+    <div className="board-top">
+      <h1>{t('cells')}</h1>
+      <Link href="/cell/details?from=console" className="button main"><Icon name="plus" weight={2.3} />{t('newCell')}</Link>
     </div>
+    {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : (
+      <section className="panel" aria-label={t('cells')}>
+        <ul className="log">
+          {data.map((c) => (
+            <li key={c.id} className="between"><span>{cellName(c.id)}</span>
+              <Link href={`/cell/details?cell=${c.id}&from=console`} className="link" aria-label={`${t('change')}: ${cellName(c.id)}`}>{t('change')}</Link></li>
+          ))}
+        </ul>
+        {data.length === 0 && <p className="muted">{t('noChanges')}</p>}
+      </section>
+    )}
   </>
 }
 
@@ -217,28 +259,30 @@ function Change({ entry, people, cellName }) {
   )
 }
 
-function Features({ switches, refresh }) {
+function Features() {
   const { t, reloadMe } = useApp()
+  const { data, error, reload } = useLoad(() => ask(supabase.from('feature_switches').select('*')), [])
+  const isOn = (key) => Boolean(data.find((s) => s.key === key)?.is_on)
   const flip = useAction(async (key, on) => {
     await changed(supabase.from('feature_switches').update({ is_on: on }).eq('key', key).select('key'))
-    await Promise.all([refresh(), reloadMe()])
+    await Promise.all([reload(), reloadMe()])
   })
-  return (
-    <section className="panel" id="features">
-      <h2>{t('whatPeopleCanUse')}</h2>
-      <p className="muted small" style={{ margin: '5px 0 6px' }}>{t('switchHint')}</p>
-      {FEATURES.map((key) => {
-        const on = Boolean(switches.find((s) => s.key === key)?.is_on)
-        return (
-          <button key={key} type="button" role="switch" aria-checked={on} className="switch" aria-disabled={flip.busy} onClick={() => flip.run(key, !on)}>
-            <span>{t(key)}</span><span>{t(on ? 'on' : 'off')}<i /></span>
-          </button>
-        )
-      })}
-      {!switches.find((s) => s.key === 'cell_groups')?.is_on && <p className="muted small">{t('cellsOffHint')}</p>}
-      <Problem>{flip.problem}</Problem>
-    </section>
-  )
+  return <>
+    <div><h1>{t('whatPeopleCanUse')}</h1><p className="muted" style={{ marginTop: 6 }}>{t('switchHint')}</p></div>
+    {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : (
+      <section className="panel" aria-label={t('features')}>
+        <div className="switches">
+          {FEATURES.map((key) => (
+            <button key={key} type="button" role="switch" aria-checked={isOn(key)} className="switch" aria-disabled={flip.busy} onClick={() => flip.run(key, !isOn(key))}>
+              <span>{t(key)}</span><span>{t(isOn(key) ? 'on' : 'off')}<i /></span>
+            </button>
+          ))}
+        </div>
+        {!isOn('cell_groups') && <p className="muted small">{t('cellsOffHint')}</p>}
+        <Problem>{flip.problem}</Problem>
+      </section>
+    )}
+  </>
 }
 
 function Level({ person, level, refresh, onClose, onDone }) {

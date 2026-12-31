@@ -24,7 +24,7 @@ export default function CellForm() {
     setFirst((old) => old ?? cell)
   }, [cellId])
   if (!(me.isDeveloper || me.leads.includes(cellId))) return <Redirect to="/cell" replace />
-  const back = params.get('from') === 'console' ? '/console' : `/cell?cell=${cellId}`
+  const back = params.get('from') === 'console' ? '/console/cells' : `/cell?cell=${cellId}`
   return (
     <FormPage title={t(cellId ? 'cellDetails' : 'newCell')} back={back}>
       {first ? <Form first={first} back={back} /> : <main className="sheet">{error ? <LoadFailed again={reload} /> : <Loading />}</main>}

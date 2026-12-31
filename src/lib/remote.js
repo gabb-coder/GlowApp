@@ -30,29 +30,70 @@ function typing(el, way) {
   return el.selectionEnd === null || (way < 0 ? el.selectionEnd > 0 : el.selectionStart < el.value.length)
 }
 
+// With OK, a date, a time or a list is opened for changing with the arrows, and closed again. Without this OK would send the form.
+const CHANGES = 'select, input[type="date"], input[type="time"], input[type="datetime-local"]'
+let changing = null
+function change(el) {
+  changing?.removeAttribute('data-changing')
+  changing = el
+  changing?.setAttribute('data-changing', '')
+}
+
+function ok(e) {
+  const at = e.target
+  if (at.matches('input[type="checkbox"], input[type="radio"]')) { e.preventDefault(); return at.click() }
+  if (!at.matches(CHANGES)) return
+  // Android opens a list by itself, and has a box of its own for dates and times.
+  if (/Android/.test(navigator.userAgent)) {
+    if (at.matches('select') || !at.showPicker) return
+    e.preventDefault()
+    try { at.showPicker() } catch { change(at) }
+    return
+  }
+  e.preventDefault()
+  change(changing === at ? null : at)
+}
+
 export function listen() {
+  // Where they were, for when a button is switched off or a box closes under them.
+  let last = null
+  addEventListener('focusin', (e) => { last = e.target; if (changing && changing !== e.target) change(null) })
   addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === 'Enter') return ok(e)
     const way = WAYS[e.key]
-    if (!way || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
-    const at = document.activeElement
+    if (!way) return
+    const room = document.querySelector('dialog[open]') ?? document
+    const shown = (el) => room.contains(el) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+    const active = document.activeElement
+    const at = active && active !== document.body ? active : last && shown(last) ? last : null
+    if (at && at === changing) return
     const across = way[0] !== 0
     // Left and right still move along a slider, and through what is typed until its end.
     if (across && (at?.matches('input[type="range"]') || typing(at, way[0]))) return
-    const room = document.querySelector('dialog[open]') ?? document
-    const stops = [...room.querySelectorAll(STOPS)].filter((el) => el !== at && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
-    const start = at && at !== document.body && room.contains(at) ? at.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: 0, bottom: 0, width: 0, height: 0 }
-    const found = stops[next(start, stops.map((el) => el.getBoundingClientRect()), way)]
-    // Nothing that way: the page scrolls as usual, so words with nothing to press can still be read.
-    if (!found) {
-      // The arrows would choose something else in a closed list, without anyone meaning to.
-      if (at?.matches('select')) { e.preventDefault(); scrollBy({ top: way[1] * innerHeight / 2, behavior: 'smooth' }) }
+    // Older browsers measure things in the larger size, but not the screen.
+    const unit = document.documentElement.getBoundingClientRect().width / innerWidth
+    const wide = innerWidth * unit, tall = innerHeight * unit
+    const start = at && room.contains(at) ? at.getBoundingClientRect() : { left: wide / 2, right: wide / 2, top: 0, bottom: 0, width: 0, height: 0 }
+    const side = at?.closest('.side') ?? null
+    const stops = [...room.querySelectorAll(STOPS)].map((el) => ({ el, box: el.getBoundingClientRect() })).filter(({ el, box }) => {
+      if (el === at || !shown(el)) return false
+      // Only left and right cross between the menu and the page.
+      if (el.closest('.side') !== side) return across
+      // Sideways never means a screen further up or down.
+      return !across || Math.max(box.top - start.bottom, start.top - box.bottom) < tall / 3
+    })
+    const found = stops[next(start, stops.map(({ box }) => box), way)]
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    // Nothing that way, or too far to jump to without passing words nobody has read yet: the page scrolls.
+    if (!found || (!across && (found.box.top > tall * 1.6 || found.box.bottom < -tall * .6))) {
+      if (!across) { e.preventDefault(); scrollBy({ top: way[1] * innerHeight / 2, behavior }) }
+      // The arrows would choose something else in a closed list or a date, without anyone meaning to.
+      else if (at?.matches(CHANGES)) e.preventDefault()
       return
     }
-    const box = found.getBoundingClientRect()
-    // Too far to jump to without passing words nobody has read yet.
-    if (!across && (box.top > innerHeight * 1.6 || box.bottom < -innerHeight * .6)) return
     e.preventDefault()
-    found.focus({ preventScroll: true })
-    found.scrollIntoView({ block: across ? 'nearest' : 'center', behavior: 'smooth' })
+    found.el.focus({ preventScroll: true })
+    found.el.scrollIntoView({ block: across ? 'nearest' : 'center', behavior })
   })
 }
