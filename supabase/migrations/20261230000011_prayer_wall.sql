@@ -37,17 +37,17 @@ language sql stable security definer set search_path = '' as $$
   select private.is_developer() or (private.is_active() and private.feature_on('prayer_wall'))
 $$;
 
--- Your own cell, one you lead, or any cell for developers. Cells are part of cell groups, so both have to be on.
+-- Your own cell, one you lead, or any cell for developers. Every rule that asks this also asks can_use_prayer.
 create function private.prays_with(p_cell uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.is_developer() or (private.can_use_prayer() and private.feature_on('cell_groups')
+  select private.is_developer() or (private.feature_on('cell_groups')
     and coalesce(p_cell = private.my_cell() or private.leads_cell(p_cell), false))
 $$;
 
--- That cell's leaders and developers take a request down, and can find out who asked.
+-- That cell's leaders and developers take a request down, and can find out who asked. Asked with can_use_prayer too.
 create function private.minds_prayer(p_cell uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.is_developer() or (private.can_use_prayer() and private.leads_cell(p_cell))
+  select private.is_developer() or private.leads_cell(p_cell)
 $$;
 
 -- Your own always. Someone else's for 30 days after it was asked or answered, while their account is open.
@@ -102,7 +102,7 @@ begin
   -- One at a time for each person, so many at once are still counted.
   perform 1 from public.profiles where id = auth.uid() for no key update;
   if (select count(*) from public.prayer_requests
-      where person_id = auth.uid() and id <> new.id and created_at > now() - interval '1 day') >= 5 then
+      where person_id = auth.uid() and id <> new.id and private.day_of(created_at) = private.day_of(now())) >= 5 then
     raise exception 'That is enough for one day' using errcode = '22023', hint = 'enough';
   end if;
   return new;
@@ -110,11 +110,13 @@ end $$;
 create trigger ask_for_prayer before insert on public.prayer_requests
   for each row execute function private.ask_for_prayer();
 
+-- Answered while it is up, it stays 30 more days. Once it has left the wall, an answer never brings it back.
 create function private.answer_prayer() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   new.answer := btrim(new.answer);
-  new.answered_at := case when new.answer is not null then coalesce(old.answered_at, now()) end;
+  new.answered_at := case when new.answer is not null then coalesce(old.answered_at,
+    case when old.created_at > now() - interval '30 days' then now() else old.created_at end) end;
   return new;
 end $$;
 create trigger answer_prayer before update on public.prayer_requests
@@ -157,9 +159,10 @@ language sql stable security definer set search_path = '' as $$
   order by r.created_at desc, r.id
 $$;
 
--- For a leader who is worried about someone. Each look is logged, without saying who it was.
-create function public.who_asked(p_request uuid) returns text
-language plpgsql security definer set search_path = '' as $$
+-- For a leader who is worried about someone, in two steps, because the log must keep every look.
+-- In one step, asking for the name in a form that fails would show it in the error and undo the log entry.
+create function private.asker_of(p_request uuid) returns public.prayer_requests
+language plpgsql stable security definer set search_path = '' as $$
 declare
   r public.prayer_requests;
 begin
@@ -167,8 +170,27 @@ begin
   if r.id is null or not r.is_anonymous or not private.minds_prayer(r.cell_id) or not private.sees_prayer(r.id) then
     raise exception 'Not allowed' using errcode = '42501';
   end if;
-  if r.person_id <> auth.uid() then
-    perform private.log('prayer_asker_seen', null, r.cell_id);
+  return r;
+end $$;
+
+-- First the look is logged, with the request but not who asked it.
+create function public.note_look(p_request uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  r public.prayer_requests := private.asker_of(p_request);
+begin
+  perform private.log('prayer_asker_seen', null, r.cell_id, jsonb_build_object('request', r.id));
+end $$;
+
+-- Then the name, only to whoever just logged a look at this one.
+create function public.who_asked(p_request uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  r public.prayer_requests := private.asker_of(p_request);
+begin
+  if not exists (select 1 from public.activity_log where action = 'prayer_asker_seen' and actor_id = auth.uid()
+      and details->>'request' = r.id::text and at > now() - interval '10 minutes') then
+    raise exception 'Not allowed' using errcode = '42501';
   end if;
   return (select name from public.profiles where id = r.person_id);
 end $$;
@@ -177,8 +199,8 @@ end $$;
 -- Who may call what
 ------------------------------------------------------------------------------
 revoke execute on function private.can_use_prayer(), private.prays_with(uuid), private.minds_prayer(uuid), private.sees_prayer(uuid),
-  private.can_pray(uuid), private.ask_for_prayer(), private.answer_prayer(), private.log_prayer() from public, anon, authenticated;
+  private.can_pray(uuid), private.asker_of(uuid), private.ask_for_prayer(), private.answer_prayer(), private.log_prayer() from public, anon, authenticated;
 grant execute on function private.can_use_prayer(), private.prays_with(uuid), private.minds_prayer(uuid), private.sees_prayer(uuid),
   private.can_pray(uuid) to authenticated;
-revoke execute on function public.prayer_wall(), public.who_asked(uuid) from public, anon, authenticated;
-grant execute on function public.prayer_wall(), public.who_asked(uuid) to authenticated;
+revoke execute on function public.prayer_wall(), public.note_look(uuid), public.who_asked(uuid) from public, anon, authenticated;
+grant execute on function public.prayer_wall(), public.note_look(uuid), public.who_asked(uuid) to authenticated;

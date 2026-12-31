@@ -146,13 +146,13 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 **The prayer wall**
 - Whoever asks chooses who sees it: their cell, or everyone in Glow Gen. The app starts on their cell.
 - They also choose whether their name and picture show. Without them, the database sends no name, and other cells are not told which cell it came from.
-- The leader of the cell they were in when they asked, and developers, can look up who asked. The form says so first. Each look is logged, without the name.
+- The leader of the cell they were in when they asked, and developers, can look up who asked. The form says so first. Each look is logged first, without the name, and only then is the name given.
 - A request stays with the cell it was asked in, even if the person moves.
-- It leaves the wall 30 days after it was asked, or after it was answered. After that only the person who asked sees it, until they take it down.
+- It leaves the wall 30 days after it was asked, or after it was answered while still up. Answering one that has left does not bring it back. After that only the person who asked sees it, until they take it down.
 - Pausing someone takes their requests off the wall.
 - Nobody can change the words of a request. They take it down and ask again.
 - Taking down someone else's is logged, without the name or the words. Taking down your own is not logged.
-- You can ask five times in a day.
+- You can have five requests from one day up at a time. Taking one down frees its place.
 - Developers see every cell's requests, as they do cells.
 
 ## What the app may ask the database to do
@@ -163,7 +163,7 @@ A cell's leader or a developer: `create_parent_link`, `change_parent_phone`, `at
 
 The same, and the youth pastor: `follow_up_list`.
 
-A cell's leader or a developer, about a request with no name: `who_asked`.
+A cell's leader or a developer, about a request with no name: `note_look`, which logs the look, then `who_asked`.
 
 A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 

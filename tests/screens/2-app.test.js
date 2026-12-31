@@ -2128,6 +2128,7 @@ describe('Prayer wall', () => {
     await see(page, 'People in your cell, its leaders')
     await page.getByRole('dialog').getByRole('button', { name: 'Everyone' }).click()
     await see(page, 'Everyone in Glow Gen can see it')
+    await see(page, 'will see that it came from someone in your cell')
     await page.getByRole('checkbox', { name: "Don't show my name" }).check()
     await press(page, 'Put it on the wall')
     await card(page, 'For my family.').getByText('You, without your name').waitFor()
@@ -2195,6 +2196,64 @@ describe('Prayer wall', () => {
     page.problems.length = 0 // the browser notes the lost answers
   })
 
+  test('a wall that did not load again says so, and an early Close does not close the next form', async () => {
+    const page = await phone('joel', '/prayer')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('For my exams')
+    await lose(page, '**/rpc/prayer_wall*')
+    await press(page, 'Put it on the wall')
+    await see(page, 'Check your connection')
+    expect(await page.getByText('Nothing here yet').count()).toBe(0)
+    await press(page, 'Try again')
+    await card(page, 'For my exams').waitFor()
+
+    let answer
+    const held = new Promise((r) => { answer = r })
+    await page.route('**/rest/v1/prayer_requests*', async (route) => { await held; await route.continue() }, { times: 1 })
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('For my sister')
+    await press(page, 'Put it on the wall')
+    await press(page, 'Close')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('Still typing')
+    answer()
+    await card(page, 'For my sister').waitFor({ state: 'attached' })
+    expect(await page.getByLabel('What can we pray for?').inputValue()).toBe('Still typing')
+    page.problems.length = 0 // the browser notes the lost answer
+  })
+
+  test('one that was just taken down leaves the wall when someone taps it', async () => {
+    const [first, second] = [await put('hannah', { body: 'First' }), await put('hannah', { body: 'Second' })]
+    const page = await phone('rachel', '/prayer')
+    await card(page, 'First').waitFor()
+    await sql('delete from prayer_requests where id = any($1)', [[first]])
+    await card(page, 'First').getByRole('button', { name: 'I prayed' }).click()
+    await card(page, 'First').waitFor({ state: 'hidden' })
+    await card(page, 'Second').getByRole('button', { name: /^Take down/ }).click()
+    await sql('delete from prayer_requests where id = $1', [second])
+    await press(page, 'Take it down')
+    await see(page, 'Nothing here yet')
+    expect(await page.getByRole('dialog').count()).toBe(0)
+    page.problems.length = 0 // the browser notes the refusals
+  })
+
+  test('someone from another cell shows their full name', async () => {
+    const [{ name }] = await sql('select name from profiles where id = $1', [id('esther')])
+    await sql('update profiles set name = $2 where id = $1', [id('esther'), 'Joel Lim'])
+    await sql('update profiles set name = $2 where id = $1', [id('joel'), 'Joel Tan'])
+    try {
+      await put('esther', { everyone: true, body: 'From Cedar' })
+      await put('joel', { everyone: true, body: 'From Lantern' })
+      const page = await phone('hannah', '/prayer')
+      await press(page, 'Everyone')
+      await card(page, 'From Cedar').getByText('Joel Lim', { exact: true }).waitFor()
+      await card(page, 'From Lantern').getByText('Joel', { exact: true }).waitFor()
+    } finally {
+      await sql('update profiles set name = $2 where id = $1', [id('esther'), name])
+      await sql('update profiles set name = $2 where id = $1', [id('joel'), 'joel'])
+    }
+  })
+
   test('after five in a day it says to wait', async () => {
     for (let i = 0; i < 5; i++) await put('joel', { body: `Request ${i}` })
     const page = await phone('joel', '/prayer')
@@ -2224,6 +2283,7 @@ describe('Prayer wall', () => {
       await press(page, 'Ask for prayer')
       await see(page, 'Everyone in Glow Gen can see it')
       expect(await page.getByRole('group', { name: 'Who can see it' }).count()).toBe(0)
+      await see(page, 'Your cell leader and the developers can still find out')
     } finally { await switched(true, 'cell_groups') }
     await switched(false)
     try {

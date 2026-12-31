@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
@@ -11,6 +11,22 @@ import { FormPage } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const requests = () => supabase.from('prayer_requests')
+
+// Refused because someone has just taken it down: loading the wall again takes it off this one too.
+const orGone = (reload) => async (error) => {
+  if (error.code === '42501') await reload()
+  throw error
+}
+
+// False once this dialog is closed, so an answer that comes late doesn't close the next one.
+function useOpen() {
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => { open.current = false }
+  }, [])
+  return open
+}
 
 export default function Prayer() {
   const { t, me } = useApp()
@@ -28,7 +44,8 @@ export default function Prayer() {
       <main className="sheet prayers">
         {cells && <Pick label={t('whoseRequests')} value={scope} onPick={setScope} options={[['cell', t(mineOnly)], ['everyone', t('everyone')]]} />}
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
-          {!shown.length && <section className="card"><strong>{t('noPrayers')}</strong><span className="muted">{t('noPrayersHint')}</span></section>}
+          {error && <LoadFailed again={reload} />}
+          {!shown.length && !error && <section className="card"><strong>{t('noPrayers')}</strong><span className="muted">{t('noPrayersHint')}</span></section>}
           {shown.map((r) => <Request key={r.id} request={r} reload={reload} onGone={() => asker.current?.focus()} />)}
         </>}
         <div className="ask-bar"><button ref={asker} type="button" className="button main" onClick={() => setAsking(true)}><Icon name="plus" weight={2.3} />{t('askPrayer')}</button></div>
@@ -54,10 +71,12 @@ function Request({ request: r, reload, onGone }) {
   const pray = useAction(async () => {
     setTapped(!on)
     try {
-      if (on) await ask(supabase.from('prayers').delete().eq('request_id', r.id))
+      if (on) await ask(supabase.from('prayers').delete().eq('request_id', r.id)) // no refusal when it is gone
       // Already there: an earlier try whose answer was lost.
       else await ask(supabase.from('prayers').insert({ request_id: r.id })).catch((error) => { if (error.code !== '23505') throw error })
       await reload()
+    } catch (error) {
+      await orGone(reload)(error)
     } finally { setTapped(null) }
   })
   const name = r.mine ? t(r.is_anonymous ? 'youNoName' : 'you') : r.short ?? t(r.cell_id && r.cell_id === me.cell_id ? 'someoneInCell' : r.cell_id ? 'someoneInThatCell' : 'someoneInGlow')
@@ -84,7 +103,7 @@ function Request({ request: r, reload, onGone }) {
       {!r.mine && r.minds && r.is_anonymous && <button type="button" className="link" onClick={() => setOpen('who')}>{t('whoAsked')}</button>}
       <Problem>{pray.problem}</Problem>
       {open === 'answer' && <Answer request={r} reload={reload} onClose={() => setOpen(null)} />}
-      {open === 'remove' && <Remove request={r} reload={async () => { await reload(); onGone() }} onClose={() => setOpen(null)} />}
+      {open === 'remove' && <Remove request={r} reload={reload} onGone={onGone} onClose={() => setOpen(null)} />}
       {open === 'who' && <Who request={r} onClose={() => setOpen(null)} />}
     </article>
   )
@@ -93,7 +112,8 @@ function Request({ request: r, reload, onGone }) {
 const tooMany = (t) => (error) => (error.hint === 'enough' ? t('enoughToday') : '')
 
 function Ask({ cell, onClose, onAsked, reload }) {
-  const { t } = useApp()
+  const { t, me } = useApp()
+  const open = useOpen()
   // Asking again after a lost connection finds the one already stored.
   const [id] = useState(() => crypto.randomUUID())
   const [body, setBody] = useState('')
@@ -108,8 +128,10 @@ function Ask({ cell, onClose, onAsked, reload }) {
     if (sent.current !== null && sent.current !== same) await ask(requests().delete().eq('id', id))
     sent.current = same
     await ask(requests().upsert(row, { ignoreDuplicates: true }))
-    onClose()
-    onAsked(everyone)
+    if (open.current) {
+      onClose()
+      onAsked(everyone)
+    }
     await reload()
   }, tooMany(t))
   return (
@@ -119,10 +141,10 @@ function Ask({ cell, onClose, onAsked, reload }) {
         <Field as="textarea" label={t('whatToPray')} hint={t('whatToPrayHint')} rows={3} maxLength={300} value={body} onChange={(e) => setBody(e.target.value)} />
         {cell && <Pick label={t('whoCanSee')} value={everyone ? 'everyone' : 'cell'} onPick={(v) => setEveryone(v === 'everyone')} options={[['cell', t('myCell')], ['everyone', t('everyone')]]} />}
         <p className="muted small" aria-live="polite">{t(everyone ? 'seenByEveryone' : 'seenByCell')}</p>
-        <label className="tick"><input type="checkbox" checked={unnamed} onChange={(e) => setUnnamed(e.target.checked)} /><span><strong>{t('hideMyName')}</strong><br /><span className="muted">{t(cell ? 'hideMyNameHint' : 'hideMyNameHintNoCell')}</span></span></label>
+        <label className="tick"><input type="checkbox" checked={unnamed} onChange={(e) => setUnnamed(e.target.checked)} /><span><strong>{t('hideMyName')}</strong><br /><span className="muted">{t(me.cell_id ? 'hideMyNameHint' : 'hideMyNameHintNoCell')}{cell && everyone && ` ${t('hideMyNameCell')}`}</span></span></label>
         <p className="note small">{t('needHelpNow')}</p>
         <Problem>{send.problem}</Problem>
-        <button className="button yes" disabled={send.busy || !body.trim()}>{t('putOnWall')}</button>
+        <button className="button yes" disabled={send.busy || !body.trim()}>{t(send.busy ? 'saving' : 'putOnWall')}</button>
       </form>
     </Dialog>
   )
@@ -130,10 +152,11 @@ function Ask({ cell, onClose, onAsked, reload }) {
 
 function Answer({ request, reload, onClose }) {
   const { t } = useApp()
+  const open = useOpen()
   const [words, setWords] = useState(request.answer ?? '')
   const save = useAction(async (answer) => {
-    await changed(requests().update({ answer }).eq('id', request.id).select('id'))
-    onClose()
+    await changed(requests().update({ answer }).eq('id', request.id).select('id')).catch(orGone(reload))
+    if (open.current) onClose()
     await reload()
   })
   return (
@@ -148,8 +171,9 @@ function Answer({ request, reload, onClose }) {
   )
 }
 
-function Remove({ request, reload, onClose }) {
+function Remove({ request, reload, onGone, onClose }) {
   const { t } = useApp()
+  const open = useOpen()
   const lost = useRef(false)
   const remove = useAction(async () => {
     try {
@@ -158,11 +182,13 @@ function Remove({ request, reload, onClose }) {
       // Gone already, by the first try whose answer was lost.
       if (!lost.current || error.code !== '42501') {
         lost.current ||= !error.code
-        throw error
+        await orGone(reload)(error)
       }
     }
-    onClose()
+    const here = open.current
+    if (here) onClose()
     await reload()
+    if (here) onGone()
   })
   return (
     <Dialog title={t('takeDownTitle')} onClose={onClose}>
@@ -177,7 +203,11 @@ function Remove({ request, reload, onClose }) {
 function Who({ request, onClose }) {
   const { t } = useApp()
   const [name, setName] = useState(null)
-  const look = useAction(async () => setName(await ask(supabase.rpc('who_asked', { p_request: request.id }))))
+  const look = useAction(async () => {
+    // Logged first, on its own: the name is only given to someone whose look is in the log.
+    await ask(supabase.rpc('note_look', { p_request: request.id }))
+    setName(await ask(supabase.rpc('who_asked', { p_request: request.id })))
+  })
   return (
     <Dialog title={t('whoAsked')} onClose={onClose}>
       <p role="status">{name ? <strong style={{ overflowWrap: 'anywhere' }}>{name}</strong> : t('whoAskedSure')}</p>

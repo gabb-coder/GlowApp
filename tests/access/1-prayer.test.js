@@ -82,6 +82,17 @@ describe('who sees a request', () => {
     await expectSees('hannah', answered, true)
     expect(await seenBy('hannah', recent)).toMatchObject({ off_wall: false })
   })
+  test('marking an old one as answered does not bring it back, and answering a recent one keeps it up longer', async () => {
+    const [past, recent] = [await put('joel', { everyone: true, daysAgo: 31 }), await put('joel', { daysAgo: 29 })]
+    for (const answer of ['', null, 'It went well']) {
+      await ok(as('joel').from('prayer_requests').update({ answer }).eq('id', past))
+      for (const who of ['hannah', 'rachel', 'olive', 'gabriel']) await expectSees(who, past, false)
+      expect(await seenBy('joel', past)).toMatchObject({ off_wall: true, answer })
+    }
+    await ok(as('joel').from('prayer_requests').update({ answer: '' }).eq('id', recent))
+    await sql(`update prayer_requests set created_at = created_at - interval '5 days' where id = $1`, [recent])
+    await expectSees('hannah', recent, true)
+  })
   test("a paused person's requests come off the wall", async () => {
     const request = await putPrayer(sql, id('pat'), Lantern, { everyone: true })
     for (const who of ['joel', 'rachel', 'gabriel', 'pat']) await expectSees(who, request, false)
@@ -147,23 +158,46 @@ describe('asking without a name', () => {
     }
     expect(await exists(request)).toBe(true)
   })
+  const note = (who, request) => as(who).rpc('note_look', { p_request: request })
+  const whoAsked = (who, request) => as(who).rpc('who_asked', { p_request: request })
   test("the cell's leader and developers can look up who asked, and the log says only that they did", async () => {
     const request = await put('joel', { anonymous: true })
     const before = (await logged('prayer_asker_seen')).length
-    for (const who of ['rachel', 'gabriel', 'mei']) expect(await ok(as(who).rpc('who_asked', { p_request: request }))).toBe('joel')
+    for (const who of ['rachel', 'gabriel', 'mei']) { await ok(note(who, request)); expect(await ok(whoAsked(who, request))).toBe('joel') }
     const entries = (await logged('prayer_asker_seen')).slice(before)
     expect(entries.map((e) => e.actor_id)).toEqual(['rachel', 'gabriel', 'mei'].map(id))
-    for (const e of entries) expect(e).toMatchObject({ person_id: null, cell_id: Lantern, details: {} })
+    for (const e of entries) expect(e).toMatchObject({ person_id: null, cell_id: Lantern, details: { request } })
+  })
+  test('nobody gets the name before their own look at that request is in the log', async () => {
+    const [request, another] = [await put('joel', { anonymous: true }), await put('joel', { anonymous: true })]
+    const before = (await logged('prayer_asker_seen')).length
+    // Asking for the name as a number would show it in the error, and undo anything logged with it.
+    const asNumber = async (who) => (await whoAsked(who, request).select('pgrst_scalar::int')).error
+    await ok(note('gabriel', request))
+    await ok(note('rachel', another))
+    await expectRefused(whoAsked('rachel', request))
+    expect(await asNumber('rachel')).toMatchObject({ code: '42501' })
+    expect(JSON.stringify(await asNumber('rachel'))).not.toContain('joel')
+    await ok(note('rachel', request))
+    expect((await asNumber('rachel')).code).toBe('22P02')
+    expect((await logged('prayer_asker_seen')).length).toBe(before + 3)
+    // Each look lasts ten minutes.
+    const old = await put('joel', { anonymous: true })
+    await sql(`insert into activity_log (actor_id, action, cell_id, details, at) values ($1, 'prayer_asker_seen', $2, $3, now() - interval '11 minutes')`, [id('rachel'), Lantern, { request: old }])
+    await expectRefused(whoAsked('rachel', old))
   })
   test('nobody else can look it up', async () => {
     const requests = [await put('joel', { anonymous: true }), await put('joel', { anonymous: true, everyone: true })]
     const before = (await logged('prayer_asker_seen')).length
-    for (const request of requests) for (const who of [...LOCKED_OUT, ...CEDAR, 'hannah', 'joel']) await expectRefused(as(who).rpc('who_asked', { p_request: request }))
+    for (const request of requests) for (const who of [...LOCKED_OUT, ...CEDAR, 'hannah', 'joel']) for (const step of [note, whoAsked]) await expectRefused(step(who, request))
+    // Nor for one that shows the name already, so the log stays about the ones that do not.
+    const named = await put('joel')
+    for (const step of [note, whoAsked]) await expectRefused(step('rachel', named))
     // Nor one that has left the wall.
     const past = await put('joel', { anonymous: true, daysAgo: 31 })
-    await expectRefused(as('rachel').rpc('who_asked', { p_request: past }))
+    for (const step of [note, whoAsked]) await expectRefused(step('rachel', past))
     await switched(false)
-    try { await expectRefused(as('rachel').rpc('who_asked', { p_request: requests[0] })) } finally { await switched(true) }
+    try { for (const step of [note, whoAsked]) await expectRefused(step('rachel', requests[0])) } finally { await switched(true) }
     expect((await logged('prayer_asker_seen')).length).toBe(before)
   })
 })
@@ -206,6 +240,10 @@ describe('asking', () => {
     await ok(as('joel').from('prayer_requests').upsert({ id: again, body: 'Please pray' }, { ignoreDuplicates: true }))
     expect((await wall('joel')).length).toBe(5)
     await ok(ask('hannah'))
+  })
+  test("yesterday's do not count towards today's five", async () => {
+    for (let i = 0; i < 5; i++) await put('joel', { daysAgo: 1 })
+    await ok(ask('joel'))
   })
   test('empty or very long ones are refused', async () => {
     for (const body of ['', '   ', 'x'.repeat(301)]) expect((await ask('joel', { body })).error, body).not.toBeNull()
@@ -298,6 +336,38 @@ describe('answered, and taken down', () => {
     // Daniel sees one for everyone, but it is not from his cell.
     const [shared] = await wall('daniel')
     expect(shared.minds).toBe(false)
+  })
+  test('a change sent to every row at once touches only your own, and nothing once the switch is off', async () => {
+    // Straight in the database, because the API may refuse a change with no filter before the rules are asked.
+    const changedBy = async (who, statement) => Number((await sql(`select tests_as($1, $2) as n`, [id(who), statement]))[0].n)
+    await sql(`create or replace function tests_as(who uuid, statement text) returns bigint language plpgsql as $$
+      declare n bigint;
+      begin
+        perform set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true);
+        set local role authenticated;
+        begin
+          execute statement; get diagnostics n = row_count;
+          raise exception 'undo' using errcode = 'P0099';
+        exception when sqlstate 'P0099' then null;
+        end;
+        reset role;
+        return n;
+      end $$`)
+    await sql('revoke execute on function tests_as(uuid, text) from public, anon, authenticated')
+    try {
+      const [first, second] = [await put('joel'), await put('hannah')]
+      await ok(pray('rachel', first))
+      await ok(pray('rachel', second))
+      await ok(pray('joel', second))
+      const [requests, prayers] = ['delete from prayer_requests', 'delete from prayers']
+      expect(await changedBy('joel', requests)).toBe(1)
+      expect(await changedBy('joel', prayers)).toBe(1)
+      expect(await changedBy('hannah', prayers)).toBe(0)
+      expect(await changedBy('joel', `update prayer_requests set answer = 'x'`)).toBe(1)
+      await switched(false)
+      for (const statement of [requests, prayers, `update prayer_requests set answer = 'x'`]) expect(await changedBy('joel', statement), statement).toBe(0)
+      expect(await changedBy('rachel', requests)).toBe(0)
+    } finally { await switched(true); await sql('drop function tests_as(uuid, text)') }
   })
   test('with the switch off, not even your own can be answered or taken down', async () => {
     const request = await put('joel')
