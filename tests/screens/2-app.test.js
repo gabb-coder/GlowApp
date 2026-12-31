@@ -308,6 +308,24 @@ describe('Cell page', () => {
     await press(page, 'Leave')
     await page.getByRole('link', { name: 'Change this meeting' }).waitFor()
     expect(await page.getByText('Somewhere else').count()).toBe(0)
+
+    // The phone's own back button asks too, and what was typed is still there.
+    await page.getByRole('link', { name: 'Cell details' }).click()
+    await page.getByLabel('Place', { exact: true }).fill('Somewhere else')
+    for (let i = 0; i < 2; i++) {
+      await page.goBack()
+      await see(page, 'Leave without saving?')
+      await press(page, 'Close')
+      expect(new URL(page.url()).pathname).toBe('/cell/details')
+      expect(await page.getByLabel('Place', { exact: true }).inputValue()).toBe('Somewhere else')
+    }
+    await page.goBack()
+    await press(page, 'Leave')
+    await page.getByRole('link', { name: 'Change this meeting' }).waitFor()
+    await page.getByRole('link', { name: 'Home' }).click()
+    await see(page, 'Your week')
+    await page.goBack() // nothing is unsaved now, so nothing asks
+    await page.getByRole('link', { name: 'Change this meeting' }).waitFor()
   })
 
   test('a double tap does not take the answer back', async () => {
@@ -822,6 +840,15 @@ describe('Developer console', () => {
     await see(page, 'Gave olive access to quizzes')
   })
 
+  test('a tap beside a dialog closes it when nothing was typed', async () => {
+    const page = await phone('gabriel', '/console', wide)
+    const change = page.getByRole('button', { name: 'Change access for joel' })
+    await change.click()
+    await page.getByRole('dialog').waitFor()
+    await page.mouse.click(5, 5)
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  })
+
   test('nobody can change their own level', async () => {
     const page = await phone('gabriel', '/console', wide)
     await level(page, 'gabriel').waitFor()
@@ -1081,6 +1108,9 @@ describe('Quiz', () => {
     await page.waitForTimeout(550)
     await page.getByRole('link', { name: 'See how the cells are doing' }).click()
     await page.getByRole('img', { name: 'You got 9 out of 10' }).waitFor()
+    // Named once the quiz has loaded, not before.
+    await expect.poll(() => page.title()).toMatch(/^Mark 2.+, Glow Gen$/)
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('H1')
     await page.getByText(/^1 of \d+ answered$/).waitFor()
     await see(page, 'A cell shows here once three people in it have finished.')
     await page.getByRole('link', { name: 'Go over my answers' }).click()
@@ -1230,6 +1260,7 @@ describe('Quiz', () => {
     await page.getByLabel('Verse').fill('Luke 5:3')
     await press(page, 'Next question')
     await see(page, 'Question 2 of 10, draft')
+    await expect.poll(() => page.evaluate(() => document.activeElement.textContent)).toBe('Luke 5 quiz')
     const [{ id: made }] = await sql(`select id from quizzes where book = 'LUK'`)
     await page.goto(`${app}/quiz/${made}/write`)
     await see(page, 'Something is missing')
@@ -1991,6 +2022,16 @@ describe('Attendance and follow-up', () => {
     const page = await phone('rachel', `/attendance/${last}`)
     await press(page, "We didn't meet")
     await see(page, "it can't be brought back")
+    // Another leader takes it while this page is open, so nothing they saved is lost.
+    await ok(as('gabriel').rpc('save_attendance', { p_meeting: last, p_here: [id('joel')], p_not_here: [], p_visitors: [], p_seen: null }))
+    await page.getByRole('dialog').getByRole('button', { name: "We didn't meet" }).click()
+    await see(page, 'This was saved somewhere else in the meantime')
+    await lit(page, 'joel')
+    expect(await sql('select cancelled_at from cell_meetings where id = $1', [last])).toEqual([{ cancelled_at: null }])
+    await sql('delete from attendance_lists where meeting_id = $1', [last])
+    await sql('delete from attendance where meeting_id = $1', [last])
+    await page.reload()
+    await press(page, "We didn't meet")
     await page.getByRole('dialog').getByRole('button', { name: "We didn't meet" }).click()
     await page.getByRole('link', { name: 'Home' }).waitFor()
     await stored('select cancelled_at is not null as gone from cell_meetings where id = $1', [last], [{ gone: true }])
@@ -2237,6 +2278,10 @@ describe('Prayer wall', () => {
     const count = (name) => page.getByRole('button', { name, exact: true }).locator('small')
     await expect.poll(() => count('Everyone').textContent()).toBe('2')
     expect(await page.getByRole('button', { name: 'Everyone', exact: true }).getAttribute('aria-description')).toBe('2 new')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('My exams')
+    await page.mouse.click(5, 5) // a tap beside it does not throw away what was typed
+    expect(await page.getByLabel('What can we pray for?').inputValue()).toBe('My exams')
   })
 
   test('without a name nobody sees who it was, and only a leader can look it up', async () => {

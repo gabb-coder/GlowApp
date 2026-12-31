@@ -3,15 +3,24 @@ import { Link, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { Dialog, Icon, Screen } from '../ui.jsx'
 
-// Set by the form on the page, so the way back asks before it throws something away.
-let unsaved = false
+// Set by the form on the page to its own address, so every way back asks before it throws something away.
+let unsaved = ''
+let ask = () => {}
+// The phone's own back button or swipe. Heard before the router, which then never sees the move.
+addEventListener('popstate', (e) => {
+  if (!unsaved) return
+  e.stopImmediatePropagation()
+  history.pushState(null, '', unsaved)
+  ask()
+}, true)
+
 export function useUnsaved(changed) {
   useEffect(() => {
     if (!changed) return
     const stay = (e) => e.preventDefault()
-    unsaved = true
+    unsaved = location.href
     addEventListener('beforeunload', stay)
-    return () => { unsaved = false; removeEventListener('beforeunload', stay) }
+    return () => { unsaved = ''; removeEventListener('beforeunload', stay) }
   }, [changed])
 }
 
@@ -21,6 +30,7 @@ export function FormPage({ title, sub, back, scene = 'form', children }) {
   const { t } = useApp()
   const [, go] = useLocation()
   const [leaving, setLeaving] = useState(false)
+  useEffect(() => { ask = () => setLeaving(true) }, [])
   return (
     <Screen scene={scene}>
       <header className="form-top"><Link href={back} className="round" aria-label={t('back')} onClick={(e) => { if (unsaved) { e.preventDefault(); setLeaving(true) } }}><Icon name="back" size={22} weight={2.1} /></Link>

@@ -65,6 +65,12 @@ function Faces({ meeting, people, reload, back }) {
   useUnsaved(Object.keys(taps).length + added.length + removed.length > 0)
   const [asking, setAsking] = useState(false)
   const cancel = useAction(async () => {
+    // Another leader may have taken it since this page opened.
+    if (!saved && (await ask(supabase.from('attendance_lists').select('meeting_id').eq('meeting_id', meeting.id))).length) {
+      await reload()
+      setAsking(false)
+      return save.setProblem(t('attendanceTwice'))
+    }
     await changed(supabase.from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', meeting.id).select('id'))
     go(back)
   })

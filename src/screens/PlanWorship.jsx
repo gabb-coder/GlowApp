@@ -47,6 +47,8 @@ function TimeForm({ first, back }) {
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const [asking, setAsking] = useState(false)
   const [form, setForm] = useState({ date: inputDate(first.starts_at), at: inputTime(first.starts_at), rehearsal: first.rehearsal_at ? inputTime(first.rehearsal_at) : '' })
+  const [start] = useState(form)
+  useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const save = useAction(async () => {
     const starts_at = form.date && form.at ? fromInputs(form.date, form.at) : null

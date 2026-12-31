@@ -5,7 +5,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Field, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm } from './FormPage.jsx'
+import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const KEYS = ['name', 'name_zh', 'place', 'place_zh', 'whatsapp_url']
@@ -36,6 +36,8 @@ function Form({ first, back }) {
   const { t } = useApp()
   const [, go] = useLocation()
   const [form, setForm] = useState(() => Object.fromEntries(KEYS.map((k) => [k, first[k] ?? ''])))
+  const [start] = useState(form)
+  useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const save = useAction(async () => {
     const row = Object.fromEntries(KEYS.map((k) => [k, form[k].trim() || null]))

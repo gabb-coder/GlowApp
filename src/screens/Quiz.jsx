@@ -118,7 +118,7 @@ function Finished({ quiz, score, first, practice, tooSoon, again }) {
   return <>
     <div className="finished">
       <span className="score" aria-hidden="true"><b>{score}</b><span>{t('outOf')}</span></span>
-      <h2 ref={heading} tabIndex={-1}><span className="hidden">{t('yourScore', { n: score })}. </span>{t(cheer(score))}</h2>
+      <h1 ref={heading} tabIndex={-1}><span className="hidden">{t('yourScore', { n: score })}. </span>{t(cheer(score))}</h1>
       <p className="muted">
         {practice ? (first === null ? t('practiceClosed') : t('practiceDone', { n: first }))
           : cell ? t('scoreInCell', { cell: ourName(cell, language) }) : cells && t('scoreOnlyYou')}

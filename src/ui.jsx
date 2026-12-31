@@ -118,15 +118,18 @@ export const House = () => (
 
 // Names the page, and after moving to another one puts focus on its title, so a screen reader reads it out.
 let path = location.pathname
+let titled = null
 export function usePageTitle() {
   const page = useRef(null)
   useEffect(() => {
     const h1 = page.current.querySelector('h1')
-    if (!h1) return
+    if (!h1?.textContent) return
     document.title = location.pathname === '/' || h1.textContent === 'Glow Gen' ? 'Glow Gen' : `${h1.textContent}, Glow Gen`
-    if (path === location.pathname) return
+    // A page that has just loaded can replace its title, which would lose the focus.
+    if (path === location.pathname && (!titled || titled.isConnected)) return
     path = location.pathname
-    if (document.activeElement !== document.body) return
+    titled = document.activeElement === document.body ? h1 : null
+    if (!titled) return
     h1.tabIndex = -1
     h1.focus({ preventScroll: true })
   })
@@ -214,6 +217,7 @@ export const Day = ({ sun, weekday, number }) => (
 
 export function Dialog({ title, onClose, children }) {
   const ref = useRef(null)
+  const typed = useRef(false)
   const id = useId()
   const { t } = useApp()
   // Layout effect, so it closes while still on the page and the browser puts focus back where it was.
@@ -223,9 +227,9 @@ export function Dialog({ title, onClose, children }) {
     return () => box.close()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}
+    <dialog ref={ref} aria-labelledby={id} onInput={() => { typed.current = true }} onCancel={(e) => { e.preventDefault(); onClose() }}
       // A tap beside it closes it, unless that would throw away something typed.
-      onClick={(e) => e.target === ref.current && !ref.current.querySelector('input, textarea') && onClose()}>
+      onClick={(e) => e.target === ref.current && !typed.current && onClose()}>
       <div className="inside">
         <h2 id={id}>{title}</h2>
         {children}

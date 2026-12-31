@@ -123,7 +123,7 @@ export default function Join() {
       {/* Replaced whole when it changes: a browser that translates the page has moved the words inside. */}
       <header key={joining ? 'join' : 'signIn'} className="sky low" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingInline: 24, gap: 6 }}>
         <div className="corner"><Languages /></div>
-        <h1 style={{ fontSize: 38, lineHeight: 1.08, maxWidth: 230 }}>{joining ? <>{t('joinTitle1')}<br />{t('joinTitle2')}</> : t('signInTitle')}</h1>
+        <h1 style={{ fontSize: 38, lineHeight: 1.08, maxWidth: 230 }}>{joining ? <>{t('joinTitle1')}{' '}<br />{t('joinTitle2')}</> : t('signInTitle')}</h1>
         <span className="sub" style={{ maxWidth: 170 }}>{t(joining ? 'joinHint' : 'signInHint')}</span>
       </header>
       <SheetForm key={joining ? 'joining' : 'signingIn'} style={{ paddingTop: 22 }} noValidate

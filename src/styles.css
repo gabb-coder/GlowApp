@@ -170,10 +170,9 @@ textarea.input { padding: 11px 14px; min-height: 66px; line-height: 1.4; resize:
 .because { padding: 14px 16px; border-radius: 20px; background: var(--violet); display: flex; gap: 12px; align-items: center; }
 .because svg { color: var(--violet-ink); }
 .finished { flex: 1; padding: 20px 0 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; }
-.finished h2 { outline: none; }
 .finished .score { width: 150px; height: 150px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 0 14px var(--sun), 0 24px 44px -12px rgba(232, 146, 30, .6); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 600; }
 .score b { font-family: var(--serif); font-size: 54px; line-height: 1; }
-.finished h2 { margin-top: 22px; font-size: 26px; }
+.finished h1 { margin-top: 22px; font-size: 26px; }
 .finished p { max-width: 270px; min-height: 42px; }
 .tile.quiz { background: #ffebc4; }
 .line.draft { justify-content: flex-start; }
