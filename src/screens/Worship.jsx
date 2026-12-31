@@ -90,7 +90,8 @@ function Planned({ service }) {
   const { t, language, me } = useApp()
   // Whoever cannot come is shown as missing, to worship leaders too.
   const team = service.team.map((p) => (isEmpty(p) ? { ...p, id: null } : p))
-  const leader = team.find((p) => p.part === 'leader')
+  const leaders = team.filter((p) => p.part === 'leader')
+  const leader = leaders.find((p) => p.id === me.id) ?? leaders.find((p) => p.id) ?? leaders[0]
   const others = team.filter((p) => p !== leader).sort((a, b) => (b.id === me.id) - (a.id === me.id))
   const leads = !leader ? t('youthService') : !leader.id ? t('no_leader') : leader.id === me.id ? t('youLead') : t('leads', { name: firstName(leader.name) })
   return (
@@ -110,11 +111,11 @@ const Place = ({ place, size }) => (place.id ? <Face person={place} size={size} 
 // answers: also show who has said yes.
 export function TeamFaces({ places, most, size, answers }) {
   const { t, me } = useApp()
-  const columns = places.length <= most ? places.length : Math.ceil(places.length / 2)
+  const columns = places.length <= most ? places.length : Math.min(most, Math.ceil(places.length / 2))
   return (
     <ul className="team" style={{ '--columns': columns }}>
       {places.map((p) => (
-        <li key={p.part} className={!p.id ? 'needed' : p.id === me.id && !answers ? 'me' : undefined}>
+        <li key={p.part + p.place} className={!p.id ? 'needed' : p.id === me.id && !answers ? 'me' : undefined}>
           <span><Place place={p} size={size} />{answers && p.id && <Said coming={p.coming} />}</span>
           <strong>{placeName(p, me, t)}</strong><span>{t(answers && p.part === 'leader' ? 'leading' : `part_${p.part}`)}</span>
         </li>
@@ -137,18 +138,18 @@ function Said({ coming }) {
 export function Asked({ service, reload }) {
   const { t, language } = useApp()
   const [, go] = useLocation()
-  const answer = useAction(async (part, yes) => {
-    await ask(supabase.rpc('answer_swap', { p_service: service.id, p_part: part, p_yes: yes }))
+  const answer = useAction(async ({ part, place }, yes) => {
+    await ask(supabase.rpc('answer_swap', { p_service: service.id, p_part: part, p_place: place, p_yes: yes }))
     if (yes) return go(`/worship/${service.id}`)
     await reload()
   }, (error) => (error.code === '42501' ? t('askGone') : ''))
   return service.asked.map((a) => (
-    <section key={a.part} className="card">
+    <section key={a.part + a.place} className="card">
       <div className="when"><Face person={a} size={48} />
         <span><strong>{t('cantMake', { name: firstName(a.name), date: shortDate(service.starts_at, language) })}</strong><span className="muted">{t('wouldBe', { parts: doing([a], t) })}</span></span></div>
       <div className="answers even">
-        <button type="button" className="button yes" aria-disabled={answer.busy} onClick={() => answer.run(a.part, true)}>{t('beThere')}</button>
-        <button type="button" className="button" aria-disabled={answer.busy} onClick={() => answer.run(a.part, false)}>{t('iCant')}</button>
+        <button type="button" className="button yes" aria-disabled={answer.busy} onClick={() => answer.run(a, true)}>{t('beThere')}</button>
+        <button type="button" className="button" aria-disabled={answer.busy} onClick={() => answer.run(a, false)}>{t('iCant')}</button>
       </div>
       <Problem>{answer.problem}</Problem>
     </section>

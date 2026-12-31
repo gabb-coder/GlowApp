@@ -79,7 +79,7 @@ describe('reading', () => {
     expect(await place('rachel', service, 'drums')).toBeUndefined()
     expect(await place('rachel', service, 'guitar')).toMatchObject({ id: null, name: null, coming: null })
     // Only this much is given away about someone in another cell.
-    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'id', 'name', 'part', 'photo'])
+    expect(Object.keys(await place('rachel', service, 'vocals')).sort()).toEqual(['avatar', 'coming', 'id', 'name', 'part', 'photo', 'place'])
   })
   test('worship leaders and developers see drafts', async () => {
     for (const who of ['esther', 'mei', 'gabriel']) {
@@ -204,7 +204,7 @@ describe('swapping', () => {
   test('only the one who was asked sees the ask and takes the place', async () => {
     await expectRefused(askTo('joel', service, 'ivy'))
     await ok(askTo('joel', service, 'hannah'))
-    expect((await one('hannah', service)).asked).toEqual([{ part: 'keyboard', name: 'joel', avatar: expect.any(Number), photo: null }])
+    expect((await one('hannah', service)).asked).toEqual([{ part: 'keyboard', place: 1, name: 'joel', avatar: expect.any(Number), photo: null }])
     for (const who of ['joel', 'olive', 'rachel', 'esther', 'gabriel']) expect((await one(who, service)).asked).toEqual([])
     for (const who of ['nobody', 'stranger', 'sam', 'pat', 'joel', 'olive', 'rachel', 'esther', 'gabriel']) await expectRefused(reply(who, service, true))
     await expectRefused(reply('hannah', service, null))

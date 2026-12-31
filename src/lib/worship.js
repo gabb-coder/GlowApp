@@ -5,6 +5,8 @@ import { useLoad } from './useLoad.js'
 
 // In the order of the roster.
 export const PARTS = ['leader', 'vocals', 'keyboard', 'guitar', 'drums', 'sound', 'slides']
+// How many people one part can have.
+export const MOST = 6
 
 // Every service you can see, from last month on, with what you do and when you are away.
 export async function loadWorship(me) {
@@ -41,6 +43,11 @@ export const doing = (places, t) => places.map((p) => t(`doing_${p.part}`)).join
 // What a roster still needs, or nothing.
 export function missing(service, t) {
   const empty = service.team.filter(isEmpty)
-  if (empty.length) return empty.length === 1 ? t(`no_${empty[0].part}`) : t('partsEmpty', { n: empty.length })
+  if (empty.length) {
+    const parts = [...new Set(empty.map((p) => p.part))]
+    if (parts.length > 1) return t(parts.length === empty.length ? 'partsEmpty' : 'placesEmpty', { n: empty.length })
+    const none = service.team.every((p) => p.part !== parts[0] || isEmpty(p))
+    return none ? t(`no_${parts[0]}`) : t('moreNeeded', { part: t(`part_${parts[0]}`), n: empty.length })
+  }
   return service.sent ? '' : t('notSent')
 }
