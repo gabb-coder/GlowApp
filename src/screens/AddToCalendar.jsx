@@ -35,7 +35,7 @@ function Choose({ items, onClose }) {
       ))}
       <button type="button" className="button" disabled={other.busy} onClick={other.run}>{t('otherCalendar')}</button>
       <Problem>{other.problem}</Problem>
-      <p className="muted small">{t('calendarHint')}</p>
+      <p className="muted small">{t(items.some((item) => item.place) ? 'calendarHint' : 'calendarHintNoPlace')}</p>
     </Dialog>
   )
 }

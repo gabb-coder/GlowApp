@@ -116,6 +116,21 @@ describe('what they count', () => {
       await sql('delete from cells where id = $1', [fresh])
     }
   })
+  test('someone who came in more than once counts once over the six months, in the first of them', async () => {
+    const [{ id: fresh }] = await sql(`insert into cells (name, created_at) values ('Aspen', now() - interval '2 years') returning id`)
+    const came = (who, months) => sql(`insert into activity_log (action, person_id, cell_id, at)
+      values ('moved_cell', $1, $2, (date_trunc('month', private.today()::timestamp) - make_interval(months => $3)) at time zone 'Asia/Kuala_Lumpur')`, [id(who), fresh, months])
+    try {
+      for (const months of [0, 2, 3]) await came('ivy', months)
+      // The first moment of the first month counts. What came before it does not, and does not hide a later one.
+      await came('olive', 5)
+      await came('esther', 6)
+      await came('esther', 1)
+      await came('daniel', 7)
+      const { joined } = (await trends('gabriel')).find((c) => c.cell_id === fresh)
+      expect(joined.map((j) => j.people)).toEqual([1, 0, 1, 0, 1, 0])
+    } finally { await sql('delete from cells where id = $1', [fresh]) }
+  })
   test('six months, or as many as the cell has existed', async () => {
     expect((await lantern()).joined).toHaveLength(1)
     await sql(`update cells set created_at = now() - interval '2 years' where id = $1`, [Lantern])

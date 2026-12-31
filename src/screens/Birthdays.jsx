@@ -30,15 +30,20 @@ export function ComingUp({ cell }) {
 }
 
 // In Settings. Only ever your own.
+export const myBirthday = async (me) => (await ask(supabase.from('birthdays').select('month, day').eq('person_id', me.id)))[0] ?? null
+
 export function MyBirthday({ onClose }) {
   const { t, me } = useApp()
-  const { data, error, reload } = useLoad(async () => (await ask(supabase.from('birthdays').select('month, day').eq('person_id', me.id)))[0] ?? null, [me.id])
+  const { data, error, reload } = useLoad(() => myBirthday(me), [me.id])
   return (
     <Dialog title={t('birthday')} onClose={onClose}>
       {data === undefined ? error ? <LoadFailed again={reload} /> : <Loading /> : <Choose first={data} onClose={onClose} />}
     </Dialog>
   )
 }
+
+// Any leap year will do: it is only for the words.
+const dayOf = ({ month, day }) => `2028-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
 function Choose({ first, onClose }) {
   const { t, language, me } = useApp()
@@ -52,26 +57,32 @@ function Choose({ first, onClose }) {
     onClose()
   })
   const remove = useAction(async () => {
-    await ask(supabase.from('birthdays').delete().eq('person_id', me.id))
+    // Removing nothing is not an error to the database: they may have been paused meanwhile, or it went from another phone.
+    if (!(await ask(supabase.from('birthdays').delete().eq('person_id', me.id).select('person_id'))).length) return remove.setProblem(t('birthdayStays'))
     onClose()
   })
   const pick = (key, last, say) => (
-    <Field as="select" label={t(key === 'day' ? 'birthDay' : 'birthMonth')} value={on[key]} onChange={(e) => set({ [key]: Number(e.target.value) || '' })}>
+    <Field key={key} as="select" label={t(key === 'day' ? 'birthDay' : 'birthMonth')} value={on[key]} onChange={(e) => set({ [key]: Number(e.target.value) || '' })}>
       <option value="">–</option>{Array.from({ length: last }, (_, i) => <option key={i} value={i + 1}>{say(i + 1)}</option>)}
     </Field>
   )
   const busy = save.busy || remove.busy
+  const removing = had && <button type="button" className="button coral" disabled={busy} onClick={remove.run}>{t('removeBirthday')}</button>
+  // Switched off, one that is stored can only be removed.
+  if (!me.on('birthdays')) return <>
+    {had ? <><strong>{dayMonth(dayOf(had), language)}</strong><p className="note">{t('birthdaysOff')}</p></> : <p>{t('noBirthday')}</p>}
+    <Problem>{remove.problem}</Problem>
+    {removing}
+  </>
+  const picks = [pick('day', daysIn(on.month), (n) => n), pick('month', 12, (month) => monthShort(dayOf({ month, day: 1 }), language))]
   return (
     <form className="fields" onSubmit={(e) => { e.preventDefault(); save.run() }}>
-      <div className="two">
-        {pick('day', daysIn(on.month), (n) => n)}
-        {pick('month', 12, (n) => monthShort(`2028-${String(n).padStart(2, '0')}-01`, language))}
-      </div>
+      <div className="two">{language === 'en' ? picks : picks.reverse()}</div>
       {on.month === 2 && on.day === 29 && <p className="muted small">{t('birthdayLeap')}</p>}
       <p className="note">{t('birthdaySeen')}</p>
       <Problem>{save.problem || remove.problem}</Problem>
       <button className="button main" disabled={busy}>{t(save.busy ? 'saving' : 'save')}</button>
-      {had && <button type="button" className="button coral" disabled={busy} onClick={remove.run}>{t('removeBirthday')}</button>}
+      {removing}
     </form>
   )
 }
