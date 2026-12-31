@@ -2070,7 +2070,7 @@ describe('Attendance and follow-up', () => {
 describe('Prayer wall', () => {
   const switched = (on, key = 'prayer_wall') => sql('update feature_switches set is_on = $1 where key = $2', [on, key])
   const card = (page, words) => page.getByRole('article').filter({ hasText: words })
-  const put = (who, more) => putPrayer(sql, id(who), who === 'olive' ? cells.Cedar : cells.Lantern, more)
+  const put = (who, more) => putPrayer(sql, id(who), who === 'esther' ? cells.Cedar : cells.Lantern, more)
   const lose = (page, path) => page.route(path, async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
   let old
   const clear = () => sql('delete from prayer_requests where id <> all($1)', [old])
@@ -2132,7 +2132,7 @@ describe('Prayer wall', () => {
     await press(page, 'Put it on the wall')
     await card(page, 'For my family.').getByText('You, without your name').waitFor()
 
-    for (const [who, words] of [['hannah', 'Someone in your cell'], ['olive', 'Someone in Glow Gen'], ['daniel', 'Someone in Glow Gen']]) {
+    for (const [who, words] of [['hannah', 'Someone in your cell'], ['esther', 'Someone in Glow Gen'], ['daniel', 'Someone in Glow Gen']]) {
       const other = await phone(who, '/prayer')
       const seen = []
       other.on('response', async (r) => { if (/rest\/v1/.test(r.url())) seen.push(await r.text().catch(() => '')) })
@@ -2167,7 +2167,7 @@ describe('Prayer wall', () => {
   })
 
   test('nothing is asked or prayed twice when the answer is lost', async () => {
-    await put('olive', { everyone: true, body: 'Safe travels' })
+    await put('esther', { everyone: true, body: 'Safe travels' })
     const page = await phone('joel', '/prayer')
     await press(page, 'Everyone')
     await lose(page, '**/rest/v1/prayers*')
