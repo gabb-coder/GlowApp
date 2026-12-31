@@ -487,14 +487,17 @@ export default {
   seeTrends: 'How many come, week by week', percentCame: '{n}% came', lastMeetings: 'Over the last {n} meetings.', fourBefore: 'In the 4 before, {n}%.',
   cameShort: 'Came', onTheList: 'On the list', countCame: '{n} of {total} came', chartOf: 'Chart of {n} meetings, from {from} to {to}', seeNumbers: 'See the numbers', showFewer: 'Show fewer',
   noTrends: 'Not enough weeks yet', noTrendsHint: 'This shows once attendance has been taken at 2 meetings in the last 26 weeks.',
-  newInCell: 'New in the cell', newInCellHint: "People who joined with this cell's code, or were moved in. It leaves out anyone waiting for a parent, or no longer in Glow Gen.", joinedSince: 'New in the cell since {month}: {n}',
-  trendsHint: 'Only totals show here, from the last 26 weeks. Meetings without attendance are left out.',
+  newInCell: 'New in the cell', newInCellHint: "People who joined with this cell's code, or were moved in. Each person counts once, in the month they first came. It leaves out anyone waiting for a parent, or no longer in Glow Gen.", joinedSince: 'New in the cell since {month}: {n}',
+  trendsHint: 'Only totals show here, from the last 26 weeks. Meetings without attendance are left out. People no longer in Glow Gen are left out of past weeks too, so earlier numbers can change.',
   // Birthdays
-  birthday: 'My birthday', birthdaysNear: 'Birthdays coming up', birthDay: 'Day', birthMonth: 'Month', needBirthday: 'Choose a day and a month.', removeBirthday: 'Take it away',
-  birthdaySeen: "People in your cell, its leaders and the app's developers will see the day and month. It never shows a year or your age. You can take it away at any time.", birthdayLeap: 'In most years it shows on 28 February.',
+  birthday: 'My birthday', birthdaysNear: 'Birthdays coming up', birthDay: 'Day', birthMonth: 'Month', needBirthday: 'Choose a day and a month.', removeBirthday: 'Remove my birthday',
+  birthdaySeen: "People in your cell, its leaders and the app's developers will see the day and month. It never shows a year or your age. You can remove it at any time.", birthdayLeap: 'In most years it shows on 28 February.',
+  birthdaysOff: "Birthdays are switched off for now. Only you and the app's developers can see yours. You can still remove it.", noBirthday: 'No birthday is stored.',
+  birthdayStays: 'Nothing was removed. It may already be gone: close this and look again.',
   // Add to calendar
   googleCalendar: 'Google Calendar', otherCalendar: 'Apple or other calendar', worshipRehearsal: 'Worship rehearsal',
   calendarHint: "Your calendar gets the name, time and place. It won't follow if they change, so check here too.",
+  calendarHintNoPlace: "Your calendar gets the name and time. It won't follow if they change, so check here too.",
   // Places and waiting list
   places: 'Places', placesNumber: 'Number of places', placesHint: 'Leave empty for no limit. Once they are gone, people join a waiting list.',
   badPlaces: 'Enter the places as a whole number from 1 to 1000, or leave it empty.',

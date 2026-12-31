@@ -12,16 +12,16 @@ revoke all on public.birthdays from anon, authenticated;
 -- As on every table: the database's own guess at how many rows match says nothing about anyone.
 alter table public.birthdays alter column person_id set statistics 0, alter column month set statistics 0, alter column day set statistics 0;
 
--- Switched off, it is closed to everyone but developers.
+-- Switched off, nobody but developers can add or change one, or see anyone else's.
 create function private.shares_birthdays() returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.is_active() and (private.feature_on('birthdays') or private.is_developer())
 $$;
 
--- Your own. Otherwise someone with an open account, for people in the cell they are in now, its leaders and developers.
+-- Your own, whatever the switch says. Otherwise someone with an open account, for people in the cell they are in now, its leaders and developers.
 create function private.sees_birthday(p_person uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.shares_birthdays() and (p_person = auth.uid() or exists (
+  select (p_person = auth.uid() and private.is_active()) or (private.shares_birthdays() and exists (
     select 1 from public.profiles p where p.id = p_person and p.status = 'active'
       and (private.is_developer() or (private.feature_on('cell_groups')
         and (p.cell_id = private.my_cell() or private.leads_cell(p.cell_id))))))
@@ -41,5 +41,6 @@ create policy "add your own birthday" on public.birthdays for insert to authenti
 create policy "change your own birthday" on public.birthdays for update to authenticated
   using (person_id = (select auth.uid()) and (select private.shares_birthdays()))
   with check (person_id = (select auth.uid()) and (select private.shares_birthdays()));
+-- At any time, even while it is switched off.
 create policy "take away your own birthday" on public.birthdays for delete to authenticated
-  using (person_id = (select auth.uid()) and (select private.shares_birthdays()));
+  using (person_id = (select auth.uid()) and (select private.is_active()));

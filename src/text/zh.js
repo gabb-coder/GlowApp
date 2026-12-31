@@ -447,17 +447,20 @@ export default {
   log_plan_made: '开始了一个读经计划，{cell}', log_plan_made_none: '开始了给所有人的读经计划', log_plan_ended: '结束了一个读经计划，{cell}', log_plan_ended_none: '结束了给所有人的读经计划',
 
   // Attendance trends
-  seeTrends: '每周有多少人来', percentCame: '{n}% 出席', lastMeetings: '最近 {n} 次聚会。', fourBefore: '再之前 4 次是 {n}%。',
-  cameShort: '出席', onTheList: '名单人数', countCame: '{total} 人中来了 {n} 人', chartOf: '{n} 次聚会的图表，{from}至 {to}', seeNumbers: '查看数字', showFewer: '显示较少',
+  seeTrends: '每周有多少人来', percentCame: '出席率 {n}%', lastMeetings: '最近 {n} 次聚会。', fourBefore: '再之前 4 次是 {n}%。',
+  cameShort: '出席', onTheList: '名单人数', countCame: '{total} 人中来了 {n} 人', chartOf: '{n} 次聚会的图表，{from}至 {to}', seeNumbers: '查看数字', showFewer: '收起',
   noTrends: '记录还不够', noTrendsHint: '最近 26 周内有 2 次聚会点过名，就会显示在这里。',
-  newInCell: '新加入的人', newInCellHint: '用这个小组的邀请码加入，或被移到这个小组的人。还在等家长同意的，以及已经离开 Glow Gen 的，都不算在内。', joinedSince: '{month}以来新加入：{n} 人',
-  trendsHint: '这里只显示最近 26 周的总数。没有点名的聚会不算在内。',
+  newInCell: '新加入的人', newInCellHint: '用这个小组的邀请码加入，或被移到这个小组的人。每人只算一次，算在第一次加入的月份。还在等家长同意的，以及已经离开 Glow Gen 的，都不算在内。', joinedSince: '{month}以来新加入：{n} 人',
+  trendsHint: '这里只显示最近 26 周的总数。没有点名的聚会不算在内。已经离开 Glow Gen 的人，过去的聚会也不再算入，所以之前的数字可能会变。',
   // Birthdays
   birthday: '我的生日', birthdaysNear: '快到的生日', birthDay: '日', birthMonth: '月', needBirthday: '请选择月份和日期。', removeBirthday: '移除生日',
-  birthdaySeen: '你小组的人、小组的组长和应用的开发者会看到日期和月份，不会显示年份或年龄。你随时可以移除。', birthdayLeap: '没有 2 月 29 日的年份，会显示在 2 月 28 日。',
+  birthdaySeen: '你小组的人、小组的组长和应用的开发者会看到月份和日期，不会显示年份或年龄。你随时可以移除。', birthdayLeap: '没有 2 月 29 日的年份，会显示在 2 月 28 日。',
+  birthdaysOff: '生日功能目前已关闭，只有你和应用的开发者看得到你的生日。你仍然可以移除。', noBirthday: '没有保存生日。',
+  birthdayStays: '没有移除。可能之前已经移除了，请关闭后再看一次。',
   // Add to calendar
   googleCalendar: 'Google 日历', otherCalendar: 'Apple 日历或其他日历', worshipRehearsal: '敬拜彩排',
   calendarHint: '日历里会有名称、时间和地点。之后如有更改，日历不会跟着更新，请以这里为准。',
+  calendarHintNoPlace: '日历里会有名称和时间。之后如有更改，日历不会跟着更新，请以这里为准。',
   // Places and waiting list
   places: '名额', placesNumber: '名额数量', placesHint: '不限名额就留空。满了以后，大家可以排候补。',
   badPlaces: '名额请填 1 到 1000 的整数，或留空。',

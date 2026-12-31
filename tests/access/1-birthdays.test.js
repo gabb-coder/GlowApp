@@ -68,14 +68,42 @@ describe('who sees a birthday', () => {
       expect(await rows('joel', 'birthdays'), status).toEqual([])
     }
   })
-  test('switched off, only developers see any or can share one', async () => {
+  // Rachel is in the cell she leads, so everywhere else she would see it as a cellmate too.
+  test('a leader who sits in another cell sees those of the cell they lead, until that is taken away', async () => {
+    await sql('update profiles set cell_id = $2 where id = $1', [id('rachel'), Cedar])
+    await put('joel')
+    await put('olive')
+    const area = { p_person: id('rachel'), p_area: 'cell', p_cell: Lantern }
+    expect(await whoSees('joel')).toEqual(all('joel', 'hannah', 'rachel', 'gabriel', 'mei'))
+    await ok(as('gabriel').rpc('take_leader_area', area))
+    try {
+      expect(await whoSees('joel')).toEqual(all('joel', 'hannah', 'gabriel', 'mei'))
+      expect(await whoSees('olive')).toEqual(all(CEDAR, 'rachel', 'gabriel', 'mei'))
+    } finally { await ok(as('gabriel').rpc('give_leader_area', area)) }
+  })
+  test('switched off, only you and developers see it, and only developers can share or change one', async () => {
     await put('joel')
     await switched(false)
     try {
-      expect(await whoSees('joel')).toEqual(all('gabriel', 'mei'))
+      expect(await whoSees('joel')).toEqual(all('joel', 'gabriel', 'mei'))
       await expectRefused(save('hannah', 1, 1))
-      expect(await ok(table('joel').delete().eq('person_id', id('joel')).select())).toEqual([])
+      await expectRefused(save('joel', 1, 1))
+      expect(await ok(table('joel').update({ day: 1 }).eq('person_id', id('joel')).select())).toEqual([])
+      expect(await stored('joel')).toEqual({ month: 5, day: 9 })
       await ok(save('mei', 1, 1))
+    } finally { await switched(true) }
+  })
+  test('switched off, you can still take away your own, and nobody else can', async () => {
+    await put('joel')
+    await switched(false)
+    try {
+      for (const who of EVERYONE.filter((w) => w !== 'joel')) expect((await table(who).delete().eq('person_id', id('joel')).select()).data ?? [], who).toEqual([])
+      await sql(`update profiles set status = 'paused' where id = $1`, [id('joel')])
+      expect(await ok(table('joel').delete().eq('person_id', id('joel')).select())).toEqual([])
+      await sql(`update profiles set status = 'active' where id = $1`, [id('joel')])
+      expect(await stored('joel')).toEqual({ month: 5, day: 9 })
+      expect(await ok(table('joel').delete().eq('person_id', id('joel')).select())).toHaveLength(1)
+      expect(await stored('joel')).toBeUndefined()
     } finally { await switched(true) }
   })
   test('with cell groups off nobody sees a cellmate\'s, and you can still take away your own', async () => {

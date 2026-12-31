@@ -67,7 +67,7 @@ describe('Birthdays', () => {
     await stored(birthday('joel'), [], [{ month: 3, day: 29 }])
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     await press(page, 'My birthday')
-    await press(page, 'Take it away')
+    await press(page, 'Remove my birthday')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     expect(await sql(birthday('joel'))).toEqual([])
   })
@@ -83,6 +83,29 @@ describe('Birthdays', () => {
     await see(other, 'Cedar house')
     await settled(other)
     expect(await other.getByText('Birthdays coming up').count()).toBe(0)
+  })
+
+  test('a developer sees only those of the cell they opened', async () => {
+    await put('joel', today)
+    await put('ivy', dayAfter(today, 3))
+    const page = await phone('gabriel', `/cell?cell=${cells.Lantern}`)
+    const near = page.locator('.near li strong')
+    await near.first().waitFor()
+    expect(await near.allInnerTexts()).toEqual(['joel'])
+    await page.getByLabel('Choose a cell').selectOption('Cedar cell')
+    await near.getByText('ivy').waitFor()
+    expect(await near.allInnerTexts()).toEqual(['ivy'])
+  })
+
+  test('when nothing was removed it says so', async () => {
+    await put('joel', today)
+    const page = await phone('joel', '/settings')
+    await press(page, 'My birthday')
+    await page.getByRole('button', { name: 'Remove my birthday' }).waitFor()
+    // Gone already, from another phone. The database removes nothing then, without an error, as it does for someone paused meanwhile.
+    await clear()
+    await press(page, 'Remove my birthday')
+    await see(page, 'Nothing was removed.')
   })
 
   test('a birthday that could not be saved says so, and nothing picked is lost', async () => {
@@ -114,6 +137,42 @@ describe('Birthdays', () => {
     } finally { await switched(true, 'birthdays') }
   })
 
+  test('switched off while the form is open, removing still works', async () => {
+    await put('joel', today)
+    const page = await phone('joel', '/settings')
+    await press(page, 'My birthday')
+    await page.getByRole('button', { name: 'Remove my birthday' }).waitFor()
+    await switched(false, 'birthdays')
+    try {
+      await press(page, 'Remove my birthday')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+      expect(await sql(birthday('joel'))).toEqual([])
+    } finally { await switched(true, 'birthdays') }
+  })
+
+  test('switched off, one that is stored can be removed in Settings, and nothing else', async () => {
+    await put('joel', today)
+    await switched(false, 'birthdays')
+    try {
+      await inBoth('joel', async (language) => {
+        const page = await phone('joel', '/settings', small)
+        await press(page, language === 'en' ? 'My birthday' : '我的生日')
+        const dialog = page.getByRole('dialog')
+        await dialog.getByText(dayMonth(today, language)).waitFor()
+        await dialog.getByText(language === 'en' ? 'Birthdays are switched off for now' : '生日功能目前已关闭').waitFor()
+        expect(await dialog.locator('select').count()).toBe(0)
+        expect(await dialog.getByRole('button', { name: language === 'en' ? 'Save' : '保存' }).count()).toBe(0)
+        expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), language).toBeLessThanOrEqual(0)
+      })
+      const page = await phone('joel', '/settings')
+      await press(page, 'My birthday')
+      await press(page, 'Remove my birthday')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+      expect(await sql(birthday('joel'))).toEqual([])
+      await page.getByRole('button', { name: 'My birthday' }).waitFor({ state: 'detached' })
+    } finally { await switched(true, 'birthdays') }
+  })
+
   test('it fits a small phone, with a long name, in either language', async () => {
     await put('joel', today)
     await put('hannah', dayAfter(today, 25))
@@ -128,6 +187,8 @@ describe('Birthdays', () => {
         const page = await phone('hannah', '/settings', small)
         await press(page, language === 'en' ? 'My birthday' : '我的生日')
         await page.getByRole('dialog').locator('select').first().waitFor()
+        // Chinese dates go month first.
+        expect(await page.getByRole('dialog').locator('.two label').evaluateAll((all) => all.map((l) => l.firstChild.textContent))).toEqual(language === 'en' ? ['Day', 'Month'] : ['月', '日'])
         expect(await page.getByRole('dialog').evaluate((d) => d.scrollWidth - d.clientWidth), language).toBeLessThanOrEqual(0)
       })
     } finally { await sql('update profiles set name = $2 where id = $1', [names[0].id, names[0].name]) }
@@ -155,6 +216,8 @@ describe('Attendance trends', () => {
     await see(page, 'Over the last 4 meetings. In the 4 before, 25%.')
     await page.getByRole('img', { name: /^Chart of 10 meetings, from/ }).waitFor()
     await see(page, '2 of 2 came, 1 visitor')
+    // Someone who leaves is taken out of the weeks already shown, which moves the percentages.
+    await see(page, 'People no longer in Glow Gen are left out of past weeks too')
     const rows = page.getByRole('table').getByRole('row')
     expect(await rows.count()).toBe(9)
     expect(await rows.nth(1).getByRole('cell').allInnerTexts()).toEqual(['2', '2', '1'])
@@ -249,6 +312,7 @@ describe('Add to calendar', () => {
     const page = await phone('joel', '/cell')
     await press(page, 'Add to calendar')
     expect(await google(page, 'Google Calendar')).toEqual({ action: 'TEMPLATE', text: 'Lantern cell', dates: `${utc(starts_at)}/${utc(starts_at, 2)}`, location: 'Lantern house' })
+    await see(page, 'Your calendar gets the name, time and place.')
     const file = await download(page)
     for (const line of [`UID:meeting-${meetings.Lantern}@glowgen`, `DTSTART:${utc(starts_at)}`, `DTEND:${utc(starts_at, 2)}`, 'SUMMARY:Lantern cell']) expect(file).toContain(`\r\n${line}\r\n`)
   })
@@ -280,7 +344,11 @@ describe('Add to calendar', () => {
       expect((await google(page, 'Google Calendar: Youth service')).dates).toBe(`${utc(rehearsal, 1)}/${utc(rehearsal, 3)}`)
       // An hour long, because the service starts then.
       expect((await google(page, 'Google Calendar: Worship rehearsal')).dates).toBe(`${utc(rehearsal)}/${utc(rehearsal, 1)}`)
-      expect((await download(page)).match(/BEGIN:VEVENT/g)).toHaveLength(2)
+      const file = await download(page)
+      expect(file.match(/BEGIN:VEVENT/g)).toHaveLength(2)
+      // The app does not know where a service is, so it promises no place.
+      expect(file).not.toContain('LOCATION')
+      await see(page, 'Your calendar gets the name and time.')
       for (const who of ['hannah', 'ivy']) {
         const other = await phone(who, `/worship/${service.id}`)
         await see(other, 'Team')
