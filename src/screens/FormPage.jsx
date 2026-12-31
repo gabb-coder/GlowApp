@@ -14,6 +14,9 @@ addEventListener('popstate', (e) => {
   ask()
 }, true)
 
+// A page asked for from outside, such as a tapped notification. It waits if something typed is not saved.
+export const mayLeave = () => { if (unsaved) ask(); return !unsaved }
+
 export function useUnsaved(changed) {
   useEffect(() => {
     if (!changed) return

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forgetHere, refresh } from './push.js'
 import { ask, hasSavedSession, supabase } from './supabase.js'
 import en from '../text/en.js'
 import zh from '../text/zh.js'
@@ -117,13 +118,22 @@ export function AppProvider({ children }) {
     await saveLanguage(next)
   }, [me, saveLanguage])
 
+  const signOut = useCallback(async () => {
+    await forgetHere().catch(() => {})
+    return supabase.auth.signOut({ scope: 'local' })
+  }, [])
+
+  // Once for each person who opens the app on this phone.
+  const tellable = Boolean(me?.status === 'active' && me.on('notifications'))
+  useEffect(() => { if (tellable) refresh(me).catch(() => {}) }, [tellable, me?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const value = useMemo(() => {
     const t = (key, vars) => {
       const text = words[language][key] ?? words.en[key] ?? key ?? ''
       return vars ? text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '') : text
     }
-    return { t, language, setLanguage, session, me, failed, reloadMe, signOut: () => supabase.auth.signOut({ scope: 'local' }) }
-  }, [language, setLanguage, session, me, failed, reloadMe])
+    return { t, language, setLanguage, session, me, failed, reloadMe, signOut }
+  }, [language, setLanguage, session, me, failed, reloadMe, signOut])
 
   return <AppContext value={value}>{children}</AppContext>
 }

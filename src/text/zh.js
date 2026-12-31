@@ -411,5 +411,20 @@ export default {
   // Medical details
   // Camp album
   // Notifications
+  noticesWhat: '明天有小组、安排有变，或有人等你答复时，Glow Gen 可以通知你。',
+  noticesNight: '晚上 10 点到早上 7 点半不会通知。', noticesOn: '开启通知', noticesOff: '关闭这部手机的通知', noticesAreOn: '这部手机已开启通知。',
+  noticesAbout: '通知我关于', noticesTest: '发一条测试通知', noticesTestSent: '已发出，可能要等一两分钟。', noticesOffer: '安排有变时收到通知', notNow: '以后再说',
+  noticesBlocked: '你的手机不允许 Glow Gen 发通知。请到手机设置里允许，再试一次。',
+  noticesNotYet: '需要在手机上点“允许”。准备好了再试一次。', noticesSoon: '快准备好了，请过几分钟再试。',
+  noticesIphone: '在 iPhone 上，要先把 Glow Gen 添加到主屏幕才能收到通知。添加后从主屏幕打开，再回到这一页。',
+  noticesCannot: '这个浏览器不能显示通知。请用 Chrome 或 Safari 打开 Glow Gen 再试。',
   // Backups
+  backups: '备份', backupNightly: '应用每晚自动备份，保留 7 天。上次备份：{at}。', backupNone: '应用每晚自动备份，保留 7 天。第一份会在今晚完成。',
+  backupLast: '你上次下载备份：{at}。', backupNever: '你还没有下载过备份。请在应用以外保存一份，以防整个数据库丢失。',
+  backupGet: '下载备份', backupWhat: '这个文件包含每个人的资料、小组、活动、付款和出席记录。请设一个密码把它锁上。把文件放在安全的地方，旧的要删掉。',
+  backupLeftOut: '不包括照片和文件、代祷内容、健康资料，以及只有本人看得到的内容，例如讲道笔记和问答答案。',
+  backupPassword: '这个文件的密码', backupPasswordHint: '至少 12 个字符。请记下来：没有密码，谁也打不开这个文件。', backupPasswordAgain: '再输入一次密码',
+  backupShort: '至少要 12 个字符。', backupDiffer: '两次输入的密码不一样。', backupMake: '制作文件', backupMaking: '正在制作…',
+  backupReady: '文件已做好并锁上。', backupSave: '保存文件', backupSaved: '完成了。请确认文件已保存到你要的地方。',
+  log_backup_downloaded: '{person} 下载了一份备份',
 }

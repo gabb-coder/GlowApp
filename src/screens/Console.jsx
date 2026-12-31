@@ -12,6 +12,7 @@ import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle }
 import { Copy } from './Cell.jsx'
 import { changed } from './MeetingForm.jsx'
 import { SendToParent } from './SendToParent.jsx'
+import { Backups } from './Backups.jsx'
 import scene from '../art/scene-console.svg'
 
 const LEVELS = ['member', 'leader', 'developer']
@@ -112,6 +113,7 @@ export default function Console() {
               </ul>
               <Link href="/cell/details?from=console" className="button slim"><Icon name="plus" weight={2.3} />{t('newCell')}</Link>
             </section>
+            {me.isOwner && <Backups />}
           </div>
         </>}
       </main>

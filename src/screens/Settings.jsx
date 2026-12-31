@@ -7,6 +7,7 @@ import { ask, noteGuess, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { Dialog, Face, faceCount, Field, Icon, Languages, Password, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
+import { Notices } from './Notices.jsx'
 
 // Already opened from the home screen, so there is nothing to add.
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
@@ -41,6 +42,7 @@ export default function Settings() {
         </section>
         <section className="card options">
           <div className="option"><Icon name="globe" /><span>{t('language')}</span><Languages light /></div>
+          {me.on('notifications') && <Option icon="bell" onClick={() => setOpen('notices')}>{t('notifications')}</Option>}
           {!installed() && <Option icon="phone" onClick={() => setOpen('install')}>{t('addToHome')}</Option>}
         </section>
         <section className="card options">
@@ -54,6 +56,7 @@ export default function Settings() {
       {open === 'picture' && <Picture onClose={close('picture')} />}
       {open === 'password' && <NewPassword unsure={unsure.current} onClose={close('password')} />}
       {open === 'others' && <Others onClose={close('others')} />}
+      {open === 'notices' && <Notices onClose={close('notices')} />}
       {open === 'install' && (
         <Dialog title={t('addToHome')} onClose={close('install')}>
           <p><strong>iPhone</strong><br />{t('addIphone')}</p>

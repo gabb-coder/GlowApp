@@ -127,7 +127,7 @@ export default async function setup({ provide }) {
   await db.end()
 
   provide('world', {
-    url, key, db: DB, cells, codes, meetings, ownerCode, password: PASSWORD,
+    url, key, serverKey: status.SECRET_KEY ?? status.SERVICE_ROLE_KEY, db: DB, cells, codes, meetings, ownerCode, password: PASSWORD,
     people: Object.fromEntries(Object.entries(people).map(([n, p]) => [n, { id: p.id, token: p.token, session: p.session }])),
   })
 }

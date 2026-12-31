@@ -448,5 +448,20 @@ export default {
   // Medical details
   // Camp album
   // Notifications
+  noticesWhat: 'Glow Gen can tell you when cell is tomorrow, when plans change, or when someone needs an answer from you.',
+  noticesNight: 'Nothing comes between 10 pm and 7:30 am.', noticesOn: 'Turn on', noticesOff: 'Turn off on this phone', noticesAreOn: 'Notifications are on for this phone.',
+  noticesAbout: 'Tell me about', noticesTest: 'Send me a test', noticesTestSent: 'On its way. It can take a minute or two.', noticesOffer: 'Get told when plans change', notNow: 'Not now',
+  noticesBlocked: "Your phone is blocking notifications from Glow Gen. Allow them in your phone's settings, then try again.",
+  noticesNotYet: 'Your phone needs you to tap "Allow". Try again when you are ready.', noticesSoon: 'This is nearly ready. Try again in a few minutes.',
+  noticesIphone: 'On an iPhone, notifications work once Glow Gen is on your home screen. Add it, open it from there, and come back to this page.',
+  noticesCannot: "This browser can't show notifications. Open Glow Gen in Chrome or Safari and try again.",
   // Backups
+  backups: 'Backups', backupNightly: 'The app copies itself every night and keeps 7 days. Last copy: {at}.', backupNone: 'The app copies itself every night and keeps 7 days. The first copy is made tonight.',
+  backupLast: 'You last downloaded one {at}.', backupNever: "You haven't downloaded one yet. Keep one outside the app, in case the whole database is lost.",
+  backupGet: 'Download a backup', backupWhat: "This file holds everyone's details, cells, events, payments and attendance. Choose a password to lock it. Keep the file somewhere private, and delete old ones.",
+  backupLeftOut: "It leaves out photos and files, prayer requests, medical details, and what only each person can see, such as their sermon notes and quiz answers.",
+  backupPassword: 'Password for this file', backupPasswordHint: "12 characters or more. Write it down: without it, nobody can open the file.", backupPasswordAgain: 'The same password again',
+  backupShort: 'Use 12 characters or more.', backupDiffer: "The two passwords aren't the same.", backupMake: 'Make the file', backupMaking: 'Making it…',
+  backupReady: 'The file is ready and locked.', backupSave: 'Save the file', backupSaved: 'Done. Check that the file is where you want it.',
+  log_backup_downloaded: '{person} downloaded a backup',
 }

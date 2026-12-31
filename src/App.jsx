@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useEffect } from 'react'
-import { Redirect, Route, Switch } from 'wouter'
+import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { AppProvider, useApp } from './lib/app.jsx'
 import { Loading, LoadFailed, Screen } from './ui.jsx'
+import { mayLeave } from './screens/FormPage.jsx'
 import Join, { forgetForm } from './screens/Join.jsx'
 import Locked from './screens/Locked.jsx'
 import Home from './screens/Home.jsx'
@@ -47,6 +48,12 @@ function Inside() {
   const { session, me, failed, reloadMe } = useApp()
   const joined = Boolean(me)
   useEffect(() => { if (joined) forgetForm() }, [joined])
+  const [, go] = useLocation()
+  useEffect(() => {
+    const opened = ({ data }) => { if (/^\/(?!\/)/.test(data?.open) && mayLeave()) go(data.open) }
+    navigator.serviceWorker?.addEventListener('message', opened)
+    return () => navigator.serviceWorker?.removeEventListener('message', opened)
+  }, [go])
   if (session === null) return <Join />
   if (session && me === null) return <Join />
   if (failed && !me) return <Plain><LoadFailed again={session ? reloadMe : reloadPage} /></Plain>

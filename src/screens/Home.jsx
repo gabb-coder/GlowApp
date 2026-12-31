@@ -11,6 +11,7 @@ import { Reply } from './Reply.jsx'
 import { QuizTile } from './Quizzes.jsx'
 import { EventTiles } from './Events.jsx'
 import { PrayerTile } from './Prayer.jsx'
+import { NoticesOffer } from './Notices.jsx'
 import { ToDo } from './ToDo.jsx'
 import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
@@ -29,6 +30,7 @@ export default function Home() {
       {me.on('todays_verse') ? <TodaysVerse /> : <p className="verse"><span>{t('verse')}</span><span>{t('verseRef')}</span></p>}
       <main className="sheet over-nav" style={{ paddingTop: 22, gap: 13 }}>
         {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
+        {me.on('notifications') && <NoticesOffer />}
         <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
         {me.on('worship_schedule') ? <WeekWithWorship showCell={showCell} /> : <>
           {showCell && <Week />}
