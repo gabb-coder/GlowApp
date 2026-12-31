@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { passwordFits } from '../lib/password.js'
@@ -16,6 +16,8 @@ const installed = () => matchMedia('(display-mode: standalone)').matches || navi
 
 export default function Settings() {
   const { t, me, session, signOut } = useApp()
+  // Opened from the menu beside a page, which may have been scrolled down.
+  useLayoutEffect(() => { scrollTo(0, 0) }, [])
   const [, go] = useLocation()
   const [open, setOpen] = useState(null)
   // Only the one that asked: a slow save may answer after another has been opened.
@@ -166,7 +168,7 @@ function PlacePhoto({ photo, save, busy }) {
         onPointerMove={(e) => {
           if (!e.isPrimary || !e.buttons) return
           // Everything is drawn larger on a big screen, but the pointer is still measured in the screen's own size.
-          const larger = e.currentTarget.currentCSSZoom ?? 1
+          const larger = Number(getComputedStyle(document.documentElement).zoom) || 1
           move((e.clientX - from.current[0]) / larger, (e.clientY - from.current[1]) / larger)
           from.current = [e.clientX, e.clientY]
         }}>

@@ -158,7 +158,29 @@ describe('The menu beside the page', () => {
     for (const [name, path] of [['Quiz', '/quiz'], ['Worship', '/worship'], ['Cell', '/cell'], ['Home', '/'], ['Settings', '/settings']]) {
       await menu.getByRole('link', { name, exact: true }).click()
       await expect.poll(() => new URL(page.url()).pathname).toBe(path)
+      // The title has the focus, so a screen reader says where they are.
+      await expect.poll(() => page.evaluate(() => document.activeElement.tagName)).toBe('H1')
       if (name !== 'Settings') expect(await menu.locator('[aria-current="page"]').innerText()).toBe(name)
+    }
+  })
+
+  test('Settings opens at its top, however far down they were', async () => {
+    const page = await phone(...pages.homeLeader, { viewport: { width: 1366, height: 625 } })
+    await see(page, 'Your week')
+    await page.evaluate(() => scrollTo(0, 1e6))
+    await page.locator('.app-side').getByRole('link', { name: 'Settings' }).click()
+    await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor()
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+  })
+
+  test('the attendance chart tells of the meeting that was pressed, however large it is drawn', async () => {
+    const page = await phone(...pages.trendsOne, { viewport: { width: 1920, height: 1080 } })
+    const columns = page.locator('.columns').first().locator(':scope > span')
+    await columns.first().waitFor()
+    for (let i = 0; i < await columns.count(); i++) {
+      const box = await columns.nth(i).boundingBox()
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3)
+      expect(await columns.evaluateAll((all) => all.findIndex((c) => c.className === 'now'))).toBe(i)
     }
   })
 
@@ -279,7 +301,7 @@ describe('A TV', () => {
     expect(await sql(`select 1 from prayer_requests where body = 'Only by remote'`)).toEqual([])
   })
 
-  test('OK opens a date, a time or a list for changing, and closes it again', async () => {
+  test('OK opens a date or a time for changing, and closes it again, and opens a list', async () => {
     const page = await phone(...pages.serviceTime, { ...TV, viewport: { width: 1920, height: 1080 } })
     const day = page.locator('input[type="date"]').first()
     await day.waitFor()
@@ -297,8 +319,10 @@ describe('A TV', () => {
     const list = page2.getByLabel('Who is it for?')
     await list.focus()
     const first = await list.inputValue()
-    await page2.keyboard.press('Enter'); await page2.keyboard.press('ArrowDown'); await page2.keyboard.press('Enter')
-    expect(await list.inputValue()).not.toBe(first)
+    await page2.keyboard.press('Enter'); await page2.waitForTimeout(300)
+    expect(await page2.evaluate(() => document.activeElement.matches('select:open'))).toBe(true)
+    expect([await list.inputValue(), new URL(page2.url()).pathname]).toEqual([first, '/news/new'])
+    await page2.keyboard.press('Escape')
     expect(await page2.getByText('Leave without saving?').count()).toBe(0)
   })
 
@@ -342,7 +366,7 @@ describe('An older browser', () => {
       const [who] = pages[name]
       const page = await phone(who, '/privacy')
       await page.context().addInitScript(() => {
-        for (const [on, gone] of [[Array.prototype, ['at', 'findLast', 'toReversed']], [String.prototype, ['at']], [Object, ['hasOwn']], [Crypto.prototype, ['randomUUID']]]) for (const n of gone) delete on[n]
+        for (const [on, gone] of [[HTMLDialogElement.prototype, ['showModal', 'close']], [Array.prototype, ['at', 'findLast', 'toReversed']], [String.prototype, ['at']], [Object, ['hasOwn']], [Crypto.prototype, ['randomUUID']]]) for (const n of gone) delete on[n]
         window.stripped = [].at === undefined && crypto.randomUUID === undefined
       })
       await page.goto(new URL(pages[name][1], page.url()).href)
@@ -352,4 +376,16 @@ describe('An older browser', () => {
       expect(await page.locator('h1, .verse').count()).toBeGreaterThan(0)
     }))
   }, 60000)
+
+  test('and a box still opens, takes what is typed, and closes', async () => {
+    const page = await phone('joel', '/privacy')
+    await page.context().addInitScript(() => { for (const n of ['showModal', 'close']) delete HTMLDialogElement.prototype[n] })
+    await page.goto(new URL('/settings', page.url()).href)
+    await page.getByRole('button', { name: /Change name/ }).click()
+    const box = page.locator('dialog[open].stand-in')
+    await box.getByRole('textbox').fill('joel')
+    await box.getByRole('button', { name: 'Close', exact: true }).click()
+    await box.waitFor({ state: 'detached' })
+    await see(page, 'Change picture')
+  })
 })

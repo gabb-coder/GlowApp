@@ -15,3 +15,11 @@ if (globalThis.crypto) add(crypto, 'randomUUID', () => {
   b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128
   return [...b].map((n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + n.toString(16).padStart(2, '0')).join('')
 })
+// A box over the page.
+const Box = (globalThis.HTMLDialogElement ?? HTMLElement).prototype
+add(Box, 'showModal', function showModal() {
+  this.setAttribute('open', '')
+  this.classList.add('stand-in')
+  this.querySelector('input, select, textarea, button')?.focus()
+})
+add(Box, 'close', function close() { this.removeAttribute('open') })

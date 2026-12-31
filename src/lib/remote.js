@@ -30,8 +30,8 @@ function typing(el, way) {
   return el.selectionEnd === null || (way < 0 ? el.selectionEnd > 0 : el.selectionStart < el.value.length)
 }
 
-// With OK, a date, a time or a list is opened for changing with the arrows, and closed again. Without this OK would send the form.
-const CHANGES = 'select, input[type="date"], input[type="time"], input[type="datetime-local"]'
+// With OK, a date or a time is opened for changing with the arrows, and closed again. Without this OK would send the form.
+const CHANGES = 'input[type="date"], input[type="time"], input[type="datetime-local"]'
 let changing = null
 function change(el) {
   changing?.removeAttribute('data-changing')
@@ -41,16 +41,15 @@ function change(el) {
 
 function ok(e) {
   const at = e.target
-  if (at.matches('input[type="checkbox"], input[type="radio"]')) { e.preventDefault(); return at.click() }
+  if (at.matches('input[type="checkbox"], input[type="radio"]')) { e.preventDefault(); return e.repeat || at.click() }
   if (!at.matches(CHANGES)) return
-  // Android opens a list by itself, and has a box of its own for dates and times.
-  if (/Android/.test(navigator.userAgent)) {
-    if (at.matches('select') || !at.showPicker) return
-    e.preventDefault()
+  e.preventDefault()
+  if (e.repeat) return
+  // Android has a box of its own for dates and times.
+  if (/Android/.test(navigator.userAgent) && at.showPicker) {
     try { at.showPicker() } catch { change(at) }
     return
   }
-  e.preventDefault()
   change(changing === at ? null : at)
 }
 
@@ -86,10 +85,10 @@ export function listen() {
     const found = stops[next(start, stops.map(({ box }) => box), way)]
     const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     // Nothing that way, or too far to jump to without passing words nobody has read yet: the page scrolls.
-    if (!found || (!across && (found.box.top > tall * 1.6 || found.box.bottom < -tall * .6))) {
-      if (!across) { e.preventDefault(); scrollBy({ top: way[1] * innerHeight / 2, behavior }) }
+    if (!found || (!across && (found.box.top > tall * 1.4 || found.box.bottom < -tall * .4))) {
+      if (!across) { e.preventDefault(); (room === document ? window : room).scrollBy({ top: way[1] * innerHeight / 2, behavior }) }
       // The arrows would choose something else in a closed list or a date, without anyone meaning to.
-      else if (at?.matches(CHANGES)) e.preventDefault()
+      else if (at?.matches(`select, ${CHANGES}`)) e.preventDefault()
       return
     }
     e.preventDefault()

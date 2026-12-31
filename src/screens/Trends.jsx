@@ -107,8 +107,10 @@ function Chart({ meetings, top, small }) {
   const said = (m) => [`${shortDay(m.day, language)}${language === 'en' ? ': ' : '：'}${t('countCame', { n: m.here, total: m.total })}`,
     m.visitors && t(m.visitors === 1 ? 'oneVisitor' : 'someVisitors', { n: m.visitors })].filter(Boolean).join(language === 'en' ? ', ' : '，')
   const point = (e) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    setAt(Math.min(meetings.length - 1, Math.max(0, Math.floor((e.clientX - box.left) / box.width * meetings.length))))
+    // Asks the browser what is there. Where things are drawn larger, older ones do not measure the pointer and the chart alike.
+    const under = document.elementFromPoint(e.clientX, e.clientY)
+    const i = [...e.currentTarget.children].findIndex((column) => column.contains(under))
+    if (i >= 0) setAt(i)
   }
   return (
     <figure className="trend">

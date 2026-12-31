@@ -154,8 +154,10 @@ export function usePageTitle() {
     document.title = location.pathname === '/' || h1.textContent === 'Glow Gen' ? 'Glow Gen' : `${h1.textContent}, Glow Gen`
     // A page that has just loaded can replace its title, which would lose the focus.
     if (path === location.pathname && (!titled || titled.isConnected)) return
+    const moved = path !== location.pathname
     path = location.pathname
-    titled = document.activeElement === document.body ? h1 : null
+    // The menu beside the page stays, and keeps the focus. A page that is only loading late must not take it from there.
+    titled = document.activeElement === document.body || (moved && document.activeElement.closest('.side')) ? h1 : null
     if (!titled) return
     h1.tabIndex = -1
     h1.focus({ preventScroll: true })
@@ -270,11 +272,12 @@ export function Dialog({ title, onClose, children }) {
   const typed = useRef(false)
   const id = useId()
   const { t } = useApp()
-  // Layout effect, so it closes while still on the page and the browser puts focus back where it was.
+  // Layout effect, so it closes while still on the page. Older browsers do not put the focus back by themselves.
   useLayoutEffect(() => {
     const box = ref.current
+    const from = document.activeElement
     if (!box.open) box.showModal()
-    return () => box.close()
+    return () => { box.close(); from?.focus({ preventScroll: true }) }
   }, [])
   // Leaving the phone's file chooser is a cancel too, and must not close this.
   return (
