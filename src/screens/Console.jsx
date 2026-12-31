@@ -197,7 +197,7 @@ function Change({ entry, people, cellName }) {
   const find = (id) => people.find((p) => p.id === id)
   const d = entry.details
   const actor = find(entry.actor_id)
-  const byParent = ['parent_approved', 'parent_declined', 'event_parent_approved', 'event_parent_declined'].includes(entry.action)
+  const byParent = ['parent_approved', 'parent_declined', 'event_parent_approved', 'event_parent_declined', 'photo_parent_yes', 'photo_parent_no'].includes(entry.action)
   // Whoever opened the link was not signed in, so name the developer who made it.
   const maker = entry.action === 'password_changed' && d.link_made_by
   const who = maker ? t('linkFrom', { name: find(maker)?.name ?? t('someone') }) : actor?.name ?? (byParent ? t('byParent') : entry.action === 'event_place_got' ? t('byItself') : entry.actor_id ? t('someone') : t('bySetup'))

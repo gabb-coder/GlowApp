@@ -1,38 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
-import { shrinkPhoto } from './photos.js'
+import { useEffect, useState } from 'react'
+import { asAddress, shrinkPhoto } from './photos.js'
 import { ask, supabase } from './supabase.js'
 
 const store = () => supabase.storage.from('camp-photos')
 export const fileOf = (photo) => `${photo.event_id}/${photo.id}.jpg`
 
-// A photo opens with a link that lasts ten minutes, so one taken down is soon closed to a link somebody kept.
-const LASTS = 600
-export function useLinks(photos) {
-  const [links, setLinks] = useState({})
-  const asked = useRef({})
-  const names = photos.map(fileOf)
-  const wanted = names.join()
-  const get = async (list) => {
-    const at = Date.now()
-    for (const name of list) asked.current[name] = at
-    try {
-      const all = await ask(store().createSignedUrls(list, LASTS))
-      setLinks((old) => ({ ...old, ...Object.fromEntries(all.map(({ path, signedUrl }) => [path, signedUrl || null])) }))
-    } catch {
-      setLinks((old) => ({ ...old, ...Object.fromEntries(list.map((name) => [name, null])) }))
-    }
-  }
+// Downloaded as whoever is signed in, and kept only while it is wanted. Never a link: that would open for anyone who has it,
+// also once the photo is taken down. src is undefined while it loads, and null if it can't be opened.
+export function usePicture(photo, wanted = true) {
+  const name = fileOf(photo)
+  const [src, setSrc] = useState()
+  const [tries, setTries] = useState(0)
   useEffect(() => {
-    const now = names.filter((name) => !asked.current[name])
-    if (now.length) get(now)
-  }, [wanted])
-  // A link that has got old is asked for again. One that fails straight away is a photo that is gone.
-  const failed = (photo) => {
-    const name = fileOf(photo)
-    if (Date.now() - asked.current[name] > LASTS * 800) get([name])
-    else setLinks((old) => ({ ...old, [name]: null }))
-  }
-  return { link: (photo) => links[fileOf(photo)], failed, retry: (photo) => { setLinks((old) => ({ ...old, [fileOf(photo)]: undefined })); get([fileOf(photo)]) } }
+    if (!wanted) return
+    const stop = new AbortController()
+    const show = (found) => stop.signal.aborted || setSrc(found)
+    ask(store().download(name, {}, { signal: stop.signal })).then(asAddress).then(show, () => show(null))
+    return () => { stop.abort(); setSrc(undefined) }
+  }, [name, wanted, tries])
+  return { src, failed: () => setSrc(null), retry: () => setTries(tries + 1) }
+}
+
+// Whether it is on the screen, or a short scroll away.
+export function useNear(ref) {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const eye = new IntersectionObserver((seen) => setNear(seen.at(-1).isIntersecting), { rootMargin: '300px' })
+    eye.observe(ref.current)
+    return () => eye.disconnect()
+  }, [ref])
+  return near
 }
 
 // Each photo keeps its own id, so trying again never adds one twice.

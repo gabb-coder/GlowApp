@@ -28,7 +28,7 @@ export function MedicalRow({ event }) {
 
 function Facts({ of }) {
   const { t } = useApp()
-  const rows = [['medicalConditions', of.nothing ? t('medicalNothing') : of.conditions], ['medicalMedicines', of.medicines],
+  const rows = [['medicalConditions', of.nothing ? t('medicalNothing') : of.conditions], ['medicalMedicines', of.medicines || (of.takes_medicines && t('contactsMedicines'))],
     ['emergencyContact', <>{of.contact_name} ({of.contact_relation})<br /><a href={`tel:${of.contact_phone}`}>{of.contact_phone}</a></>]]
   return <dl className="facts">{rows.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd style={{ whiteSpace: 'pre-line' }}>{value}</dd></div>)}</dl>
 }
@@ -137,7 +137,7 @@ export function Contacts({ id }) {
             <button type="button" className="button" onClick={() => print()}>{t('print')}</button>
             {list.map((p) => (
               <section key={p.person_id} className="card"><h2>{p.name}</h2>
-                {p.state === 'empty' ? <p className="alert">{t('medical_empty')}</p> : <Facts of={{ ...p, nothing: p.state === 'nothing', conditions: p.conditions || t('none') }} />}</section>
+                {p.state === 'empty' ? <p className="alert">{t('medical_empty')}</p> : <Facts of={{ ...p, nothing: p.state === 'nothing', conditions: p.conditions || t('contactsNoConditions') }} />}</section>
             ))}
           </>}
       </main>

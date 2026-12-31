@@ -62,6 +62,11 @@ function InLine({ event }) {
     <span className="muted">{event.in_line && t('inLine', { nth: nth(event.in_line, language) })}{event.in_line && (language === 'en' ? '. ' : '。')}{t('inLineHint')}</span></section>
 }
 
+function JoinLineHint({ event }) {
+  const { t } = useApp()
+  return <p className="muted small">{t(event.minor && event.needs_parent ? 'joinLineHintTeen' : 'joinLineHint')}</p>
+}
+
 // The steps to a place, and the one thing to do now.
 function SignUp({ event, open }) {
   const { t, language } = useApp()
@@ -97,7 +102,7 @@ function SignUp({ event, open }) {
       ))}
     </ol>
     {now === 'form' && state === 'open' && <button type="button" className="button main" onClick={() => open('form')}>{t(full ? 'joinLine' : 'signUp')}</button>}
-    {now === 'form' && state === 'open' && full && <p className="muted small">{t('joinLineHint')}</p>}
+    {now === 'form' && state === 'open' && full && <JoinLineHint event={event} />}
     {now === 'pay' && <button type="button" className="button main" onClick={() => open('pay')}><Icon name="upload" size={22} weight={2.2} />{t('uploadReceipt')}</button>}
     {now === 'place' && mine.receipt && <button type="button" className="button" onClick={() => open('pay')}>{t('changeReceipt')}</button>}
   </>
@@ -168,7 +173,7 @@ function Form({ event, reload, onClose }) {
       </> : (
         <form className="fields" onSubmit={(e) => { e.preventDefault(); save.run() }}>
           <Field label={t('food')} hint={t('foodHint')} as="textarea" rows={2} maxLength={300} value={food} onChange={(e) => setFood(e.target.value)} />
-          {joining === 'joinLine' ? <p className="muted small">{t('joinLineHint')}</p> : !mine && steps(event).some((s) => s.key === 'parent') && <p className="muted small">{t('parentAskHint')}</p>}
+          {joining === 'joinLine' ? <JoinLineHint event={event} /> : !mine && steps(event).some((s) => s.key === 'parent') && <p className="muted small">{t('parentAskHint')}</p>}
           <Problem>{save.problem}</Problem>
           <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : mine ? 'save' : joining)}</button>
           {canLeave ? <button type="button" className="link" onClick={() => setLeaving(true)}>{t('takeBack')}</button>

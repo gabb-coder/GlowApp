@@ -12,6 +12,7 @@ grant insert (places), update (places) on public.events to authenticated;
 
 ------------------------------------------------------------------------------
 -- Who gets a place. The event's row is held first each time, so two people cannot both take the last one.
+-- Always in the same order, so two changes never wait for each other: the person, then the event, then a sign-up.
 ------------------------------------------------------------------------------
 -- A parent's no gives the place up. Someone paused keeps theirs, and a camp leader decides.
 create function private.places_taken(p_event uuid) returns int
@@ -24,6 +25,7 @@ create function private.take_place() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare most int;
 begin
+  perform 1 from public.profiles where id = new.person_id for key share;
   select places into most from public.events where id = new.event_id for no key update;
   new.place_given_at := null;
   -- The clock is read once the row is held, so the line is in the order people got to it.
@@ -54,6 +56,17 @@ begin
   end loop;
 end $$;
 
+-- Leaving holds the sign-up before any rule about the row can run, so the event is held here, before that.
+-- A delete doesn't say which event it is about yet, so this holds each one that is not over. There are only a few.
+create function private.hold_events() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.events where ends_at > now() order by id for no key update;
+  return null;
+end $$;
+create trigger hold_events before delete on public.event_signups
+  for each statement execute function private.hold_events();
+
 create function private.place_freed() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -78,18 +91,18 @@ create trigger more_places after update of places on public.events
 create function private.back_in_line() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform private.fill_places(event_id) from public.event_signups where person_id = new.id and waiting_since is not null;
+  perform private.fill_places(event_id) from (select event_id from public.event_signups where person_id = new.id and waiting_since is not null order by event_id) s;
   return null;
 end $$;
 create trigger back_in_line after update of status on public.profiles
   for each row when (new.status = 'active' and old.status <> 'active') execute function private.back_in_line();
 
--- How many places are left, for whoever can see the event, and your own turn in line. Never how many are waiting, or who.
+-- How many places are left, for whoever can see the event, and your own turn in line, not counting anyone who is passed over. Never how many are waiting, or who.
 create function public.event_places()
 returns table (event_id uuid, places int, places_left int, in_line int)
 language sql stable security definer set search_path = '' as $$
   select e.id, e.places, greatest(e.places - private.places_taken(e.id), 0),
-    case when m.person_id is not null then (select count(*)::int from public.event_signups a
+    case when m.person_id is not null then (select count(*)::int from public.event_signups a join public.profiles p on p.id = a.person_id and p.status = 'active'
       where a.event_id = e.id and a.waiting_since is not null and a.parent_answer is distinct from false
         and (a.waiting_since, a.person_id) <= (m.waiting_since, m.person_id)) end
   from public.events e left join public.event_signups m on m.event_id = e.id and m.person_id = auth.uid() and m.waiting_since is not null
@@ -222,6 +235,6 @@ language sql stable security definer set search_path = '' as $$
   order by p.name
 $$;
 
-revoke execute on function private.places_taken(uuid), private.take_place(), private.fill_places(uuid), private.place_freed(), private.more_places(), private.back_in_line(),
+revoke execute on function private.places_taken(uuid), private.take_place(), private.fill_places(uuid), private.hold_events(), private.place_freed(), private.more_places(), private.back_in_line(),
   public.event_places(), public.give_place(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.event_places(), public.give_place(uuid, uuid) to authenticated;

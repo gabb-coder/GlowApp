@@ -60,11 +60,11 @@ create policy "see your own medical details" on public.camp_medical for select t
 create policy "clear your own medical details" on public.camp_medical for delete to authenticated
   using (person_id = (select auth.uid()) and private.fills_medical(event_id));
 
--- Nobody needs these once a camp is well over, or is not happening.
+-- Nobody needs these once a camp is well over, is not happening, or is not a camp any more.
 create function private.clear_camp_medical() returns void
 language sql security definer set search_path = '' as $$
   delete from public.camp_medical m using public.events e
-  where e.id = m.event_id and (e.ends_at <= now() - interval '7 days' or e.cancelled_at is not null)
+  where e.id = m.event_id and (e.ends_at <= now() - interval '7 days' or e.cancelled_at is not null or not e.is_camp)
 $$;
 
 create function private.camp_medical_over() returns trigger
@@ -77,8 +77,8 @@ begin
   end if;
   return null;
 end $$;
-create trigger medical_not_needed after update of cancelled_at on public.events
-  for each row when (new.cancelled_at is not null) execute function private.camp_medical_over();
+create trigger medical_not_needed after update of cancelled_at, is_camp on public.events
+  for each row when (new.cancelled_at is not null or (old.is_camp and not new.is_camp)) execute function private.camp_medical_over();
 create trigger medical_not_needed after update of parent_answer on public.event_signups
   for each row when (new.parent_answer = false) execute function private.camp_medical_over();
 
@@ -176,14 +176,15 @@ begin
   perform private.log_camp('camp_contacts_seen', p_event, null);
 end $$;
 
+-- It says that someone takes medicines, not which. Those are in their own details.
 create function public.camp_contacts(p_event uuid)
-returns table (person_id uuid, name text, state text, conditions text, contact_name text, contact_relation text, contact_phone text)
+returns table (person_id uuid, name text, state text, conditions text, takes_medicines boolean, contact_name text, contact_relation text, contact_phone text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not private.camp_is_on(p_event) or not private.just_looked('camp_contacts_seen', p_event, null) then
     raise exception 'Not allowed' using errcode = '42501';
   end if;
-  return query select p.id, p.name, t.state, coalesce(m.conditions, ''), m.contact_name, m.contact_relation, m.contact_phone
+  return query select p.id, p.name, t.state, coalesce(m.conditions, ''), coalesce(m.medicines <> '', false), m.contact_name, m.contact_relation, m.contact_phone
     from public.camp_medical_states(p_event) t join public.profiles p on p.id = t.person_id
       left join public.camp_medical m on m.event_id = p_event and m.person_id = p.id
     order by p.name, p.id;
