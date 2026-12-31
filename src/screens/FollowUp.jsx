@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { followUpList } from '../lib/attendance.js'
 import { ourName } from '../lib/cells.js'
@@ -30,6 +31,7 @@ export default function FollowUp() {
             </section>
           ))}
           {data.length > 0 && <p className="muted small">{t('messageHint')}</p>}
+          {me.seesTrends && <Link href="/trends?follow-up" className="line"><span><strong>{t('attendance_trends')}</strong><span className="muted small">{t('seeTrends')}</span></span><Icon name="next" /></Link>}
           <p className="push private"><Icon name="lock" size={22} /><span>{t('whoSeesNotes')}</span></p>
         </>}
       </main>

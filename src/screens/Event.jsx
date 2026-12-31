@@ -8,6 +8,7 @@ import { badFile, FILES } from '../lib/files.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { Dialog, Field, Icon, Loading, LoadFailed, Problem, Screen } from '../ui.jsx'
+import { AddToCalendar } from './AddToCalendar.jsx'
 import { changed } from './MeetingForm.jsx'
 import { Row } from './Worship.jsx'
 
@@ -35,6 +36,8 @@ export default function Event({ id }) {
           {(event.mine ? state !== 'cancelled' : state === 'open' || (state === 'draft' && event.signup_until)) && <SignUp event={event} open={setOpen} />}
           <Quiet event={event} open={setOpen} />
           <Details event={event} />
+          {event.opened_at && state !== 'cancelled' && !over(event) && <AddToCalendar items={[{ uid: `event-${event.id}`, title: ourName({ name: event.title, name_zh: event.title_zh }, language),
+            start: event.starts_at, end: event.ends_at, place: inLang(event, 'venue', language) }]} />}
           {event.mine && state !== 'cancelled' && !begun(event) && <button type="button" className="link" onClick={() => setOpen('form')}>{t('changeForm')}</button>}
           {me.leadsCamp && <ForLeaders event={event} state={state} reload={reload} />}
           {open === 'form' && <Form event={event} reload={reload} onClose={close} />}

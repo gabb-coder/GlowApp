@@ -4,9 +4,12 @@ import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, meetingTime, shortDate, weekday } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
+import { hoursAfter } from '../lib/calendar.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Day, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { AddToCalendar } from './AddToCalendar.jsx'
 import { PastAttendance } from './Attendance.jsx'
+import { ComingUp } from './Birthdays.jsx'
 import { Reply } from './Reply.jsx'
 import { SendToParent } from './SendToParent.jsx'
 
@@ -40,6 +43,7 @@ export default function Cell() {
           : cellId && data === undefined ? <Loading />
             : !data ? <section className="card"><strong>{t('noCell')}</strong><span className="muted">{t('noCellHint')}</span></section>
               : <Meeting {...data} reload={reload} />}
+        {!leading && me.isPastor && me.seesTrends && <TrendsRow />}
         {leading && <ForLeaders {...data} reload={reload} />}
       </main>
       <Nav />
@@ -62,6 +66,8 @@ function Meeting({ cell, meeting, people, reload }) {
         </div>
         {coming.length > 0 && <div className="faces">{coming.map((p) => <Face key={p.id} person={p} size={41} label />)}</div>}
         <Reply meeting={meeting} reload={reload} />
+        {new Date(meeting.starts_at) > new Date() && <AddToCalendar items={[{ uid: `meeting-${meeting.id}`, title: t('cellName', { name: ourName(cell, language) }),
+          start: meeting.starts_at, end: hoursAfter(meeting.starts_at, 2), place: inLang(meeting, 'place', language) || inLang(cell, 'place', language) }]} />}
       </> : <div className="when"><span><strong>{t('noMeeting')}</strong><span className="muted">{t('noMeetingHint')}</span></span></div>}
     </section>
     {meeting && (
@@ -73,6 +79,7 @@ function Meeting({ cell, meeting, people, reload }) {
           : <p className="muted">{t('noQuestions')}</p>}
       </section>
     )}
+    {me.on('birthdays') && <ComingUp cell={cell} />}
     {(prayer || cell.whatsapp_url) && <div className={prayer && cell.whatsapp_url ? 'two cell-links' : 'fields'}>
       {prayer && <Link href="/prayer" className="button coral"><Icon name="heart" />{t('prayer_wall')}</Link>}
       {cell.whatsapp_url && <a className="button green" href={cell.whatsapp_url} target="_blank" rel="noreferrer"><Icon name="chat" />{t('whatsapp')}</a>}
@@ -108,6 +115,7 @@ function ForLeaders({ cell, meeting, people, reload }) {
       {cantCome.length > 0 && <p className="muted">{t('cantCome', { names: cantCome.map((p) => p.name).join(language === 'en' ? ', ' : '、') })}</p>}
       {me.takesAttendance && <PastAttendance cell={cell} />}
       {me.followsUp && <Row to="/follow-up" title={t('worthMessage')} hint={t('worthMessageHint')} />}
+      {me.seesTrends && <TrendsRow cell={cell} />}
       {meeting && <Row to={`/cell/meeting?cell=${cell.id}&meeting=${meeting.id}`} title={t('editMeeting')} hint={t('editMeetingHint')} />}
       {more.data?.planned.filter((m) => m.id !== meeting?.id).map((m) => (
         <Row key={m.id} to={`/cell/meeting?cell=${cell.id}&meeting=${m.id}`} title={t('laterMeeting', { date: shortDate(m.starts_at, language) })} hint={t('editMeetingHint')} />
@@ -122,6 +130,11 @@ function ForLeaders({ cell, meeting, people, reload }) {
 const Row = ({ to, title, hint }) => (
   <Link href={to} className="line"><span><strong>{title}</strong><span className="muted small">{hint}</span></span><Icon name="next" /></Link>
 )
+
+const TrendsRow = ({ cell }) => {
+  const { t } = useApp()
+  return <Row to={`/trends${cell ? `?cell=${cell.id}` : ''}`} title={t('attendance_trends')} hint={t('seeTrends')} />
+}
 
 function InviteCode({ code }) {
   const { t, language } = useApp()

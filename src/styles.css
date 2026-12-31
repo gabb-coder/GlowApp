@@ -531,8 +531,44 @@ summary.label { cursor: pointer; padding: 12px 0; }
 /* Reading plan */
 
 /* Attendance trends */
+.lately { display: flex; flex-direction: column; line-height: 1.35; }
+.lately strong { font-size: 21px; }
+.trend { margin: 0; display: flex; flex-direction: column; gap: 8px; --came: #3f64b5; --list: #9fb5e4; }
+.trend > div { position: relative; padding-top: 8px; }
+.scale { margin-left: 26px; display: flex; flex-direction: column; justify-content: space-between; }
+.scale span { position: relative; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.scale b { position: absolute; top: -9px; left: -26px; font-weight: 400; line-height: 16px; }
+.columns { position: absolute; top: 8px; left: 30px; right: 0; display: flex; touch-action: pan-y; }
+.columns > span { position: relative; flex: 1; min-width: 0; }
+.columns i { position: absolute; bottom: 0; left: 50%; width: min(calc(100% - 2px), 24px); transform: translateX(-50%); border-radius: 4px 4px 0 0; background: var(--list); }
+.columns i + i { background: var(--came); }
+.picked > span:not(.now) { opacity: .5; }
+.ends { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0 0 26px; font-size: 12px; color: var(--muted); }
+.trend figcaption, .keys { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.trend figcaption { flex-direction: column; }
+.keys { font-size: 13px; }
+.keys > span { display: flex; align-items: center; gap: 6px; }
+.keys i { width: 12px; height: 12px; border-radius: 4px; background: var(--came); }
+.keys > span + span i { background: var(--list); }
+/* A real table on a phone too, unlike the ones in the console. */
+.counts { display: table; min-width: 0; table-layout: auto; font-size: 14px; font-variant-numeric: lining-nums tabular-nums; }
+.counts thead { display: table-header-group; position: static; clip-path: none; }
+.counts tbody { display: table-row-group; }
+.counts tr, .counts tbody tr { display: table-row; }
+.counts :is(thead, tbody) :is(th, td) { display: table-cell; height: 36px; padding: 6px 0 6px 8px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; line-height: 1.25; }
+.counts thead th { font-size: 13px; vertical-align: bottom; color: var(--muted); }
+.counts :is(thead, tbody) th:first-child { padding-left: 0; text-align: left; }
+.months-joined { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.months-joined > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; }
+.months-joined dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.months-joined i { max-width: calc(100% - 32px); height: 14px; border-radius: 0 4px 4px 0; background: #3f64b5; }
 
 /* Birthdays */
+.near { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.near li { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
+.near strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.near li > span { flex: none; font-size: 14px; color: var(--muted); }
+.near .now > span { min-height: 28px; padding: 5px 12px; border-radius: 14px; background: var(--sun); color: var(--sun-ink); font-weight: 600; }
 
 /* Add to calendar */
 

@@ -38,6 +38,7 @@ async function loadMe(userId) {
   me.isPastor = me.level === 'leader' && areas.some((a) => a.area === 'pastor')
   me.takesAttendance = me.isDeveloper || (attendance && me.leads.length > 0)
   me.followsUp = me.takesAttendance || (attendance && me.isPastor)
+  me.seesTrends = me.isDeveloper || (me.on('attendance_trends') && me.followsUp)
   return me
 }
 
