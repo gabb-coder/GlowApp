@@ -87,11 +87,15 @@ export function endDay(date, lang) {
   return longDay(date, lang)
 }
 
+// "Today", "Yesterday" or "20 December".
+function dayAgo(date, lang) {
+  const near = { 0: ['Today', '今天'], '-1': ['Yesterday', '昨天'] }[daysFromNow(date)]
+  return near ? near[lang === 'en' ? 0 : 1] : longDay(date, lang)
+}
+export const dayNear = (day, lang) => dayAgo(noon(day), lang)
+
 export function logTime(date, lang) {
-  const days = daysFromNow(date)
-  const day = lang === 'en'
-    ? (days === 0 ? 'Today' : days === -1 ? 'Yesterday' : longDay(date, lang))
-    : (days === 0 ? '今天' : days === -1 ? '昨天' : longDay(date, lang))
+  const day = dayAgo(date, lang)
   return lang === 'en' ? `${day}, ${time(date, lang)}` : `${day}${time(date, lang)}`
 }
 

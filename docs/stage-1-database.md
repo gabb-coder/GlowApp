@@ -46,6 +46,8 @@ Approved on 30 December 2026. The files in `supabase/migrations` are live, so ne
 | `attendance_lists` | Which meetings have had attendance taken, by whom, and visitors' first names | That cell's leaders and developers | They do, through `save_attendance` |
 | `attendance` | Who was on the list for a meeting, and whether they came | That cell's leaders and developers | They do, through `save_attendance` |
 | `follow_up_notes` | Short notes about someone who has missed a few weeks | The leaders of that person's cell now, the youth pastor and developers. Never the person it is about. | The same people add them, under their own name. Nobody changes one. You remove your own, and a developer any. |
+| `prayer_requests` | What someone asks prayer for, whether their name shows, and how it was answered | Their cell, or everyone, for 30 days. The words and the name if it shows come from `prayer_wall`. Nobody can read who wrote one from the table. | You ask, answer and take down your own. That cell's leaders and developers can take one down. |
+| `prayers` | Who prayed for a request | Only yourself. Not leaders, not developers, not whoever asked. Everyone else sees how many. | You, for yourself, for a request you can see |
 | `activity_log` | Who did what, and when | Developers | Nobody. Entries can only be added. |
 
 Five more tables hold the fingerprints of parent links, event links and password links, recent guesses at a code or password, and who has been asked to swap on a worship roster. The app cannot reach them directly.
@@ -85,8 +87,9 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - Switching off "Quiz" closes the quizzes, answers and scores to everyone but developers, quiz leaders included. Nothing is lost.
 - Switching off "Worship schedule" closes services, rosters, songs and chord sheets to everyone but developers, worship leaders included. Nothing is lost.
 - Switching off "Events and camp" closes events, sign-ups and receipts to everyone but developers, camp leaders included. Parent links a camp leader made stop working until it is on again. Nothing is lost.
+- Switching off "Prayer wall" closes requests and prayers to everyone but developers. With "Cell groups" off, only requests for everyone are left. Nothing is lost.
 - Switching off "Attendance and follow-up", or "Cell groups", closes attendance, the follow-up list and its notes to everyone but developers. Nothing is lost.
-- The quiz, Today's verse, the worship schedule, attendance, events and camp, and the prayer wall, which is not built yet, start switched off.
+- The quiz, Today's verse, the worship schedule, attendance, events and camp, and the prayer wall start switched off.
 
 **Today's verse**
 - The day is the Malaysian one, by the database's clock. Only today can be marked or taken back, so nobody can fill in days they missed.
@@ -140,6 +143,18 @@ The second is `receipts`, for the same kinds of file. Everyone has a folder of t
 - A developer names the youth pastor in the console. There can be more than one.
 - The app keeps no phone numbers for young people. "Message" opens WhatsApp with a few words ready, and the leader chooses the person.
 
+**The prayer wall**
+- Whoever asks chooses who sees it: their cell, or everyone in Glow Gen. The app starts on their cell.
+- They also choose whether their name and picture show. Without them, the database sends no name, and other cells are not told which cell it came from.
+- The leader of the cell they were in when they asked, and developers, can look up who asked. The form says so first. Each look is logged, without the name.
+- A request stays with the cell it was asked in, even if the person moves.
+- It leaves the wall 30 days after it was asked, or after it was answered. After that only the person who asked sees it, until they take it down.
+- Pausing someone takes their requests off the wall.
+- Nobody can change the words of a request. They take it down and ask again.
+- Taking down someone else's is logged, without the name or the words. Taking down your own is not logged.
+- You can ask five times in a day.
+- Developers see every cell's requests, as they do cells.
+
 ## What the app may ask the database to do
 
 Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`.
@@ -148,13 +163,15 @@ A cell's leader or a developer: `create_parent_link`, `change_parent_phone`, `at
 
 The same, and the youth pastor: `follow_up_list`.
 
+A cell's leader or a developer, about a request with no name: `who_asked`.
+
 A quiz leader or a developer: `save_quiz_question`, `open_quiz`.
 
 A worship leader or a developer: `worship_people`, `set_worship_parts`, `save_roster`, `save_songs`.
 
 A camp leader or a developer: `event_people`, `create_event_link`, `check_payment`.
 
-Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
+Anyone whose account is active, for themselves only: `change_my_name`, `change_my_picture`, `change_my_password`, `my_verse_days`, `my_quizzes`, `ask_to_swap`, `answer_swap`, `send_receipt`, `prayer_wall`. With the limits above: `quiz_results`, `worship_schedule`, `who_could_swap`.
 
 Anyone signed in: `note_guess`, then `join_with_invite`. A code or current password is noted and counted before the database will check it. Anyone holding a parent link: `read_parent_link`, `answer_parent_link`. Anyone holding an event link: `read_event_link`, `answer_event_link`.
 
@@ -186,6 +203,9 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **People do not see their own attendance or notes in the app.** The privacy notice says they can ask. A developer reads them out from Supabase.
 - **Attendance, visitors' names and notes stay stored** until someone removes them. A developer can remove a note in the app while the person is on the follow-up list. Otherwise, and for everything else, it is by hand in Supabase.
 - **A note is hidden once the person comes back**, but it stays stored and shows again if they miss a few more weeks.
+- **Nobody checks a request before it goes up.** A leader or developer can take it down afterwards. Only a developer can take down one from someone in no cell.
+- **In a small cell, people may guess** who asked without a name, or who prayed.
+- **Requests stay stored** after they leave the wall, until whoever asked takes them down or someone removes them by hand in Supabase.
 - **Year of birth is what the person types.** The app cannot check it.
 - **Whoever has the Supabase login is outside these rules**, as with any database.
 
@@ -194,7 +214,7 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - "Confirm email" has to be off, or nobody can join.
 - "Secure password change" should be on.
 - `supabase/config.jsonc` is for local use. The live project allows 30 sign-ups and sign-ins per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
-- The parts of the privacy notice about attendance, visitors and follow-up notes still need your approval.
+- The parts of the privacy notice about attendance, visitors, follow-up notes and the prayer wall still need your approval.
 
 ## Running the tests
 
@@ -219,4 +239,5 @@ npm run test:access
 - **Too long a name on a parent's page is refused earlier.** Before, the database's error could have shown the parent's phone to whoever held the link.
 - **Events and camp.** Two new tables: `events` and `event_signups`. One hidden table for event links, and one file store for receipts. Camp leaders see a parent's phone until the event is over.
 - **Attendance and follow-up.** Three new tables: `attendance_lists`, `attendance` and `follow_up_notes`. One new area for leaders, the youth pastor.
+- **The prayer wall.** Two new tables: `prayer_requests` and `prayers`.
 - **A cancelled meeting frees its time.** Before, the same evening could not be planned again.

@@ -7,11 +7,12 @@ Then the quiz: ten questions on a chapter, written in the app by quiz leaders, w
 Then the worship schedule: rosters, songs with chord sheets, swaps and days away.
 Then events and camp: sign-up, a parent's yes, payment receipts and the list for camp leaders.
 Then attendance and follow-up: who came to cell, who has missed a few weeks, and notes for whoever checks in on them.
+Then the prayer wall: requests for a cell or for everyone, with or without a name.
 
 The database, not the screens, decides what each person can see and change.
 [docs/stage-1-database.md](docs/stage-1-database.md) lists every table and rule.
 
-Playing a quiz live together, prayer wall, and "Privacy and backup" come in later stages.
+Playing a quiz live together and "Privacy and backup" come in later stages.
 
 ## Run it on a computer
 
@@ -69,8 +70,8 @@ The privacy notice says at the top which parts the youth team has not approved y
 Once they have, take that line out or change any wording in `src/text/en.js` and `src/text/zh.js`,
 and change the version in `src/lib/consent.js`.
 
-Before switching on "Attendance and follow-up", tell everyone who joined under an earlier notice, and their parents,
-about attendance, follow-up notes and the youth pastor. The version each agreed to is in `person_details.consent_version`
+Before switching on "Attendance and follow-up" or "Prayer wall", tell everyone who joined under an earlier notice, and their parents,
+about attendance, follow-up notes and the youth pastor, or about who sees prayer requests and who can find out who asked. The version each agreed to is in `person_details.consent_version`
 and `parent_approvals.consent_version`.
 
 ## Where things are

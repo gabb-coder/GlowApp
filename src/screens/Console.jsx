@@ -15,8 +15,6 @@ import scene from '../art/scene-console.svg'
 
 const LEVELS = ['member', 'leader', 'developer']
 const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse']
-// The switches with something behind them so far. The rest come with later stages.
-const BUILT = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'todays_verse']
 const PAGE = 20
 const LOG_PAGE = 8
 
@@ -218,11 +216,10 @@ function Features({ switches, refresh }) {
       <h2>{t('whatPeopleCanUse')}</h2>
       <p className="muted small" style={{ margin: '5px 0 6px' }}>{t('switchHint')}</p>
       {FEATURES.map((key) => {
-        const built = BUILT.includes(key)
-        const on = built && Boolean(switches.find((s) => s.key === key)?.is_on)
+        const on = Boolean(switches.find((s) => s.key === key)?.is_on)
         return (
-          <button key={key} type="button" role="switch" aria-checked={on} className="switch" disabled={!built} aria-disabled={flip.busy} onClick={() => flip.run(key, !on)}>
-            <span>{t(key)}</span><span>{t(built ? (on ? 'on' : 'off') : 'notBuilt')}<i /></span>
+          <button key={key} type="button" role="switch" aria-checked={on} className="switch" aria-disabled={flip.busy} onClick={() => flip.run(key, !on)}>
+            <span>{t(key)}</span><span>{t(on ? 'on' : 'off')}<i /></span>
           </button>
         )
       })}

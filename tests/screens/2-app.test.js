@@ -4,6 +4,7 @@ import { asked, putAnswers, putQuiz, RIGHT } from '../access/mark2.js'
 import { makeAdult, makeTeen, putEvent, putSignup } from '../access/events.js'
 import { giveParts, putService } from '../access/worship.js'
 import { putWeeks } from '../access/weeks.js'
+import { putPrayer } from '../access/prayers.js'
 import { as, id, ok, sql, world } from '../access/world.js'
 import { inputDate, serviceTitle, shortDate } from '../../src/lib/dates.js'
 import { books } from '../../src/text/books.js'
@@ -939,7 +940,6 @@ describe('Developer console', () => {
       await cellGroups.click()
       await see(page, 'Switched on Cell groups')
     }
-    expect(await page.getByRole('switch', { name: 'Prayer wall' }).isDisabled()).toBe(true)
   })
 
   test('makes and stops an invite code', async () => {
@@ -2064,6 +2064,191 @@ describe('Attendance and follow-up', () => {
         }
       }))
     } finally { for (const n of names) await sql('update profiles set name = $2 where id = $1', [n.id, n.name]) }
+  })
+})
+
+describe('Prayer wall', () => {
+  const switched = (on, key = 'prayer_wall') => sql('update feature_switches set is_on = $1 where key = $2', [on, key])
+  const card = (page, words) => page.getByRole('article').filter({ hasText: words })
+  const put = (who, more) => putPrayer(sql, id(who), who === 'olive' ? cells.Cedar : cells.Lantern, more)
+  const lose = (page, path) => page.route(path, async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
+  let old
+  const clear = () => sql('delete from prayer_requests where id <> all($1)', [old])
+  beforeAll(async () => { old = (await sql('select id from prayer_requests')).map((r) => r.id); await switched(true) })
+  beforeEach(clear)
+  afterAll(async () => { await clear(); await switched(false) })
+
+  test('someone asks their cell, a cellmate prays, and it is answered', async () => {
+    const page = await phone('joel', '/cell')
+    await page.getByRole('link', { name: 'Prayer wall' }).click()
+    await see(page, 'Nothing here yet')
+    await press(page, 'Ask for prayer')
+    await see(page, 'call 999')
+    await page.getByLabel('What can we pray for?').fill('  My exams next week.  ')
+    await press(page, 'Put it on the wall')
+    await card(page, 'My exams next week.').getByText('Nobody has tapped').waitFor()
+    await stored('select body, for_everyone, is_anonymous from prayer_requests where person_id = $1', [id('joel')], [{ body: 'My exams next week.', for_everyone: false, is_anonymous: false }])
+
+    const friend = await phone('hannah')
+    await friend.getByRole('link', { name: 'Prayer wall 1 new' }).click()
+    await see(friend, '1 new this week')
+    const theirs = card(friend, 'My exams next week.')
+    await theirs.getByText('joel').waitFor()
+    expect(await theirs.getByRole('button').count()).toBe(1)
+    await press(friend, 'I prayed')
+    await press(friend, 'You prayed')
+    await press(friend, 'I prayed')
+    await friend.getByRole('button', { name: 'You prayed', pressed: true }).waitFor()
+    await stored('select count(*)::int n from prayers where person_id = $1', [id('hannah')], [{ n: 1 }])
+
+    await page.reload()
+    await see(page, '1 person prayed')
+    await press(page, 'Mark as answered')
+    await page.getByLabel('A few words, if you like').fill('I passed!')
+    await page.getByRole('dialog').getByRole('button', { name: 'Mark as answered' }).click()
+    await see(page, 'Answered: I passed!')
+    await friend.reload()
+    await see(friend, 'Answered: I passed!')
+    expect(await friend.getByRole('button', { name: /prayed/i }).count()).toBe(0)
+    await press(page, 'Change the answer')
+    await press(page, 'Not answered yet')
+    await page.getByRole('button', { name: 'Mark as answered' }).waitFor()
+    await press(page, 'Take down your request')
+    await press(page, 'Take it down')
+    await see(page, 'Nothing here yet')
+    expect(await page.evaluate(() => document.activeElement.textContent)).toBe('Ask for prayer')
+    await stored('select id from prayer_requests where person_id = $1', [id('joel')], [])
+  })
+
+  test('without a name nobody sees who it was, and only a leader can look it up', async () => {
+    const page = await phone('joel', '/prayer')
+    await press(page, 'Everyone')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('For my family.')
+    await see(page, 'People in your cell, its leaders')
+    await page.getByRole('dialog').getByRole('button', { name: 'Everyone' }).click()
+    await see(page, 'Everyone in Glow Gen can see it')
+    await page.getByRole('checkbox', { name: "Don't show my name" }).check()
+    await press(page, 'Put it on the wall')
+    await card(page, 'For my family.').getByText('You, without your name').waitFor()
+
+    for (const [who, words] of [['hannah', 'Someone in your cell'], ['olive', 'Someone in Glow Gen'], ['daniel', 'Someone in Glow Gen']]) {
+      const other = await phone(who, '/prayer')
+      const seen = []
+      other.on('response', async (r) => { if (/rest\/v1/.test(r.url())) seen.push(await r.text().catch(() => '')) })
+      await press(other, 'Everyone')
+      await other.reload()
+      await press(other, 'Everyone')
+      const theirs = card(other, 'For my family.')
+      await theirs.getByText(words).waitFor()
+      await other.waitForLoadState('networkidle')
+      const wall = seen.find((x) => x.includes('For my family.'))
+      expect(wall, who).not.toContain('joel')
+      expect(wall, who).not.toContain(id('joel'))
+      if (who !== 'hannah') expect(wall, who).not.toContain('Lantern')
+      for (const name of ['Who asked?', /^Take down/]) expect(await theirs.getByRole('button', { name }).count(), who).toBe(0)
+    }
+
+    const leader = await phone('rachel', '/prayer')
+    await press(leader, 'Who asked?')
+    await see(leader, 'They chose not to show their name')
+    expect(await leader.getByText('joel').count()).toBe(0)
+    await press(leader, 'Show me the name')
+    await leader.getByRole('dialog').getByText('joel').waitFor()
+    await press(leader, 'Close')
+    await press(leader, 'Take down the request from Someone in your cell')
+    await see(leader, "The app doesn't tell whoever asked")
+    await press(leader, 'Take it down')
+    await see(leader, 'Nothing here yet')
+
+    const dev = await phone('gabriel', '/console', { viewport: { width: 1280, height: 900 } })
+    await see(dev, 'Took down a prayer request, Lantern cell')
+    await see(dev, 'Looked up who asked for prayer, Lantern cell')
+  })
+
+  test('nothing is asked or prayed twice when the answer is lost', async () => {
+    await put('olive', { everyone: true, body: 'Safe travels' })
+    const page = await phone('joel', '/prayer')
+    await press(page, 'Everyone')
+    await lose(page, '**/rest/v1/prayers*')
+    await press(page, 'I prayed')
+    await see(page, 'Check your connection')
+    await press(page, 'I prayed')
+    await page.getByRole('button', { name: 'You prayed' }).waitFor()
+    await lose(page, '**/rest/v1/prayer_requests*')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('For my nan')
+    await press(page, 'Put it on the wall')
+    await see(page, 'Check your connection')
+    // Reworded before trying again: only the new words go up.
+    await page.getByLabel('What can we pray for?').fill('For my grandmother')
+    await press(page, 'Put it on the wall')
+    await card(page, 'For my grandmother').waitFor()
+    await stored('select body from prayer_requests where person_id = $1', [id('joel')], [{ body: 'For my grandmother' }])
+    await lose(page, '**/rest/v1/prayer_requests*')
+    await press(page, 'Take down your request')
+    await press(page, 'Take it down')
+    await see(page, 'Check your connection')
+    await press(page, 'Take it down')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await stored('select body from prayer_requests where person_id = $1', [id('joel')], [])
+    page.problems.length = 0 // the browser notes the lost answers
+  })
+
+  test('after five in a day it says to wait', async () => {
+    for (let i = 0; i < 5; i++) await put('joel', { body: `Request ${i}` })
+    const page = await phone('joel', '/prayer')
+    await press(page, 'Ask for prayer')
+    await page.getByLabel('What can we pray for?').fill('One more')
+    await press(page, 'Put it on the wall')
+    await see(page, 'You can ask 5 times a day')
+    page.problems.length = 0 // the browser notes the refusal
+  })
+
+  test('your own stays with you after it leaves the wall', async () => {
+    await put('joel', { daysAgo: 40, body: 'Long ago' })
+    const page = await phone('joel', '/prayer')
+    await card(page, 'Long ago').getByText('only you see this now').waitFor()
+    await see(await phone('hannah', '/prayer'), 'Nothing here yet')
+  })
+
+  test('once it is off only developers reach it, and with cell groups off there is one wall', async () => {
+    await put('joel', { body: 'Only for the cell' })
+    await put('joel', { everyone: true, body: 'For all of us' })
+    await switched(false, 'cell_groups')
+    try {
+      const page = await phone('hannah', '/prayer')
+      await card(page, 'For all of us').waitFor()
+      expect(await page.getByRole('group', { name: 'Whose requests' }).count()).toBe(0)
+      expect(await page.getByText('Only for the cell').count()).toBe(0)
+      await press(page, 'Ask for prayer')
+      await see(page, 'Everyone in Glow Gen can see it')
+      expect(await page.getByRole('group', { name: 'Who can see it' }).count()).toBe(0)
+    } finally { await switched(true, 'cell_groups') }
+    await switched(false)
+    try {
+      for (const path of ['/', '/cell', '/prayer']) {
+        const page = await phone('joel', path)
+        await page.getByRole('navigation').waitFor()
+        await page.waitForLoadState('networkidle')
+        expect(await page.getByText('Prayer wall').count(), path).toBe(0)
+      }
+      const dev = await phone('gabriel', '/prayer')
+      await dev.getByRole('button', { name: 'All cells' }).waitFor()
+      await card(dev, 'Only for the cell').waitFor()
+    } finally { await switched(true) }
+  })
+
+  test('it fits a small phone, with long words, in either language', async () => {
+    const long = 'Verylongwordwithoutanyspacesinit'.repeat(3)
+    await put('hannah', { body: long, answered: 0, answer: long })
+    await put('joel', { body: long, everyone: true })
+    await put('hannah', { body: long, anonymous: true })
+    await Promise.all(['en-GB', 'zh-CN'].flatMap((locale) => ['/', '/cell', '/prayer'].map(async (path) => {
+      const page = await phone('rachel', path, { viewport: { width: 320, height: 568 }, locale })
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
+    })))
   })
 })
 

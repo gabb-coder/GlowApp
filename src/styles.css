@@ -366,6 +366,30 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .private { display: flex; align-items: center; gap: 12px; padding-top: 10px; font-size: 14px; color: var(--muted); }
 .private svg { color: var(--blue-ink); }
 
+/* Prayer wall */
+.form-top:has(+ .prayers) { padding-bottom: 54px; }
+.prayers { padding-top: 16px; padding-bottom: calc(var(--bottom) + 98px); }
+.pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 25px; background: #e5e9f6; }
+.pick button { min-height: 44px; padding: 4px 8px; border: 0; border-radius: 22px; background: none; color: #4a5479; font-weight: 600; line-height: 1.2; }
+.pick button[aria-pressed='true'] { background: #fff; color: var(--ink); }
+.prayer { padding: 14px 16px; gap: 9px; }
+.prayer > div:first-child { display: flex; align-items: center; gap: 12px; }
+.prayer > div:first-child > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; overflow-wrap: anywhere; }
+.prayer .round { margin: -8px -12px -8px 0; background: none; color: var(--muted); }
+.unnamed { width: 42px; height: 42px; border-radius: 50%; background: #26346b; display: flex; align-items: center; justify-content: center; flex: none; }
+.prayer > p:not(.problem) { font-size: 17px; line-height: 1.42; text-wrap: pretty; overflow-wrap: anywhere; white-space: pre-line; }
+.prayer > :is(.button, .link, .answered) { align-self: flex-start; }
+.prayer > .link { margin: -6px 0 -8px; }
+.pray { padding: 0 18px 0 14px; background: var(--coral); color: var(--coral-ink); }
+.pray[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.answered { min-height: 36px; padding: 6px 14px 6px 12px; border-radius: 18px; background: var(--sun); color: var(--sun-ink); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.answered > span { min-width: 0; overflow-wrap: anywhere; }
+.ask-bar { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; padding: 16px 20px calc(var(--bottom) + 24px); background: linear-gradient(transparent, var(--page) 45%); }
+.ask-bar .button { width: 100%; }
+.tile.prayer-tile { background: var(--coral); }
+.two.cell-links { gap: 10px; }
+.cell-links .button { padding: 4px 10px; }
+
 @media (max-width: 359px) {
   .weeks { gap: 3px; }
   .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }

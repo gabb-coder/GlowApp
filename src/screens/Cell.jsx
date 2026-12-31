@@ -48,7 +48,8 @@ export default function Cell() {
 }
 
 function Meeting({ cell, meeting, people, reload }) {
-  const { t, language } = useApp()
+  const { t, language, me } = useApp()
+  const prayer = me.on('prayer_wall')
   const active = people.filter((p) => p.status === 'active')
   const coming = meeting ? active.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'coming')) : []
   return <>
@@ -72,7 +73,10 @@ function Meeting({ cell, meeting, people, reload }) {
           : <p className="muted">{t('noQuestions')}</p>}
       </section>
     )}
-    {cell.whatsapp_url && <a className="button green" href={cell.whatsapp_url} target="_blank" rel="noreferrer"><Icon name="chat" />{t('whatsapp')}</a>}
+    {(prayer || cell.whatsapp_url) && <div className={prayer && cell.whatsapp_url ? 'two cell-links' : 'fields'}>
+      {prayer && <Link href="/prayer" className="button coral"><Icon name="heart" />{t('prayer_wall')}</Link>}
+      {cell.whatsapp_url && <a className="button green" href={cell.whatsapp_url} target="_blank" rel="noreferrer"><Icon name="chat" />{t('whatsapp')}</a>}
+    </div>}
   </>
 }
 

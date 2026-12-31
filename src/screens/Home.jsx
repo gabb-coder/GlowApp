@@ -10,6 +10,7 @@ import { Day, Face, House, Icon, Lantern, Loading, LoadFailed, Nav, Screen } fro
 import { Reply } from './Reply.jsx'
 import { QuizTile } from './Quizzes.jsx'
 import { EventTiles } from './Events.jsx'
+import { PrayerTile } from './Prayer.jsx'
 import { ToDo } from './ToDo.jsx'
 import { thisWeek, WorshipLater, WorshipNow } from './Worship.jsx'
 
@@ -86,10 +87,10 @@ function CellTile() {
   )
 }
 
-// Side by side, in the order of the design: cell, quiz, events.
+// Side by side, in the order of the design: cell, quiz, prayer wall, events.
 function Tiles({ children }) {
   const { me } = useApp()
-  const more = me.on('events_and_camp') && <EventTiles />
+  const more = <>{me.on('prayer_wall') && <PrayerTile />}{me.on('events_and_camp') && <EventTiles />}</>
   return me.on('quiz') ? <QuizNow after={more}>{children}</QuizNow> : <div className="tiles">{children}{more}</div>
 }
 

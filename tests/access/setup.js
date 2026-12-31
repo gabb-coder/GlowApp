@@ -5,6 +5,7 @@ import pg from 'pg'
 import { joinWith } from './guess.js'
 import { putQuiz } from './mark2.js'
 import { putWeeks } from './weeks.js'
+import { putPrayer } from './prayers.js'
 import { putEvent, putSignup } from './events.js'
 
 const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
@@ -116,6 +117,10 @@ export default async function setup({ provide }) {
   // Attendance long enough ago to count for nothing, and a note about it.
   await putWeeks(query, cells.Lantern, { [people.gabriel.id]: '1' }, 200)
   await query('insert into follow_up_notes (person_id, written_by, note) values ($1, $2, $3)', [people.ivy.id, people.gabriel.id, 'An old note'])
+
+  // Prayer requests long off the wall, and someone who prayed.
+  await putPrayer(query, people.gabriel.id, cells.Lantern, { daysAgo: 200 })
+  await query('insert into prayers (request_id, person_id) values ($1, $2)', [await putPrayer(query, people.mei.id, cells.Cedar, { daysAgo: 200 }), people.gabriel.id])
 
   // A password link, so that hidden table is never empty.
   await must(dev.rpc('create_password_link', { p_person: people.ivy.id }))

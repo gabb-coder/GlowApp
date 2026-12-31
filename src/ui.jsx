@@ -100,6 +100,14 @@ export const Heart = () => (
   </svg>
 )
 
+export const Candle = () => (
+  <svg aria-hidden="true" width="46" height="46" viewBox="0 0 48 48">
+    <circle cx="24" cy="15" r="13" fill="#FFD27A" opacity=".45" /><path d="M24 5 C28.4 10.4 29.6 13 29.6 15.6 A5.6 5.6 0 0 1 18.4 15.6 C18.4 13 19.6 10.4 24 5 Z" fill="#FF9F45" />
+    <path d="M24 11.6 C26 14 26.6 15.2 26.6 16.6 A2.6 2.6 0 0 1 21.4 16.6 C21.4 15.2 22 14 24 11.6 Z" fill="#FFF0BF" /><rect x="17" y="23" width="14" height="19" rx="3.4" fill="#E88F7A" />
+    <path d="M17 27 Q20 31 23 27 T29 27 L31 26 V26.4 A3.4 3.4 0 0 0 27.6 23 H20.4 A3.4 3.4 0 0 0 17 26.4 Z" fill="#F7B8A6" />
+  </svg>
+)
+
 export const House = () => (
   <svg aria-hidden="true" width="46" height="46" viewBox="0 0 48 48">
     <path d="M8 25 L24 11 L40 25 V39 A3 3 0 0 1 37 42 H11 A3 3 0 0 1 8 39 Z" fill="#5B7FC7" />
