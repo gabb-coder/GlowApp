@@ -13,6 +13,8 @@ alter table public.worship_roster add primary key (service_id, part, place);
 create unique index once_in_a_part on public.worship_roster (service_id, part, person_id);
 
 alter table private.worship_swaps add column place smallint not null default 1;
+-- Had this place and gave it to someone else, which also counts as refused.
+alter table private.worship_swaps add column gave_up boolean not null default false;
 alter table private.worship_swaps add primary key (service_id, part, place, person_id);
 alter table private.worship_swaps add foreign key (service_id, part, place) references public.worship_roster (service_id, part, place) on delete cascade;
 drop index private.one_ask_at_a_time;
@@ -48,7 +50,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- You are in a part only once, so the part says which place is yours.
--- Whoever has said no about another place in this part that is still open, or gave one up, is not offered for yours.
+-- Whoever you have asked stays until they answer. Whoever has said no about another place in this part that is still
+-- open, or gave one up, is not offered for yours.
 create or replace function public.who_could_swap(p_service uuid, p_part public.worship_part)
 returns table (id uuid, name text, avatar smallint, photo text, state text)
 language sql stable security definer set search_path = '' as $$
@@ -59,10 +62,13 @@ language sql stable security definer set search_path = '' as $$
     left join private.worship_swaps w on w.service_id = mine.service_id and w.part = mine.part and w.place = mine.place and w.person_id = p.id
   where private.needs_swap(p_service, p_part) and mine.service_id = p_service and mine.part = p_part and mine.person_id = auth.uid()
     and p.status = 'active' and p.id <> auth.uid()
-    and not exists (select 1 from public.worship_away y where y.person_id = p.id and y.day = s.day)
-    and not exists (select 1 from public.worship_roster r where r.service_id = p_service and r.person_id = p.id)
-    and not exists (select 1 from private.worship_swaps n where n.service_id = p_service and n.part = p_part and n.place <> mine.place
-      and n.person_id = p.id and n.refused)
+    and (w.refused = false or (
+      not exists (select 1 from public.worship_away y where y.person_id = p.id and y.day = s.day)
+      and not exists (select 1 from public.worship_roster r where r.service_id = p_service and r.person_id = p.id)
+      and (w.refused or not exists (
+        select 1 from private.worship_swaps n join public.worship_roster r on r.service_id = n.service_id and r.part = n.part and r.place = n.place
+        where n.service_id = p_service and n.part = p_part and n.place <> mine.place and n.person_id = p.id and n.refused
+          and (n.gave_up or r.person_id is null or r.coming = false)))))
   order by p.name
 $$;
 
@@ -102,8 +108,8 @@ begin
   if p_yes then
     -- Whoever gives the place up is not asked to take it back.
     delete from private.worship_swaps where service_id = p_service and part = p_part and place = p_place;
-    insert into private.worship_swaps (service_id, part, place, person_id, refused)
-      select service_id, part, place, person_id, true from public.worship_roster where service_id = p_service and part = p_part and place = p_place;
+    insert into private.worship_swaps (service_id, part, place, person_id, refused, gave_up)
+      select service_id, part, place, person_id, true, true from public.worship_roster where service_id = p_service and part = p_part and place = p_place;
     -- Nor are you asked for a second place in the part you now have.
     delete from private.worship_swaps where service_id = p_service and part = p_part and person_id = auth.uid() and not refused;
     update public.worship_roster set person_id = auth.uid(), coming = true where service_id = p_service and part = p_part and place = p_place;

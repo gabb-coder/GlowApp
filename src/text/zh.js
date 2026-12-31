@@ -79,7 +79,7 @@ export default {
   doing_leader: '领会', doing_vocals: '歌唱', doing_keyboard: '键盘', doing_guitar: '吉他', doing_drums: '鼓', doing_sound: '音响', doing_slides: '投影', andPart: '和',
   no_leader: '还没有领会', no_vocals: '还没有歌手', no_keyboard: '还没有键盘手', no_guitar: '还没有吉他手', no_drums: '还没有鼓手', no_sound: '还没有人负责音响', no_slides: '还没有人负责投影',
   can_leader: '{name} 可以领会，那天有空。', can_vocals: '{name} 会唱歌，那天有空。', can_keyboard: '{name} 会弹键盘，那天有空。', can_guitar: '{name} 会弹吉他，那天有空。', can_drums: '{name} 会打鼓，那天有空。', can_sound: '{name} 会操作音响，那天有空。', can_slides: '{name} 会操作投影，那天有空。',
-  you: '你', neededPart: '需要人', partsEmpty: '还有 {n} 个岗位没有人', notSent: '还没有发给团队', everyPart: '每个岗位都有人了', placesEmpty: '还差 {n} 个人', moreNeeded: '{part}：还需要 {n} 人',
+  you: '你', neededPart: '需要人', nNeeded: '还需要 {n} 人', partsEmpty: '还有 {n} 个岗位没有人', notSent: '还没有发给团队', everyPart: '每个岗位都有人了', placesEmpty: '还差 {n} 个人', moreNeeded: '{part}：还需要 {n} 人',
   youthService: '青年聚会', leads: '{name} 领会', youLead: '你领会', openService: '查看诗歌和团队', goOnPlanning: '继续安排', draftService: '还没有发出。只有敬拜负责人看得到。',
   chooseService: '选择聚会', youServe: '你有服事', goTo: '前往 {month}', noService: '还没有安排聚会', noServiceHint: '安排好后，下一次聚会会显示在这里。',
   nextOn: '你接下来的服事', markAway: '标记我不在的日子', awayHint: '点选你不能服事的日子。只有你、敬拜负责人和应用的开发者看得到。',
