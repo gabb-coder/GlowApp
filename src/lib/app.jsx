@@ -81,6 +81,12 @@ export function AppProvider({ children }) {
     try {
       const next = await loadMe(userId)
       if (mine !== latest.current) return
+      // No profile: they never joined, or a developer removed them and the sign-in on this phone is for nobody.
+      if (!next) {
+        const { error } = await supabase.auth.getUser()
+        if (mine !== latest.current) return
+        if (error?.code === 'user_not_found') return void await supabase.auth.signOut({ scope: 'local' })
+      }
       const chosen = picked.current
       setMe(next && chosen ? { ...next, language: chosen } : next)
       setFailed(false)

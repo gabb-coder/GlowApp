@@ -44,16 +44,18 @@ export function usePhoto(name) {
   return [url, () => setFound({ name, url: null })]
 }
 
-// Clears away the files in someone's folder that are not their picture. False if it failed: the next change clears them,
-// and until then only that person and developers can open them.
-export async function clearPhotos(person, keep) {
+// Clears away the files in someone's folder that nothing uses. False if it failed.
+export async function clearFolder(bucket, person, keep) {
   try {
-    const files = await ask(store().list(person))
+    const files = await ask(supabase.storage.from(bucket).list(person, { limit: 1000 }))
     const old = files.map((f) => `${person}/${f.name}`).filter((name) => name !== keep)
-    if (old.length) await ask(store().remove(old))
+    if (old.length) await ask(supabase.storage.from(bucket).remove(old))
     return true
   } catch { return false }
 }
+
+// If this fails the next change clears them, and until then only that person and developers can open them.
+export const clearPhotos = (person, keep) => clearFolder('photos', person, keep)
 
 export async function savePhoto(me, file) {
   await clearPhotos(me.id, me.photo)

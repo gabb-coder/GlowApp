@@ -64,9 +64,14 @@ If the owner forgets theirs, run this in the Supabase SQL editor, then open `/pa
 select private.make_password_link_for('their-email@example.com');
 ```
 
+## Removing someone
+
+A developer opens the person in the console and taps "Remove from Glow Gen". That deletes their account and everything about them, for good.
+Only the owner can remove a developer. To lock someone out and keep everything, pause them instead.
+
 ## Before under-18s join
 
-The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, and is waiting for the owner's approval.
+The owner approved the privacy notice, as version 1, on 31 December 2026. Version 2 adds photos, and version 3 what happens when someone is removed. Both are waiting for the owner's approval.
 Its words are in `src/text/en.js` and `src/text/zh.js`. When they change, get them approved again
 and change the version in `src/lib/consent.js`.
 

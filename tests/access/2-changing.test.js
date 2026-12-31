@@ -234,6 +234,7 @@ describe('console actions', () => {
     take_leader_area: { p_person: id('esther'), p_area: 'camp' },
     move_to_cell: { p_person: id('hannah'), p_cell: cells.Cedar },
     set_paused: { p_person: id('hannah'), p_paused: true },
+    remove_person: { p_person: id('hannah') },
     create_invite_code: { p_cell: cells.Lantern },
     mark_under_18: { p_person: id('hannah'), p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' },
     stop_invite_code: { p_code_id: '00000000-0000-0000-0000-000000000000' },
@@ -289,6 +290,7 @@ describe('console actions', () => {
     const before = await everything()
     for (const level of ['member', 'leader', 'developer']) await expectRefused(as('mei').rpc('set_level', { p_person: owner, p_level: level }))
     await expectRefused(as('mei').rpc('set_paused', { p_person: owner, p_paused: true }))
+    await expectRefused(as('mei').rpc('remove_person', { p_person: owner }))
     await expectRefused(as('mei').rpc('mark_under_18', { p_person: owner, p_birth_year: new Date().getFullYear() - 15, p_parent_phone: '0123456789' }))
     await expectRefused(as('mei').rpc('create_password_link', { p_person: owner }))
     await expectRefused(as('mei').rpc('move_to_cell', { p_person: owner, p_cell: cells.Cedar }))
@@ -378,9 +380,11 @@ describe('console actions', () => {
     expect(await sql('select 1 from meeting_replies where person_id = $1', [id('hannah')])).toEqual([])
     await ok(dev.rpc('move_to_cell', { p_person: id('hannah'), p_cell: cells.Lantern }))
   })
-  test('nobody can change or pause themselves, not even the owner', async () => {
+  test('nobody can change, pause or remove themselves, not even the owner', async () => {
     await expectRefused(as('gabriel').rpc('set_level', { p_person: id('gabriel'), p_level: 'member' }))
     await expectRefused(as('gabriel').rpc('set_paused', { p_person: id('gabriel'), p_paused: true }))
+    for (const who of ['gabriel', 'mei']) await expectRefused(as(who).rpc('remove_person', { p_person: id(who) }))
+    expect(await person('gabriel')).toBeTruthy()
   })
   test('losing leader level or being paused takes effect at once', async () => {
     await ok(as('gabriel').rpc('set_level', { p_person: id('daniel'), p_level: 'member' }))

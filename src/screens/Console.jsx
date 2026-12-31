@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ourName } from '../lib/cells.js'
 import { quizName } from '../lib/quiz.js'
 import { inputDate, logTime, mayBeUnder18, shortDate, shortDay } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
-import { clearPhotos } from '../lib/photos.js'
+import { clearFolder, clearPhotos } from '../lib/photos.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle } from '../ui.jsx'
@@ -43,18 +43,19 @@ export default function Console() {
   const [section, setSection] = useState(location.hash.slice(1) || 'people')
   const [logSize, setLogSize] = useState(LOG_PAGE)
   const { data, error, reload } = useLoad(async () => {
-    const [people, cells, owners, codes, switches, links] = await Promise.all([
+    const [people, cells, owners, codes, switches, links, gone] = await Promise.all([
       everyone(),
       ask(supabase.from('cells').select('*').order('name')),
       ask(supabase.from('owner').select('person_id')),
       ask(supabase.from('invite_codes').select('*').is('stopped_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })),
       ask(supabase.from('feature_switches').select('*')),
       ask(supabase.rpc('parent_links')),
+      ask(supabase.from('activity_log').select('person_id, details').eq('action', 'person_removed').order('id', { ascending: false })),
     ])
     const owner = owners[0]?.person_id
     // The owner always comes first.
     people.sort((a, b) => (b.id === owner) - (a.id === owner))
-    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches, links }
+    return { people, cells, owner, codes: codes.filter((c) => c.uses < c.max_uses), switches, links, gone: gone.map((g) => ({ id: g.person_id, name: g.details.name })) }
   }, [])
   const log = useLoad(() => ask(supabase.from('activity_log').select('*').order('id', { ascending: false }).limit(logSize + 1)), [logSize])
   // Keep showing the shorter list while a longer one loads.
@@ -67,6 +68,8 @@ export default function Console() {
     return cell ? t('cellName', { name: ourName(cell, language) }) : t('noParticularCell')
   }
   const person = data?.people.find((p) => p.id === open?.id)
+  // The log can still name whoever was removed.
+  const named = data && [...data.people, ...data.gone]
 
   return (
     <div ref={page} className="console">
@@ -89,7 +92,7 @@ export default function Console() {
               <h2>{t('recentChanges')}</h2>
               {log.error && !shownLog ? <LoadFailed again={log.reload} /> : !shownLog ? <Loading /> : <>
                 <ul className="log across">
-                  {shownLog.slice(0, logSize).map((entry) => <Change key={entry.id} entry={entry} people={data.people} cellName={cellName} />)}
+                  {shownLog.slice(0, logSize).map((entry) => <Change key={entry.id} entry={entry} people={named} cellName={cellName} />)}
                 </ul>
                 {shownLog.length === 0 && <p className="muted">{t('noChanges')}</p>}
                 {shownLog.length > logSize && <button type="button" className="button slim" onClick={() => setLogSize(logSize + 20)}>{t('showMore')}</button>}
@@ -112,7 +115,9 @@ export default function Console() {
         </>}
       </main>
       {open?.kind === 'code' && <NewCode data={data} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
-      {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onClose={() => setOpen(null)} />}
+      {open?.kind === 'person' && person && <Person key={person.id} person={person} made={data.links.find((l) => l.person_id === person.id)} owner={data.owner} cells={data.cells} cellName={cellName} refresh={refresh} onRemove={() => setOpen({ kind: 'remove', person })} onClose={() => setOpen(null)} />}
+      {/* Keeps the person itself: they leave the list before their files are gone. */}
+      {open?.kind === 'remove' && <Remove person={open.person} refresh={refresh} onClose={() => setOpen(null)} />}
       {open?.kind === 'level' && person && <Level person={person} level={open.level} refresh={refresh} onClose={() => setOpen(null)}
         onDone={() => setOpen(open.level === 'leader' ? { kind: 'person', id: person.id } : null)} />}
     </div>
@@ -253,7 +258,7 @@ function Level({ person, level, refresh, onClose, onDone }) {
   )
 }
 
-function Person({ person, made, owner, cells, cellName, refresh, onClose }) {
+function Person({ person, made, owner, cells, cellName, refresh, onRemove, onClose }) {
   const { t, me, reloadMe } = useApp()
   const self = person.id === me.id
   // Only the owner changes a developer, and nobody changes the owner.
@@ -300,6 +305,36 @@ function Person({ person, made, owner, cells, cellName, refresh, onClose }) {
             {t(person.status === 'paused' ? 'unpause' : 'pause')}</button>
         </div>
       )}
+      {!locked && (
+        <div className="divided">
+          <span className="muted small">{t('kickHint')}</span>
+          <button type="button" className="button coral" onClick={onRemove}>{t('kick')}</button>
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+function Remove({ person, refresh, onClose }) {
+  const { t } = useApp()
+  // It opens where the last button was, so the second tap of a double tap must not count.
+  const [ready, setReady] = useState(false)
+  useEffect(() => { const wait = setTimeout(() => setReady(true), 700); return () => clearTimeout(wait) }, [])
+  const go = useAction(async () => {
+    await run('remove_person', { p_person: person.id })
+    // The database cannot delete files, so the app does. Until they are gone this stays open, so they can try again.
+    const cleared = await Promise.all(['photos', 'receipts'].map((bucket) => clearFolder(bucket, person.id)))
+    if (cleared.includes(false)) throw new Error('files left')
+    await refresh()
+    onClose()
+  }, (error) => (error.message === 'files left' ? t('kickFiles') : ''))
+  return (
+    <Dialog title={t('kickTitle', { name: person.name })} onClose={onClose}>
+      <p>{t('kickText')}</p>
+      <p>{t('kickMoney')}</p>
+      <p className="muted small">{t(person.level === 'developer' ? 'kickNoteDeveloper' : 'kickNote')}</p>
+      <Problem>{go.problem}</Problem>
+      <button type="button" className="button coral" disabled={go.busy || !ready} onClick={go.run}>{t('kickGo')}</button>
     </Dialog>
   )
 }

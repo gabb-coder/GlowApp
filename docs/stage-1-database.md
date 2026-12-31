@@ -72,10 +72,17 @@ None of the three gives out links to upload with later, because those skip the r
 
 **The owner and developers**
 - There is one owner. Only the owner can make someone a developer, or take it away.
-- Only the owner can pause a developer, move one to another cell, lock one as under 18, or make one a password link.
+- Only the owner can pause or remove a developer, move one to another cell, lock one as under 18, or make one a password link.
 - Nobody else can change the owner in the app. The database also refuses to pause them, step them down or delete them.
 - Whoever joins with the owner code becomes the owner. The code is made in the Supabase dashboard, works once and lasts 7 days.
 - To hand over, make the new person a developer, then change `person_id` in the `owner` table in Supabase.
+
+**Removing someone**
+- Pausing locks someone out and keeps everything. Removing is for good: it deletes their account and everything the database holds about them, and the app then deletes their photo and receipts.
+- A developer can remove members and leaders. Only the owner can remove a developer. Nobody can remove themselves or the owner.
+- It stops the same invite codes as pausing. With a new code they can join again, as someone new.
+- The log keeps their name, so the owner can see who was removed and by whom. That is one line, not one for each thing deleted.
+- A place they had on a roster is left empty. Notes and lists they wrote about others stay, without their name.
 
 **Photos**
 - You put up your own, and nobody can do it for you. Someone waiting for a parent or paused cannot.
@@ -176,7 +183,7 @@ None of the three gives out links to upload with later, because those skip the r
 
 ## What the app may ask the database to do
 
-Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`, `remove_photo`.
+Developers only, with the limits above: `set_level`, `create_password_link`, `give_leader_area`, `take_leader_area`, `move_to_cell`, `set_paused`, `mark_under_18`, `create_invite_code`, `stop_invite_code`, `remove_photo`, `remove_person`.
 
 A cell's leader or a developer: `parent_links`, `create_parent_link`, `change_parent_phone`, `attendance_people`, `save_attendance`.
 
@@ -202,9 +209,10 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **A developer could open a password link themselves** and use that member's account. The log records who made each link.
 - **After a new password, a phone already open can go on for up to an hour**, until its sign-in needs renewing.
 - **The five tries an hour cover the app.** Someone technical holding a signed-in phone could also test passwords against Supabase's sign-in service, which has its own limit for each network. "Secure password change" in Supabase makes this harder.
+- **If the connection drops while someone is being removed**, their photo or receipts may be left behind. The box stays open to try again. If it is closed first, or if they were sending a file at that very moment, the files have to be removed by hand in Supabase. Only developers can open the photo, and only they and camp leaders the receipts.
 - **A leader could answer a parent link themselves.** The leader gets the link in order to send it on. The app refuses answers from anyone signed in with a Glow Gen account, but cannot stop a leader who signs out first. The log records who made each link. Only sending the link straight to the parent's phone closes this.
 - **A teen could give their own number as the parent's.** The app tells the leader to check the number before sending, but cannot check it itself.
-- **A no does not delete anything.** The teen's details and the parent's phone stay until someone removes them by hand in Supabase, so a developer can ask again.
+- **A no does not delete anything.** The teen's details and the parent's phone stay, so a developer can ask again, until a developer removes the teen.
 - **While "Cell groups" is off, leaders have no screen for sending parent links.** Developers can still send them from the console.
 - **An adult with a code gets in at once** and sees the cell's names, place and WhatsApp link, as the brief describes.
 - **Averages can be compared over time.** Someone who notes a cell's average before and after one person finishes, moves cell or is paused could work out that person's score. Past averages follow the people who are in the cell now.
@@ -222,7 +230,7 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - **Sign-ups and receipts from past events stay stored** until someone removes them by hand in Supabase.
 - **A link to a receipt works for an hour**, for anyone who is given it.
 - **People do not see their own attendance or notes in the app.** The privacy notice says they can ask. A developer reads them out from Supabase.
-- **Attendance, visitors' names and notes stay stored** until someone removes them. A developer can remove a note in the app while the person is on the follow-up list. Otherwise, and for everything else, it is by hand in Supabase.
+- **Attendance, visitors' names and notes stay stored** until someone removes them. A developer can remove a note in the app while the person is on the follow-up list. Removing the person deletes theirs. Otherwise, and for everything else, it is by hand in Supabase.
 - **A note is hidden once the person comes back**, but it stays stored and shows again if they miss a few more weeks.
 - **Nobody checks a request before it goes up.** A leader or developer can take it down afterwards. Only a developer can take down one from someone in no cell.
 - **In a small cell, people may guess** who asked without a name, or who prayed.

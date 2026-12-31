@@ -1190,6 +1190,72 @@ describe('Developer console', () => {
     await olive.reload()
     await see(olive, 'Waiting for your parent')
   })
+
+  test('removing someone asks first, then takes them out for good and signs their phone out', async () => {
+    const [{ code }] = await sql('select private.make_code($1, 5, 30) as code', [cells.Cedar])
+    const theirs = await phone(null)
+    await fillJoin(theirs, { code, year: 2000, name: 'Wendy Ooi', email: 'wendy@example.com' })
+    await press(theirs, 'Create account')
+    await see(theirs, 'Your week')
+    const [{ id: wendy }] = await sql(`select id from profiles where name = 'Wendy Ooi'`)
+
+    const page = await phone('mei', '/console', wide)
+    const change = page.getByRole('button', { name: 'Change access for Wendy Ooi' })
+    const open = async () => { await change.click(); await press(page, 'Remove from Glow Gen'); await see(page, 'Remove Wendy Ooi from Glow Gen?') }
+    await open()
+    await press(page, 'Close')
+    expect(await sql('select 1 from profiles where id = $1', [wendy])).toHaveLength(1)
+    // The connection drops after the account has gone, so their files are still there. The same button tries again.
+    await open()
+    await page.route('**/storage/v1/object/list/receipts', (r) => r.abort())
+    await press(page, 'Yes, remove them')
+    await see(page, "They're removed, but their photo or receipts are still stored")
+    expect(await sql('select 1 from profiles where id = $1', [wendy])).toEqual([])
+    page.problems.length = 0
+    await page.unroute('**/storage/v1/object/list/receipts')
+    // Coming back to the app loads the list again, without them. The box is still there.
+    const again = page.waitForResponse((r) => r.url().includes('/rest/v1/profiles?') && r.url().includes('person_details'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await again
+    await change.waitFor({ state: 'detached' })
+    await press(page, 'Yes, remove them')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await see(page, 'Removed Wendy Ooi from Glow Gen')
+    // Lines from before they left still say who it was.
+    await see(page, 'Wendy Ooi joined')
+
+    await theirs.reload()
+    await theirs.getByLabel('Email', { exact: true }).waitFor()
+    expect(await theirs.evaluate(() => localStorage.getItem('glow.session'))).toBeNull()
+    // The sign-in was for nobody, and the server said so.
+    expect(theirs.problems.every((p) => /user_not_found|403/.test(p)), theirs.problems.join()).toBe(true)
+    theirs.problems.length = 0
+  })
+
+  test('a double tap on a small phone does not remove anyone', async () => {
+    const page = await phone('mei', '/console', { viewport: { width: 375, height: 553 } })
+    await page.getByRole('button', { name: 'Change access for ivy' }).click()
+    const first = page.getByRole('button', { name: 'Remove from Glow Gen' })
+    await first.scrollIntoViewIfNeeded()
+    const at = await first.boundingBox()
+    await first.click()
+    const yes = page.getByRole('button', { name: 'Yes, remove them' })
+    await yes.click({ force: true, timeout: 300 }).catch(() => {})
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+    await page.waitForFunction(() => [...document.querySelectorAll('dialog button')].some((b) => b.textContent === 'Yes, remove them' && !b.disabled))
+    expect(await sql('select 1 from profiles where id = $1', [id('ivy')])).toHaveLength(1)
+  })
+
+  test('the button is there only for people you may remove', async () => {
+    const can = async (who, name) => {
+      const page = await phone(who, '/console', wide)
+      await page.getByRole('button', { name: `Change access for ${name}` }).click()
+      await page.getByRole('dialog').waitFor()
+      return page.getByRole('button', { name: 'Remove from Glow Gen' }).count()
+    }
+    expect(await Promise.all([can('gabriel', 'mei'), can('gabriel', 'joel'), can('mei', 'rachel')])).toEqual([1, 1, 1])
+    expect(await Promise.all([can('mei', 'gabriel'), can('mei', 'mei'), can('gabriel', 'gabriel')])).toEqual([0, 0, 0])
+  })
 })
 
 describe('Quiz', () => {
