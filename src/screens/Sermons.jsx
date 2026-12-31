@@ -3,13 +3,14 @@ import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang } from '../lib/cells.js'
 import { dayMonthShort, dayTitle, inputDate } from '../lib/dates.js'
-import { LONGEST, useNotes } from '../lib/notes.js'
+import { kept, keptText, LONGEST, throwAway, useNotes } from '../lib/notes.js'
 import { loadSermon, points, useLatestSermon, useSermons } from '../lib/sermons.js'
 import { supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { Both } from './Both.jsx'
+import { Copy } from './Cell.jsx'
 import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
@@ -23,14 +24,15 @@ const Notebook = ({ size = 46 }) => (
 
 const comma = (language) => (language === 'en' ? ', ' : '，')
 
-// On Home: the latest message. Nothing until there is one, except for whoever writes them.
+// On Home: the latest sermon. Nothing until there is one, except for whoever writes them or has unsaved notes on one that is gone.
 export function SermonTile() {
   const { t, language, me } = useApp()
   const { data } = useLatestSermon(me)
-  if (data === undefined || (!data && !me.writesSermons)) return null
+  const unsent = data === null && kept(me.id).length > 0
+  if (data === undefined || (!data && !me.writesSermons && !unsent)) return null
   return (
     <Link href={data ? `/sermons/${data.id}` : '/sermons'} className="tile sermon-tile"><Notebook />
-      <span><strong>{t('sermon_notes')}</strong><span>{data ? inLang(data, 'title', language) : t('sermonWriteFirst')}</span></span></Link>
+      <span><strong>{t('sermon_notes')}</strong><span>{data ? inLang(data, 'title', language) : t(unsent ? 'sermonUnsent' : 'sermonWriteFirst')}</span></span></Link>
   )
 }
 
@@ -42,10 +44,11 @@ export default function Sermons() {
       <main className="sheet" style={{ paddingTop: 22 }}>
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {error && <LoadFailed again={reload} />}
-          {!data.length && <section className="card"><strong>{t('sermonNone')}</strong><span className="muted">{t('sermonNoneHint')}</span></section>}
+          {data.left.map((id) => <Leftover key={id} person={me.id} sermon={id} onGone={reload} />)}
+          {!data.sermons.length && <section className="card"><strong>{t('sermonNone')}</strong><span className="muted">{t('sermonNoneHint')}</span></section>}
           {me.writesSermons && <Link href="/sermons/new" className="button"><Icon name="plus" weight={2.3} />{t('sermonNew')}</Link>}
           <div className="rows">
-            {data.map((s) => (
+            {data.sermons.map((s) => (
               <Link key={s.id} href={`/sermons/${s.id}`} className="line draft sermon-line"><span className="bulb sun"><Notebook size={34} /></span>
                 <span><strong>{inLang(s, 'title', language)}</strong><span className="muted small">{[dayMonthShort(s.day, language), s.speaker, s.passage].filter(Boolean).join(comma(language))}</span>
                   {!s.published_at && <span className="alert small">{t('sermonDraft')}</span>}
@@ -58,10 +61,35 @@ export default function Sermons() {
   )
 }
 
+// Notes that were never saved, on a sermon that has been deleted meanwhile. They are on this phone only.
+function Leftover({ person, sermon, onGone }) {
+  const { t } = useApp()
+  const [asking, setAsking] = useState(false)
+  const [text] = useState(() => keptText(person, sermon))
+  return (
+    <section className="card sun notes" aria-label={t('sermonUnsent')}>
+      <strong>{t('sermonGone')}</strong>
+      <span>{t('sermonGoneHint')}</span>
+      <p className="written left-over" tabIndex={0}>{text}</p>
+      <div className="two"><Copy text={text} /><button type="button" className="button slim" onClick={() => setAsking(true)}>{t('sermonThrow')}</button></div>
+      {asking && (
+        <Dialog title={t('sermonThrowTitle')} onClose={() => setAsking(false)}>
+          <p>{t('sermonThrowSure')}</p>
+          <button type="button" className="button coral" onClick={() => { throwAway(person, sermon); setAsking(false); onGone() }}>{t('sermonThrow')}</button>
+        </Dialog>
+      )}
+    </section>
+  )
+}
+
 export function Sermon({ id }) {
   const { t, language, me } = useApp()
+  const [, go] = useLocation()
   const { data: s, error, reload } = useLoad(() => loadSermon(id), [id, me.id])
-  if (s === null) return <Redirect to="/sermons" replace />
+  if (s === null) {
+    if (!kept(me.id).includes(id)) return <Redirect to="/sermons" replace />
+    return <FormPage title={t('sermon_notes')} back="/sermons"><main className="sheet"><Leftover person={me.id} sermon={id} onGone={() => go('/sermons', { replace: true })} /></main></FormPage>
+  }
   const outline = s ? points(inLang(s, 'outline', language)) : []
   return (
     <FormPage title={s ? inLang(s, 'title', language) : t('sermon_notes')} sub={s ? dayTitle(s.day, language) : ' '} back="/sermons">
@@ -73,7 +101,7 @@ export function Sermon({ id }) {
             {outline.length ? <ul className="outline">{outline.map((p, i) => <li key={i}>{p.text}{p.under.length > 0 && <ul>{p.under.map((u, n) => <li key={n}>{u}</li>)}</ul>}</li>)}</ul>
               : <p className="muted">{t('sermonNoOutline')}</p>}
           </section>
-          {s.published_at && <Notes key={s.id} person={me.id} sermon={s.id} />}
+          {s.published_at && <Notes key={s.id} person={me.id} sermon={s.id} refused={reload} />}
           {me.writesSermons && <Link href={`/sermons/${s.id}/edit`} className="button">{t('sermonChange')}</Link>}
         </>}
       </main>
@@ -81,9 +109,9 @@ export function Sermon({ id }) {
   )
 }
 
-function Notes({ person, sermon }) {
+function Notes({ person, sermon, refused }) {
   const { t } = useApp()
-  const { text, state, write, again } = useNotes(person, sermon)
+  const { text, state, write, again } = useNotes(person, sermon, refused)
   return (
     <section className="card sun notes">
       {state === 'loading' ? <Loading /> : state === 'unread' ? <LoadFailed again={again} /> : <>

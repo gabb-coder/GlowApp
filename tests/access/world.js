@@ -38,3 +38,7 @@ export async function ok(call) {
 // The database itself, to check what is really stored.
 const pool = new pg.Pool({ connectionString: world.db, max: 2 })
 export const sql = async (text, args) => (await pool.query(text, args)).rows
+
+// The same person in the database itself, without a filter. The app's own way in always filters, so there a rule about
+// seeing hides that one about changing is missing.
+export const inside = (name, text) => pool.query(`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', '{"sub":"${id(name)}"}', true); ${text}`)

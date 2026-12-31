@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { ask, supabase } from './supabase.js'
 
-// Your own notes on a message. They are saved as you type. Until the database has them they are also on this phone,
+// Your own notes on a sermon. They are saved as you type. Until the database has them they are also on this phone,
 // so a lost connection or a closed app loses nothing. They leave the phone once saved, or when someone else signs in.
 const KEY = 'glow.note.'
 export const LONGEST = 5000
 const keyOf = (person, sermon) => `${KEY}${person}.${sermon}`
-const keys = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith(KEY)) } catch { return [] } }
-function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
-// A phone with no room left, or a private window, can refuse. The words are then still on the screen, marked as not saved.
-function store(key, value) { try { value ? localStorage.setItem(key, JSON.stringify(value)) : localStorage.removeItem(key) } catch { /* see above */ } }
+// A phone with no room left, or a private window, can refuse. The words are then kept here until the app is closed.
+const refused = new Map()
+const keys = () => { try { return [...new Set([...refused.keys(), ...Object.keys(localStorage)])].filter((k) => k.startsWith(KEY)) } catch { return [...refused.keys()] } }
+function read(key) { try { return refused.get(key) ?? JSON.parse(localStorage.getItem(key)) } catch { return null } }
+function store(key, value) {
+  refused.delete(key)
+  try { value ? localStorage.setItem(key, JSON.stringify(value)) : localStorage.removeItem(key) } catch { if (value) refused.set(key, value) }
+}
 
-// The messages this person has unsaved notes on.
+// What this person has written on this sermon and is not saved.
+export const keptText = (person, sermon) => read(keyOf(person, sermon))?.text ?? ''
+export const throwAway = (person, sermon) => store(keyOf(person, sermon), null)
+// The sermons this person has unsaved notes on.
 export const kept = (person) => keys().filter((k) => k.startsWith(`${KEY}${person}.`)).map((k) => k.slice(`${KEY}${person}.`.length))
 // On a shared phone, nobody finds what the last person wrote.
 export const clearOtherNotes = (person) => { for (const k of keys()) if (!k.startsWith(`${KEY}${person}.`)) store(k, null) }
@@ -27,7 +34,8 @@ export function join(stored, base, mine, sent) {
 const notes = () => supabase.from('sermon_notes')
 
 // state: loading, unread (it could not load), saved, saving, failed or long.
-export function useNotes(person, sermon) {
+// refusedNow: the database would not take them, so the sermon may be gone.
+export function useNotes(person, sermon, refusedNow) {
   const [, show] = useReducer((n) => n + 1, 0)
   const now = useRef(null)
   now.current ??= { text: '', base: '', sent: null, version: null, state: 'loading', busy: false, gone: false, timer: 0 }
@@ -97,10 +105,11 @@ export function useNotes(person, sermon) {
         n.busy = false
         say(n.text === n.base ? 'saved' : 'saving')
         if (n.text !== n.base) later(800)
-      } catch {
+      } catch (error) {
         n.busy = false
         say('failed')
         later(15000)
+        if (error.code === '42501' && !n.gone) refusedNow()
       }
     }
     // Gives back nothing when the stored version is not the one this phone knows.

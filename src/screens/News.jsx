@@ -3,7 +3,7 @@ import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
 import { dayAfter, dayMonth, dayNear, inputDate } from '../lib/dates.js'
-import { pieces } from '../lib/links.js'
+import { pieces, runsOn } from '../lib/links.js'
 import { audiences, canPost, useNews } from '../lib/news.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
@@ -148,6 +148,7 @@ function Form({ first, places }) {
     go('/news')
   }, (error) => (error.hint === 'last_day' ? t('newsBadDay') : ''))
   const whom = places.find((p) => p.id === form.cell)
+  const cut = runsOn(form.words) ?? runsOn(form.words_zh)
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
@@ -159,7 +160,7 @@ function Form({ first, places }) {
       <section className="card">
         <Both label={t('newsTitle')} name="title" form={form} set={set} maxLength={80} />
         <Both label={t('newsWords')} name="words" form={form} set={set} as="textarea" rows={5} maxLength={1000} />
-        <p className="muted small">{t('newsWordsHint')}</p>
+        <div aria-live="polite"><p className="muted small">{t('newsWordsHint')}</p>{cut && <p className="note news-cut">{t('newsLinkCut', { link: cut })}</p>}</div>
       </section>
       <section className="card">
         <Field label={t('newsLast')} hint={t('newsLastHint')} type="date" value={form.until} min={today} max={dayAfter(today, LONGEST)} onChange={set('until')} />

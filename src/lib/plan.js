@@ -9,9 +9,11 @@ export const LONGEST = 60
 // A few ready ones, a chapter a day.
 export const READY = ['JHN', 'PHP', 'PRO', 'MRK', 'JAS', 'RUT']
 
-export const bookName = (code, lang) => books[code]?.[lang === 'en' ? 0 : 1] ?? code
+const oneName = (code, lang) => books[code]?.[lang === 'en' ? 0 : 1] ?? code
+// The book of Psalms, but Psalm 23.
+export const bookName = (code, lang) => (code === 'PSA' && lang === 'en' ? 'Psalms' : oneName(code, lang))
 // "John 3" or "John 3-4".
-export const passage = ({ book, first, last }, lang) => `${bookName(book, lang)} ${first}${last > first ? `-${last}` : ''}`
+export const passage = ({ book, first, last }, lang) => (last > first ? `${bookName(book, lang)} ${first}-${last}` : `${oneName(book, lang)} ${first}`)
 
 // What to read on each day, to the end of the book or for 60 days.
 export function makeDays(book, from, each) {
@@ -21,18 +23,33 @@ export function makeDays(book, from, each) {
   return days
 }
 // The title it gets in both languages, until someone writes their own.
-export function planTitles(book, days) {
-  const fill = (words, lang) => words[days === 1 ? 'planOneDay' : 'planDays'].replace('{book}', bookName(book, lang)).replace('{n}', days)
+// It names the chapters unless they are the whole book.
+export function planTitles(days) {
+  const all = { ...days[0], last: days.at(-1).last }
+  const whole = all.first === 1 && all.last === books[all.book][2]
+  const part = (lang) => (lang === 'en' ? passage(all, lang) : `${bookName(all.book, lang)}第 ${all.first}${all.last > all.first ? `-${all.last}` : ''} ${all.book === 'PSA' ? '篇' : '章'}`)
+  const fill = (words, lang) => words[days.length === 1 ? 'planOneDay' : 'planDays'].replace('{book}', whole ? bookName(all.book, lang) : part(lang)).replace('{n}', days.length)
   return { title: fill(en, 'en'), title_zh: fill(zh, 'zh-Hans') }
 }
 
 // The plans that are up now, with the day it is by the database's clock.
-export const usePlans = (me) => useLoad(async () => {
+async function loadPlans() {
   const { today, plans } = await ask(supabase.rpc('my_reading_plans'))
-  return plans.map((p) => {
+  return { today, plans: plans.map((p) => {
     const days = p.days.map((d) => ({ ...d, date: dayAfter(p.starts_on, d.n - 1) }))
     return { ...p, days, today, now: days.find((d) => d.date === today), read: days.filter((d) => d.read).length, coming: p.starts_on > today, over: p.ends_on < today }
-  })
+  }) }
+}
+export const usePlans = (me) => useLoad(async () => (await loadPlans()).plans, [me.id, me.cell_id])
+
+export const canStart = (me) => me.isDeveloper || (me.on('cell_groups') && me.leads.length > 0)
+// The same, and where this person can start one: one at a time, so only the places with no plan now.
+// Cells first, so everyone is always chosen on purpose. An empty id is everyone.
+export const usePlaces = (me) => useLoad(async () => {
+  const [cells, { today, plans }] = await Promise.all([canStart(me) ? ask(supabase.from('cells').select('id, name, name_zh').order('name')) : [], loadPlans()])
+  const mine = cells.filter((c) => me.isDeveloper || me.leads.includes(c.id)).sort((a, b) => (b.id === me.cell_id) - (a.id === me.cell_id))
+  const taken = plans.filter((p) => !p.over).map((p) => p.cell_id ?? '')
+  return { today, plans, places: [...mine, ...(me.isDeveloper ? [{ id: '' }] : [])].filter((c) => !taken.includes(c.id)) }
 }, [me.id, me.cell_id])
 
 export async function markDay(plan, n, read) {

@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { putNews, putPlan, putRead, putSermon } from '../access/news.js'
 import { as, id, ok, sql, world } from '../access/world.js'
-import { pieces } from '../../src/lib/links.js'
+import { pieces, runsOn } from '../../src/lib/links.js'
 import { books } from '../../src/text/books.js'
 import { app, closePhones, phone, press, see, stored } from './browser.js'
 
@@ -47,6 +47,10 @@ describe('Links in an announcement', () => {
       ['https://google.com@evil.example/ and https://user:pass@evil.example', []],
       ['https:// https://localhost https://%', []],
       ['<a href="https://glow.example/x">y</a>', ['https://glow.example/x']],
+      ['*https://glow.example/a* ~https://glow.example/b~', ['https://glow.example/a', 'https://glow.example/b']],
+      // A name or a code can end in _, and without it the link goes somewhere else.
+      ['Follow https://www.instagram.com/glow_gen_', ['https://www.instagram.com/glow_gen_']],
+      ['(https://youtu.be/dQw4w9WgXc_).', ['https://youtu.be/dQw4w9WgXc_']],
       ['', []],
     ]) {
       expect(hrefs(text), text).toEqual(want)
@@ -55,6 +59,21 @@ describe('Links in an announcement', () => {
   })
   test('what turns writing around cannot hide where a link goes', () => {
     expect(hrefs('https://glow.example/\u202egnp.exe')).toEqual(['https://glow.example/'])
+  })
+})
+
+describe('An address with Chinese right after it', () => {
+  test('is found, and one that ends before the Chinese is not', () => {
+    for (const [text, want] of [
+      ['看 https://zh.wikipedia.org/wiki/约翰福音', 'https://zh.wikipedia.org/wiki/'],
+      ['请到https://glow.example/camp报名', 'https://glow.example/camp'],
+      ['https://教会.example/camp', 'https://'],
+      ['https://glow.example/a then https://glow.example/b营会', 'https://glow.example/b'],
+      ['看 https://glow.example/camp。谢谢', undefined],
+      ['看 https://glow.example/camp 报名', undefined],
+      ['https://zh.wikipedia.org/wiki/%E7%BA%A6%E7%BF%B0%E7%A6%8F%E9%9F%B3', undefined],
+      ['', undefined],
+    ]) expect(runsOn(text), text).toBe(want)
   })
 })
 
@@ -71,8 +90,18 @@ describe('What a plan and an outline are made of', () => {
   })
   test('names and titles in both languages', () => {
     expect([passage({ book: 'JHN', first: 3, last: 3 }, 'en'), passage({ book: 'JHN', first: 3, last: 4 }, 'zh-Hans')]).toEqual(['John 3', '约翰福音 3-4'])
-    expect(planTitles('JHN', 21)).toEqual({ title: 'John in 21 days', title_zh: '21 天读约翰福音' })
-    expect(planTitles('JUD', 1).title).toBe('Jude in 1 day')
+    expect([passage({ book: 'PSA', first: 23, last: 23 }, 'en'), passage({ book: 'PSA', first: 1, last: 3 }, 'en')]).toEqual(['Psalm 23', 'Psalms 1-3'])
+    for (const [book, from, each, title, title_zh] of [
+      ['JHN', 1, 1, 'John in 21 days', '21 天读约翰福音'],
+      ['JUD', 1, 1, 'Jude in 1 day', '1 天读犹大书'],
+      ['PSA', 1, 3, 'Psalms in 50 days', '50 天读诗篇'],
+      // Only part of a book, so it says which.
+      ['PSA', 1, 1, 'Psalms 1-60 in 60 days', '60 天读诗篇第 1-60 篇'],
+      ['ISA', 1, 1, 'Isaiah 1-60 in 60 days', '60 天读以赛亚书第 1-60 章'],
+      ['JHN', 17, 1, 'John 17-21 in 5 days', '5 天读约翰福音第 17-21 章'],
+      ['JHN', 21, 1, 'John 21 in 1 day', '1 天读约翰福音第 21 章'],
+      ['PSA', 150, 1, 'Psalm 150 in 1 day', '1 天读诗篇第 150 篇'],
+    ]) expect(planTitles(makeDays(book, from, each)), title).toEqual({ title, title_zh })
   })
   test('an outline has points, and points under them', () => {
     expect(points('Hear\n- in the morning\n  – at night\n\nDo\r\n• now')).toEqual([{ text: 'Hear', under: ['in the morning', 'at night'] }, { text: 'Do', under: ['now'] }])
@@ -153,6 +182,20 @@ describe('Announcements', () => {
     await stored('select title from announcements', [], [{ title: 'Once' }])
     page.problems.length = 0
   })
+  test('whoever posts is told when Chinese cuts a link short', async () => {
+    const page = await phone('rachel', '/news/new')
+    const words = page.getByLabel('What do you want to say?', { exact: true })
+    await words.fill('看 https://zh.wikipedia.org/wiki/约翰福音')
+    await see(page, 'which stops at https://zh.wikipedia.org/wiki/. If it belongs to the address, copy the address')
+    await words.fill('看 https://zh.wikipedia.org/wiki/%E7%BA%A6')
+    await expect.poll(() => page.getByText('which stops at').count()).toBe(0)
+    await page.getByLabel('What do you want to say?, In Chinese').fill('请到https://glow.example/camp报名')
+    await see(page, 'which stops at https://glow.example/camp. If')
+    // Their own words may stand there, so it can still be posted.
+    await page.getByLabel('Title', { exact: true }).fill('Camp')
+    await press(page, 'Post it')
+    await page.getByRole('heading', { name: 'Camp' }).waitFor()
+  })
   test('the leader changes it and takes it down, and is asked before losing what was typed', async () => {
     await putNews(sql, id('rachel'), Lantern, { title: 'Old title' })
     const page = await phone('rachel', '/news')
@@ -195,27 +238,27 @@ describe('Sermon notes', () => {
   test('a draft is written, published and corrected, and members see only what is published', async () => {
     const page = await phone('esther')
     await page.getByRole('link', { name: /Sermon notes/ }).click()
-    await page.getByRole('link', { name: 'New message' }).click()
+    await page.getByRole('link', { name: 'New sermon' }).click()
     await press(page, 'Save as a draft')
     await see(page, 'Fill in the title and the date.')
-    await page.getByLabel('Title of the message', { exact: true }).fill('Built on the rock')
+    await page.getByLabel('Title of the sermon', { exact: true }).fill('Built on the rock')
     await page.getByLabel('Speaker').fill('Pastor Lim')
     await page.getByLabel('Bible passage').or(page.getByLabel('Passage')).first().fill('Matthew 7:24-27')
     await page.getByLabel('Outline', { exact: true }).fill('Hear\n- and do')
     await press(page, 'Save as a draft')
     await see(page, 'A draft. Only people who write')
     const joel = await phone('joel', '/sermons')
-    await see(joel, 'No messages yet')
+    await see(joel, 'No sermons yet')
     await joel.goto(page.url())
-    await see(joel, 'No messages yet')
+    await see(joel, 'No sermons yet')
 
-    await page.getByRole('link', { name: 'Change this message' }).click()
+    await page.getByRole('link', { name: 'Change this sermon' }).click()
     await press(page, 'Publish')
     await page.getByLabel('Your notes').waitFor()
     await joel.goto(app)
     await joel.getByRole('link', { name: /Sermon notes.*Built on the rock/ }).click()
     expect(await joel.locator('.outline > li > ul > li').innerText()).toBe('and do')
-    expect(await joel.getByRole('link', { name: 'Change this message' }).count()).toBe(0)
+    expect(await joel.getByRole('link', { name: 'Change this sermon' }).count()).toBe(0)
     await joel.goto(`${page.url()}/edit`)
     await see(joel, 'Your week')
   })
@@ -270,6 +313,52 @@ describe('Sermon notes', () => {
     await expect.poll(() => one.getByLabel('Your notes').inputValue()).toBe('From one\n\nFrom two')
     two.problems.length = 0
   })
+  test('when the sermon is deleted first, what was typed stays, and can be copied and thrown away', async () => {
+    const sermon = await putSermon(sql)
+    const page = await phone('joel', `/sermons/${sermon}`)
+    await page.getByLabel('Your notes').waitFor()
+    await page.route('**/rest/v1/sermon_notes*', (route) => route.abort())
+    await page.getByLabel('Your notes').fill('Half an hour\nof typing')
+    await see(page, 'Not saved yet')
+    await ok(as('gabriel').from('sermons').delete().eq('id', sermon))
+    await page.unroute('**/rest/v1/sermon_notes*')
+    await looked(page)
+    await see(page, 'This sermon was deleted before your notes were saved.')
+    expect(new URL(page.url()).pathname).toBe(`/sermons/${sermon}`)
+    expect(await page.locator('.left-over').innerText()).toBe('Half an hour\nof typing')
+    expect(await phoneNotes(page)).toHaveLength(1)
+
+    // Found again from Home, although there is no other sermon.
+    await page.goto(app)
+    await page.getByRole('link', { name: /Sermon notes.*Your notes are not saved yet/ }).click()
+    await see(page, 'No sermons yet')
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await press(page, 'Copy')
+    await see(page, 'Copied')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Half an hour\nof typing')
+    await press(page, 'Throw away')
+    await page.keyboard.press('Escape')
+    expect(await phoneNotes(page)).toHaveLength(1)
+    await press(page, 'Throw away')
+    await page.getByRole('dialog').getByRole('button', { name: 'Throw away' }).click()
+    await expect.poll(() => page.getByText('Half an hour').count()).toBe(0)
+    expect(await phoneNotes(page)).toEqual([])
+    await page.goto(`${app}/sermons/${sermon}`)
+    await see(page, 'No sermons yet')
+    page.problems.length = 0
+  })
+  test('that shows as soon as saving is refused, even on a phone that stores nothing', async () => {
+    const sermon = await putSermon(sql)
+    const page = await phone('joel', `/sermons/${sermon}`)
+    await page.getByLabel('Your notes').waitFor()
+    await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('glow.note.')) throw new DOMException('Full', 'QuotaExceededError'); set.call(this, key, value) } })
+    await ok(as('gabriel').from('sermons').delete().eq('id', sermon))
+    await page.getByLabel('Your notes').fill('Only on this page')
+    await see(page, 'This sermon was deleted before your notes were saved.')
+    expect(await page.locator('.left-over').innerText()).toBe('Only on this page')
+    expect(await phoneNotes(page)).toEqual([])
+    page.problems.length = 0
+  })
   test('on a shared phone, the next person never gets what the last one left unsaved', async () => {
     const sermon = await putSermon(sql)
     const page = await phone('joel', `/sermons/${sermon}`)
@@ -292,13 +381,13 @@ describe('Sermon notes', () => {
     const [noted, bare] = [await putSermon(sql, { title: 'Noted' }), await putSermon(sql, { title: 'Bare' })]
     await ok(as('joel').from('sermon_notes').insert({ sermon_id: noted, body: 'Mine' }))
     const page = await phone('esther', `/sermons/${noted}/edit`)
-    const remove = async () => { await press(page, 'Delete this message'); await page.getByRole('dialog').getByRole('button', { name: 'Delete this message' }).click() }
+    const remove = async () => { await press(page, 'Delete this sermon'); await page.getByRole('dialog').getByRole('button', { name: 'Delete this sermon' }).click() }
     await remove()
-    await see(page, "Someone has written notes on this message, so it can't be deleted.")
+    await see(page, "Someone has written notes on this sermon, so it can't be deleted.")
     page.problems.length = 0
     await page.goto(`${app}/sermons/${bare}/edit`)
     await remove()
-    await see(page, 'New message')
+    await see(page, 'New sermon')
     await stored('select title from sermons', [], [{ title: 'Noted' }])
   })
 })
@@ -326,6 +415,59 @@ describe('Reading plan', () => {
     const ivy = await phone('ivy', '/plan')
     await see(ivy, 'No plan right now')
     expect(await ivy.getByRole('link', { name: 'Start a plan' }).count()).toBe(0)
+  })
+  test('one corrected after the connection dropped takes the place of the first', async () => {
+    const page = await phone('rachel', '/plan/new')
+    let lost = 0
+    await page.route('**/rest/v1/rpc/make_reading_plan', async (route) => {
+      if (lost++) return route.fallback()
+      await route.fetch()
+      await route.abort()
+    })
+    await press(page, 'Start this plan')
+    await see(page, 'Check your connection')
+    await stored('select title from reading_plans', [], [{ title: 'John in 21 days' }])
+    await press(page, 'Mark in 16 days')
+    await press(page, 'Start this plan')
+    await see(page, 'Today, day 1 of 16')
+    await stored('select title from reading_plans', [], [{ title: 'Mark in 16 days' }])
+    page.problems.length = 0
+  })
+  test('once someone has read the first, the correction is refused in plain words', async () => {
+    const page = await phone('rachel', '/plan/new')
+    let lost = 0
+    await page.route('**/rest/v1/rpc/make_reading_plan', async (route) => {
+      if (lost++) return route.fallback()
+      await route.fetch()
+      await route.abort()
+    })
+    await press(page, 'Start this plan')
+    await see(page, 'Check your connection')
+    const [{ id: plan }] = await sql('select id from reading_plans')
+    await putRead(sql, plan, 1, id('joel'))
+    await press(page, 'Mark in 16 days')
+    await press(page, 'Start this plan')
+    await see(page, "This plan has already started, so it can't be changed.")
+    await stored('select title from reading_plans', [], [{ title: 'John in 21 days' }])
+    page.problems.length = 0
+  })
+  test("'Start a plan' shows only while there is a place for one", async () => {
+    await putPlan(sql, Lantern)
+    const start = (page) => page.getByRole('link', { name: 'Start a plan' }).count()
+    const rachel = await phone('rachel', '/plan')
+    await see(rachel, 'Today, day 1 of 5')
+    expect(await start(rachel)).toBe(0)
+    // A developer has other cells, and everyone, until those have one too.
+    const gabriel = await phone('gabriel', '/plan')
+    await see(gabriel, 'Today, day 1 of 5')
+    expect(await start(gabriel)).toBe(1)
+    for (const cell of [world.cells.Cedar, null]) await putPlan(sql, cell)
+    await looked(gabriel)
+    await expect.poll(() => start(gabriel)).toBe(0)
+    // Over since yesterday, so there is room for the next.
+    await sql('update reading_plans set starts_on = starts_on - 5, ends_on = ends_on - 5 where cell_id = $1', [Lantern])
+    await looked(rachel)
+    await expect.poll(() => start(rachel)).toBe(1)
   })
   test('a missed day can be ticked later, one to come cannot, and a count hides who', async () => {
     const plan = await putPlan(sql, Lantern, { ago: 2 })
@@ -374,6 +516,8 @@ describe('Reading plan', () => {
     const page = await phone('gabriel', '/plan/new')
     await page.getByLabel('Book of the Bible').selectOption('PSA')
     await see(page, 'A plan has 60 days at most, so it stops at Psalm 60.')
+    expect(await page.getByLabel('Title', { exact: true }).inputValue()).toBe('Psalms 1-60 in 60 days')
+    expect(await page.getByLabel('Title, In Chinese').inputValue()).toBe('60 天读诗篇第 1-60 篇')
     await page.getByLabel('Chapters a day').selectOption('3')
     await see(page, 'What to read, 50 days')
     await page.getByLabel('Title', { exact: true }).fill('My own')

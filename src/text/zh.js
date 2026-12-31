@@ -414,6 +414,7 @@ export default {
   newsChange: '更改公告', newsWho: '发给谁？', newsSeenCell: '这个小组的组员、组长和应用的开发者看得到。', newsSeenAll: 'Glow Gen 的所有人都看得到。',
   newsTitle: '标题', newsWords: '你想说什么？', newsWordsHint: '以 https:// 开头的网址可以点开。请不要写别人的私事。',
   newsLast: '显示到哪一天', newsLastHint: '最多从今天起 60 天。', newsTell: '不是每个人都开了通知。如果是急事，请也在 WhatsApp 通知大家。', newsGo: '发布',
+  newsLinkCut: '紧接在网址后面的中文不会算进链接，链接到 {link} 为止。如果中文是网址的一部分，请从浏览器复制网址，再贴到这里。如果不是，请在中文前加一个空格。',
   newsNeedWords: '请先写标题和内容。', newsBadDay: '请选择今天到 60 天内的日期。',
   log_news_changed: '更改了 {person} 的公告，{cell}', log_news_changed_none: '更改了 {person} 发给所有人的公告',
   log_news_removed: '撤下了 {person} 的公告，{cell}', log_news_removed_none: '撤下了 {person} 发给所有人的公告',
@@ -428,6 +429,8 @@ export default {
   sermonPublish: '发布', sermonKeepDraft: '保存为草稿', sermonPublishHint: '发布后，Glow Gen 的所有人都可以看。之后仍可更正，但不能变回草稿。',
   sermonNeeds: '请填写题目和日期。', sermonDelete: '删除这篇讲道', sermonDeleteSure: '要删除这篇讲道吗？删除后无法恢复。',
   sermonHasNotes: '已经有人在这篇讲道写了笔记，所以不能删除。你仍可以更正内容。',
+  sermonGone: '你的笔记还没保存，这篇讲道就被删除了。', sermonGoneHint: '你写的内容只在这部手机上。想保留的话，请先复制。',
+  sermonThrow: '丢弃', sermonThrowTitle: '要丢弃这些笔记吗？', sermonThrowSure: '它们只在这部手机上，丢弃后无法恢复。',
   log_sermon_published: '发布了 {date} 的讲道笔记', log_sermon_changed: '更改了 {date} 的讲道笔记', log_sermon_deleted: '删除了 {date} 的讲道笔记',
 
   // Reading plan
@@ -436,9 +439,10 @@ export default {
   planToday: '今天，第 {n} 天，共 {total} 天', planPast: '之前的日子', planLater: '接下来还有 {n} 天', planLaterOne: '接下来还有 1 天', planOtherReaders: '另有 {n} 人读了',
   planRead: '我读了{passage}', planNotSaved: '没有保存成功。这个计划可能已经结束。',
   planEnd: '结束这个计划', planEndTitle: '要提前结束这个计划吗？', planEndSure: '大家将看不到它，也看不到自己标记的日子。结束后不能重新开始。',
+  planStarted: '这个计划已经开始，不能更改。请返回查看。如果有错，请在那里结束它，再开始新的。',
   planTaken: '已经有一个计划', planTakenHint: '每个小组一次只有一个计划。请先结束它，或等到最后一天之后。',
   planReady: '现成的计划', planDays: '{n} 天读{book}', planOneDay: '1 天读{book}', planFrom: '从第几章开始', planEach: '每天几章', planFirstDay: '第一天',
-  planList: '每天读什么，共 {n} 天', planListOne: '读什么，共 1 天', planStops: '一个计划最多 {n} 天，所以读到{passage}为止。', planFixed: '请先看一遍。计划开始后不能更改，只能结束。',
+  planList: '每天读什么，共 {n} 天', planListOne: '读什么，共 1 天', planStops: '一个计划最多 {n} 天，所以读到{passage} 为止。', planFixed: '请先看一遍。计划开始后不能更改，只能结束。',
   planGo: '开始这个计划', planNeedsTitle: '请先给计划写个标题。', planBadDay: '请选择今天到 60 天内的日期作为第一天。',
   log_plan_made: '开始了一个读经计划，{cell}', log_plan_made_none: '开始了给所有人的读经计划', log_plan_ended: '结束了一个读经计划，{cell}', log_plan_ended_none: '结束了给所有人的读经计划',
 

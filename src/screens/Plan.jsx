@@ -2,11 +2,10 @@ import { useRef, useState } from 'react'
 import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
-import { dayAfter, dayMonthShort, inputDate, shortDay } from '../lib/dates.js'
-import { bookName, LONGEST, makeDays, markDay, passage, planTitles, READY, usePlans } from '../lib/plan.js'
+import { dayAfter, dayMonthShort, shortDay } from '../lib/dates.js'
+import { bookName, canStart, LONGEST, makeDays, markDay, passage, planTitles, READY, usePlaces, usePlans } from '../lib/plan.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
-import { useLoad } from '../lib/useLoad.js'
 import { books } from '../text/books.js'
 import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { Both } from './Both.jsx'
@@ -21,7 +20,6 @@ const OpenBook = ({ size = 46 }) => (
 )
 
 const forWhom = (p, t, language) => (p.cell_id ? t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }) : t('everyone'))
-const canStart = (me) => me.isDeveloper || (me.on('cell_groups') && me.leads.length > 0)
 
 // What was just tapped shows at once, and goes back if it could not be saved.
 function useTick(plan, day, reload) {
@@ -76,9 +74,9 @@ function PlanToday({ plan: p, day, reload }) {
 
 export default function Plan() {
   const { t, me } = useApp()
-  const { data, error, reload } = usePlans(me)
-  const mine = data?.filter((p) => p.mine) ?? []
-  const rest = data?.filter((p) => !p.mine) ?? []
+  const { data, error, reload } = usePlaces(me)
+  const mine = data?.plans.filter((p) => p.mine) ?? []
+  const rest = data?.plans.filter((p) => !p.mine) ?? []
   return (
     <FormPage title={t('reading_plan')} back="/">
       <main className="sheet" style={{ paddingTop: 22, gap: 18 }}>
@@ -86,7 +84,7 @@ export default function Plan() {
           {error && <LoadFailed again={reload} />}
           {!mine.length && <section className="card"><strong>{t('planNone')}</strong><span className="muted">{t('planNoneHint')}</span></section>}
           {mine.map((p) => <OnePlan key={p.id} plan={p} reload={reload} />)}
-          {canStart(me) && <Link href="/plan/new" className="button"><Icon name="plus" weight={2.3} />{t('planStart')}</Link>}
+          {data.places.length > 0 && <Link href="/plan/new" className="button"><Icon name="plus" weight={2.3} />{t('planStart')}</Link>}
           {rest.length > 0 && <section className="rows" aria-labelledby="other-plans"><h2 id="other-plans">{t('planOthers')}</h2>
             {rest.map((p) => <OnePlan key={p.id} plan={p} reload={reload} />)}</section>}
         </>}
@@ -167,13 +165,7 @@ function Tickable({ plan, day, reload }) {
 export function PlanForm() {
   const { t, me } = useApp()
   const [first, setFirst] = useState(null)
-  const { data, error, reload } = useLoad(async () => {
-    const [cells, { today, plans }] = await Promise.all([ask(supabase.from('cells').select('id, name, name_zh').order('name')), ask(supabase.rpc('my_reading_plans'))])
-    // One at a time: only the places with no plan now. Cells first, so everyone is always chosen on purpose.
-    const taken = plans.filter((p) => p.ends_on >= today).map((p) => p.cell_id ?? '')
-    const all = [...cells.filter((c) => me.isDeveloper || me.leads.includes(c.id)).sort((a, b) => (b.id === me.cell_id) - (a.id === me.cell_id)), ...(me.isDeveloper ? [{ id: '' }] : [])]
-    return { today, places: all.filter((c) => !taken.includes(c.id)) }
-  }, [me.id])
+  const { data, error, reload } = usePlaces(me)
   if (data && !first) setFirst(data)
   return (
     <FormPage title={t('planStart')} back="/plan">
@@ -190,7 +182,7 @@ function Form({ places, today }) {
   const [, go] = useLocation()
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => crypto.randomUUID())
-  const [form, setForm] = useState(() => ({ cell: places[0].id, book: 'JHN', from: 1, each: 1, starts: today, ...planTitles('JHN', 21) }))
+  const [form, setForm] = useState(() => ({ cell: places[0].id, book: 'JHN', from: 1, each: 1, starts: today, ...planTitles(makeDays('JHN', 1, 1)) }))
   const [start] = useState(form)
   useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   // The titles follow the book until someone writes their own.
@@ -198,7 +190,7 @@ function Form({ places, today }) {
   const set = (key) => (e) => { typed.current ||= key.startsWith('title'); setForm({ ...form, [key]: e.target.value }) }
   const choose = (change) => {
     const next = { ...form, ...change }
-    setForm({ ...next, ...(!typed.current && planTitles(next.book, makeDays(next.book, next.from, next.each).length)) })
+    setForm({ ...next, ...(!typed.current && planTitles(makeDays(next.book, next.from, next.each))) })
   }
   const days = makeDays(form.book, form.from, form.each)
   const stops = days.at(-1).last < books[form.book][2]
@@ -209,7 +201,7 @@ function Form({ places, today }) {
     if (!(form.starts >= today && form.starts <= dayAfter(today, LONGEST))) return save.setProblem(t('planBadDay'))
     await ask(supabase.rpc('make_reading_plan', { p_id: id, p_cell: form.cell || null, p_title: title, p_title_zh: form.title_zh.trim(), p_starts_on: form.starts, p_days: days }))
     go('/plan', { replace: true })
-  }, (error) => ({ taken: t('planTaken'), first_day: t('planBadDay') }[error.hint] ?? ''))
+  }, (error) => ({ taken: t('planTaken'), first_day: t('planBadDay'), started: t('planStarted') }[error.hint] ?? ''))
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <section className="card">
