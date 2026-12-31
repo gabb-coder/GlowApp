@@ -214,7 +214,6 @@ Anyone holding a password link: `read_password_link`, `use_password_link`. Anyon
 - "Confirm email" has to be off, or nobody can join.
 - "Secure password change" should be on.
 - `supabase/config.jsonc` is for local use. The live project allows 30 sign-ups and sign-ins per 5 minutes on one network, which a whole group joining on the same Wi-Fi could reach.
-- The parts of the privacy notice about attendance, visitors, follow-up notes and the prayer wall still need your approval.
 
 ## Running the tests
 

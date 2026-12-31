@@ -66,8 +66,8 @@ select private.make_password_link_for('their-email@example.com');
 
 ## Before under-18s join
 
-The privacy notice says at the top which parts the youth team has not approved yet.
-Once they have, take that line out or change any wording in `src/text/en.js` and `src/text/zh.js`,
+The owner approved the privacy notice, as version 1, on 31 December 2026.
+Its words are in `src/text/en.js` and `src/text/zh.js`. When they change, get them approved again
 and change the version in `src/lib/consent.js`.
 
 Before switching on "Attendance and follow-up" or "Prayer wall", tell everyone who joined under an earlier notice, and their parents,
