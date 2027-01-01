@@ -300,7 +300,7 @@ describe('the reading plan', () => {
 
 describe('worship', () => {
   test('a song carries a video from the form to the service, and to the next time it is sung', async () => {
-    const old = await putService(sql, { days: 3, songs: [['Amazing Grace', '奇异恩典', 'G']] })
+    const old = await putService(sql, { days: 3, songs: [['Here I Am', '奇异恩典', 'G']] })
     const next = await putService(sql, { days: 10 })
     const page = await phone('esther', `/worship/${old.id}/songs`)
     await page.getByLabel('YouTube link').fill('https://vimeo.com/123')
@@ -314,10 +314,10 @@ describe('worship', () => {
     await press(page, 'Save')
     await stored('select video, song_key from worship_songs where service_id = $1', [old.id], [{ video: 'https://youtu.be/abcdefghijk', song_key: 'D' }])
     await page.goto(`${app}/worship/${next.id}/songs`)
-    await page.getByLabel('Title').fill('Amazing Grace')
+    await page.getByLabel('Title', { exact: true }).fill('Here I Am')
     await expect.poll(() => page.getByLabel('YouTube link').inputValue()).toBe('https://youtu.be/abcdefghijk')
     const member = await phone('joel', `/worship/${old.id}`)
-    expect(await member.getByRole('link', { name: 'Watch Amazing Grace on YouTube' }).getAttribute('href')).toBe('https://youtu.be/abcdefghijk')
+    expect(await member.getByRole('link', { name: 'Watch Here I Am on YouTube' }).getAttribute('href')).toBe('https://youtu.be/abcdefghijk')
   })
   test('the roster says how often each person served, the least first', async () => {
     await sql('delete from worship_parts')
@@ -326,6 +326,7 @@ describe('worship', () => {
     const service = await putService(sql, { days: 4 })
     const page = await phone('esther', `/worship/${service.id}/roster`)
     const vocals = page.getByLabel('Vocals', { exact: true })
+    await vocals.waitFor()
     expect((await vocals.locator('option').allTextContents()).slice(1, 4)).toEqual(['ivy (not in 6 weeks)', 'joel (once in 6 weeks)', 'hannah (2 times in 6 weeks)'])
     await see(page, 'ivy is free that day')
     await vocals.selectOption(id('hannah'))
@@ -343,8 +344,8 @@ describe('announcements', () => {
   test('carry a picture and a pin, and taking one down takes its picture too', async () => {
     await putNews(sql, id('gabriel'), null, { title: 'Newer one' })
     const page = await phone('esther', '/news/new')
-    await page.getByLabel('Title').fill('Camp is open')
-    await page.getByLabel('What do you want to say?').fill('Sign up now.')
+    await page.getByLabel('Title', { exact: true }).fill('Camp is open')
+    await page.getByLabel('What do you want to say?', { exact: true }).fill('Sign up now.')
     await page.locator('input[type=file]').setInputFiles(picture)
     await page.getByRole('img', { name: 'The picture you chose' }).waitFor()
     await page.getByLabel('Pin it to the top').check()
@@ -359,8 +360,7 @@ describe('announcements', () => {
     await page.locator('input[type=file]').setInputFiles(picture)
     await page.getByRole('img', { name: 'The picture you chose' }).waitFor()
     await press(page, 'Save')
-    await expect.poll(async () => (await files(news)).length).toBe(1)
-    expect((await files(news))[0].name).not.toBe(name)
+    await expect.poll(async () => { const now = await files(news); return now.length === 1 && now[0].name !== name }).toBe(true)
     await page.getByRole('article').filter({ hasText: 'Camp is open' }).getByRole('button', { name: 'Take it down' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Take it down' }).click()
     await expect.poll(async () => (await files(news)).length).toBe(0)

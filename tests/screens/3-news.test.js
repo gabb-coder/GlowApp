@@ -609,8 +609,8 @@ test.each(['en-GB', 'zh-CN'])('it fits a small phone, with long words, in %s', a
       await page.waitForLoadState('networkidle')
       expect(new URL(page.url()).pathname).toBe(path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${locale}`).toBeLessThanOrEqual(0)
-      // Every button and link is big enough for a finger. A link inside a sentence is as tall as its line.
-      const tiny = await page.evaluate(() => [...document.querySelectorAll('main button, main a:not(.written a), main select, main input, main summary')]
+      // Every button and link is big enough for a finger. A link inside a sentence is as tall as its line. A tick box takes taps on all its words.
+      const tiny = await page.evaluate(() => [...document.querySelectorAll('main button, main a:not(.written a), main select, main input, main summary')].map((e) => (e.type === 'checkbox' ? e.closest('label') : e))
         .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => `${e.className}: ${e.textContent.slice(0, 30)} ${e.getBoundingClientRect().height}`))
       expect(tiny, `${path} ${locale}`).toEqual([])
     }
