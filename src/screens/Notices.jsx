@@ -4,6 +4,7 @@ import { allowed, canPush, needsHomeScreen, noticeState, turnOff, turnOn } from 
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
+import { Steps } from './Install.jsx'
 import { Dialog, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 
 const topics = [['cell', 'cell_groups'], ['worship', 'worship_schedule'], ['announcements', 'announcements'], ['events', 'events_and_camp'], ['quiz', 'quiz']]
@@ -22,7 +23,7 @@ export function Notices({ onClose }) {
   const { data, error, reload } = useLoad(noticeState, [])
   return (
     <Dialog title={t('notifications')} onClose={onClose}>
-      {needsHomeScreen() ? <><p>{t('noticesIphone')}</p><p>{t('addIphone')}</p></>
+      {needsHomeScreen() ? <><p>{t('noticesIphone')}</p><Steps /></>
         : !canPush() ? <p>{t('noticesCannot')}</p>
           : !data ? error ? <LoadFailed again={reload} /> : <Loading />
             : data.on ? <Chosen state={data} reload={reload} /> : <Off state={data} reload={reload} />}

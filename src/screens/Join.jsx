@@ -7,6 +7,7 @@ import { passwordFits } from '../lib/password.js'
 import { useAction } from '../lib/useAction.js'
 import { Field, Languages, Loading, Password, Problem, Screen } from '../ui.jsx'
 import { SheetForm } from './FormPage.jsx'
+import { InstallOffer } from './Install.jsx'
 
 const empty = { mode: 'join', step: 'form', code: '', year: '', name: '', email: '', password: '', agreed: false, saved: false }
 // Kept while the app is open, so reading the privacy notice or being signed in part way loses nothing.
@@ -134,6 +135,7 @@ export default function Join() {
       </header>
       <SheetForm key={joining ? 'joining' : 'signingIn'} style={{ paddingTop: 22 }} noValidate
         onSubmit={(e) => { e.preventDefault(); submit.run() }}>
+        <InstallOffer joining />
         {signedIn && !words && !submit.problem && <p className="note">{t('notJoined')}</p>}
         {!joining && form.saved && !words && !submit.problem && <p className="note">{t('passwordSaved')}</p>}
         {joining && <>

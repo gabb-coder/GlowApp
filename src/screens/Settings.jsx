@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
+import { useInstall } from '../lib/install.js'
 import { passwordFits } from '../lib/password.js'
 import { clearPhotos, cutPhoto, openPhoto, savePhoto } from '../lib/photos.js'
 import { ask, noteGuess, supabase } from '../lib/supabase.js'
@@ -9,10 +10,8 @@ import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, faceCount, Field, Icon, Languages, Password, Problem } from '../ui.jsx'
 import { MyBirthday, myBirthday } from './Birthdays.jsx'
 import { FormPage } from './FormPage.jsx'
+import { useInstallButton } from './Install.jsx'
 import { Notices } from './Notices.jsx'
-
-// Already opened from the home screen, so there is nothing to add.
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
 export default function Settings() {
   const { t, me, session, signOut } = useApp()
@@ -20,6 +19,8 @@ export default function Settings() {
   useLayoutEffect(() => { scrollTo(0, 0) }, [])
   const [, go] = useLocation()
   const [open, setOpen] = useState(null)
+  const { can } = useInstall()
+  const install = useInstallButton()
   // Only the one that asked: a slow save may answer after another has been opened.
   const close = (which) => () => setOpen((now) => (now === which ? null : now))
   // Switched off, the row stays for whoever still has one stored, so they can remove it.
@@ -51,7 +52,7 @@ export default function Settings() {
           <div className="option"><Icon name="globe" /><span>{t('language')}</span><Languages light /></div>
           {me.on('notifications') && <Option icon="bell" onClick={() => setOpen('notices')}>{t('notifications')}</Option>}
           {(birthdays || kept.data) && <Option icon="cake" onClick={() => setOpen('birthday')}>{t('birthday')}</Option>}
-          {!installed() && <Option icon="phone" onClick={() => setOpen('install')}>{t('addToHome')}</Option>}
+          {can && <Option icon="phone" onClick={install.start}>{t('install')}</Option>}
         </section>
         <section className="card options">
           <Option icon="lock" onClick={() => setOpen('password')}>{t('changePassword')}</Option>
@@ -66,12 +67,7 @@ export default function Settings() {
       {open === 'password' && <NewPassword unsure={unsure.current} onClose={close('password')} />}
       {open === 'others' && <Others onClose={close('others')} />}
       {open === 'notices' && <Notices onClose={close('notices')} />}
-      {open === 'install' && (
-        <Dialog title={t('addToHome')} onClose={close('install')}>
-          <p><strong>iPhone</strong><br />{t('addIphone')}</p>
-          <p><strong>Android</strong><br />{t('addAndroid')}</p>
-        </Dialog>
-      )}
+      {install.steps}
     </FormPage>
   )
 }

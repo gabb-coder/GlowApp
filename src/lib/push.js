@@ -1,3 +1,4 @@
+import { installed, isApple } from './install.js'
 import { ask, supabase } from './supabase.js'
 
 const run = (name, args) => ask(supabase.rpc(name, args))
@@ -6,8 +7,7 @@ const text = (data) => btoa(String.fromCharCode(...new Uint8Array(data))).replac
 
 export const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 // On an iPhone this works only once the app is on the home screen.
-// An iPad says it is a Mac, but no Mac has a touch screen.
-export const needsHomeScreen = () => !canPush() && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+export const needsHomeScreen = () => !canPush() && !installed() && isApple(navigator.userAgent, navigator.maxTouchPoints)
 export const allowed = () => (canPush() ? Notification.permission : 'denied')
 
 const WHOSE = 'glow.notices.for'

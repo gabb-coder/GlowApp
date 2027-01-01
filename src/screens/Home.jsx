@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, meetingShort, partOfDay, shortDate, time, today, weekday } from '../lib/dates.js'
+import { useInstall } from '../lib/install.js'
 import { firstName } from '../lib/names.js'
 import { finished, useQuizzes } from '../lib/quiz.js'
 import { useVerse } from '../lib/verse.js'
@@ -11,6 +13,7 @@ import { Reply } from './Reply.jsx'
 import { QuizTile } from './Quizzes.jsx'
 import { EventTiles } from './Events.jsx'
 import { PrayerTile } from './Prayer.jsx'
+import { InstallOffer } from './Install.jsx'
 import { NoticesOffer } from './Notices.jsx'
 import { NewsCards } from './News.jsx'
 import { SermonTile } from './Sermons.jsx'
@@ -27,10 +30,14 @@ export default function Home() {
     <div className="heading"><h2 style={{ fontSize: 23 }}>{t('yourWeek')}</h2><span className="muted small">{today(language)}</span></div>
     {cell.error && cell.data && <LoadFailed again={cell.reload} />}
   </>
+  const { offer } = useInstall()
+  // One offer at a time: the next waits until Home is opened again. On an iPhone, notifications need the app installed first.
+  const [offered] = useState(offer)
   const after = <>
+    <InstallOffer />
     {(me.isDeveloper || (showCell && me.leads.length > 0) || me.followsUp || me.writesWorship || me.writesQuizzes) && <ToDo />}
     {me.on('announcements') && <NewsCards />}
-    {me.on('notifications') && <NoticesOffer />}
+    {!offer && !offered && me.on('notifications') && <NoticesOffer />}
   </>
   return (
     <Screen scene="home" roomy>

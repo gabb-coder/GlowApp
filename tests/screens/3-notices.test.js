@@ -40,6 +40,19 @@ test('Home offers them once, and "Not now" is remembered on this phone', async (
   expect(await page.getByText('Get told when plans change').count()).toBe(0)
 })
 
+test('on a phone without the app, installing is offered first, and notifications the next time', async () => {
+  const page = await withPush('joel', 'granted', { userAgent: 'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36' })
+  await see(page, 'Install Glow Gen')
+  await page.waitForLoadState('networkidle')
+  expect(await page.getByText('Get told when plans change').count()).toBe(0)
+  await press(page, 'Not now')
+  await page.getByText('Install Glow Gen').waitFor({ state: 'detached' })
+  await page.waitForLoadState('networkidle')
+  expect(await page.getByText('Get told when plans change').count()).toBe(0)
+  await page.reload()
+  await see(page, 'Get told when plans change')
+})
+
 test('turning them on, choosing what to hear about, a test, and turning them off', async () => {
   const page = await withPush('joel')
   await press(page, 'Turn on')
