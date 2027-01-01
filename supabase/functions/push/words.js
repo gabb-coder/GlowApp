@@ -22,7 +22,15 @@ const kinds = {
     : [`Tomorrow at ${clock(f.at)}. Are you coming?`, `明天${clock(f.at, true)}。你会来吗？`], '/cell'],
   meeting_moved: (f) => [cell(f), [`The time has changed: ${both(f.at)}.`, `时间改了：${both(f.at, true)}。`], '/cell'],
   meeting_cancelled: (f) => [cell(f), [`${date(f.at)} is cancelled.`, `${date(f.at, true)}的聚会取消了。`], '/cell'],
+  attendance_left: (f, id) => [cell(f), [`Attendance for ${date(f.at)} is not taken yet.`, `${date(f.at, true)}的出席还没记录。`], `/attendance/${id}`],
+  quiz_closing: () => [['The quiz closes tomorrow', '问答明天截止'], ['There is still time to finish it.', '还来得及做完。'], '/quiz'],
+  sermon: (f, id) => [title(f), ['A new message is up. You can write your own notes on it.', '新的信息上来了。你可以写自己的笔记。'], `/sermons/${id}`],
+  reading: (f) => [title(f), ["Today's reading is waiting for you.", '今天的经文还没读，点开看看。'], '/plan'],
+  prayer_news: () => [wall, ['There is news about a request you prayed for.', '你代祷过的一件事有新消息。'], '/prayer'],
+  prayer_answered: () => [wall, ['A prayer you joined in has been answered.', '你一起祷告过的一件事，神应允了。'], '/prayer'],
   quiz_open: () => [['New quiz', '新问答'], ['Ten questions are ready for you.', '十道题准备好了。'], '/quiz'],
+  // The same words as for a receipt, so nobody reading the phone learns that money is owed.
+  pay_reminder: (f, id) => kinds.receipt_again(f, id),
   event_tomorrow: (f, id) => [title(f), [`Tomorrow at ${clock(f.at)}.`, `明天${clock(f.at, true)}。`], `/events/${id}`],
   event_moved: (f, id) => [title(f), [`The time has changed: ${both(f.at)}.`, `时间改了：${both(f.at, true)}。`], `/events/${id}`],
   event_cancelled: (f, id) => [title(f), ['This event is cancelled.', '这个活动取消了。'], `/events/${id}`],
@@ -41,6 +49,7 @@ const kinds = {
   place: (f, id) => [title(f), ['You have a place now. Tap to see what is next.', '你有名额了。点开看看下一步。'], `/events/${id}`],
 }
 const team = ['Worship team', '敬拜团队']
+const wall = ['Prayer wall', '代祷墙']
 const cell = (f) => [`${f.cell} cell`, `${f.cell_zh || f.cell}小组`]
 const title = (f) => [f.title, f.title_zh || f.title]
 

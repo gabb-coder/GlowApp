@@ -7,7 +7,9 @@ import { useLoad } from '../lib/useLoad.js'
 import { Steps } from './Install.jsx'
 import { Dialog, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
 
-const topics = [['cell', 'cell_groups'], ['worship', 'worship_schedule'], ['announcements', 'announcements'], ['events', 'events_and_camp'], ['quiz', 'quiz']]
+// What it is about, and the parts of the app it needs, the first of which names it.
+const topics = [['cell', 'cell_groups'], ['worship', 'worship_schedule'], ['announcements', 'announcements'], ['events', 'events_and_camp'], ['quiz', 'quiz'],
+  ['sermons', 'sermon_notes'], ['prayer', 'prayer_wall', 'prayer_updates']]
 
 function useTurnOn(done) {
   const { t, me } = useApp()
@@ -47,25 +49,34 @@ function Off({ state, reload }) {
 function Chosen({ state, reload }) {
   const { t, me } = useApp()
   const [notWanted, setNotWanted] = useState(state.not_wanted)
+  // Nobody gets this one unless they ask for it.
+  const [reading, setReading] = useState(state.wanted.includes('reading'))
   const [sent, setSent] = useState(false)
   const choose = useAction(async (topic) => {
     const next = notWanted.includes(topic) ? notWanted.filter((x) => x !== topic) : [...notWanted, topic]
     await ask(supabase.rpc('choose_notices', { p_not_wanted: next }))
     setNotWanted(next)
   })
+  const daily = useAction(async () => {
+    await ask(supabase.rpc('choose_notices', { p_not_wanted: notWanted, p_wanted: reading ? [] : ['reading'] }))
+    setReading(!reading)
+  })
   const test = useAction(async () => { await ask(supabase.rpc('test_notice')); setSent(true) })
   const off = useAction(async () => { await turnOff(); await reload() })
   return <>
     <p role="status">{t('noticesAreOn')}</p>
     <fieldset className="fields"><legend className="label">{t('noticesAbout')}</legend>
-      {topics.filter(([, feature]) => me.on(feature)).map(([topic, feature]) => (
+      {topics.filter(([, ...needs]) => needs.every((feature) => me.on(feature))).map(([topic, feature]) => (
         <label key={topic} className="tick" style={{ fontSize: 15, minHeight: 44, alignItems: 'center' }}>
           <input type="checkbox" checked={!notWanted.includes(topic)} aria-disabled={choose.busy} onChange={() => choose.run(topic)} />{t(feature)}
         </label>
       ))}
+      {me.on('reading_plan') && <label className="tick" style={{ fontSize: 15 }}>
+        <input type="checkbox" checked={reading} aria-disabled={daily.busy} onChange={daily.run} /><span>{t('noticesReading')}<br /><span className="muted small">{t('noticesReadingHint')}</span></span>
+      </label>}
     </fieldset>
     <p className="muted small">{t('noticesNight')}</p>
-    <Problem>{choose.problem || test.problem || off.problem}</Problem>
+    <Problem>{choose.problem || daily.problem || test.problem || off.problem}</Problem>
     {sent ? <p role="status">{t('noticesTestSent')}</p>
       : <button type="button" className="button" disabled={test.busy} onClick={test.run}>{t('noticesTest')}</button>}
     <button type="button" className="button coral" disabled={off.busy} onClick={off.run}>{t('noticesOff')}</button>

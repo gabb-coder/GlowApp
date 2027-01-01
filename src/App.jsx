@@ -12,8 +12,11 @@ import Home from './screens/Home.jsx'
 import Cell from './screens/Cell.jsx'
 import MeetingForm from './screens/MeetingForm.jsx'
 import CellForm from './screens/CellForm.jsx'
+import PastMeetings from './screens/PastMeetings.jsx'
+import Visitors from './screens/Visitors.jsx'
 import Settings from './screens/Settings.jsx'
 import Verse from './screens/Verse.jsx'
+import EarlierVerses from './screens/EarlierVerses.jsx'
 import Quizzes from './screens/Quizzes.jsx'
 import Quiz from './screens/Quiz.jsx'
 import QuizResults from './screens/QuizResults.jsx'
@@ -74,12 +77,15 @@ function Inside() {
       <Route path="/cell" component={Cell} />
       <Route path="/cell/meeting" component={MeetingForm} />
       <Route path="/cell/details" component={CellForm} />
+      <Route path="/cell/past" component={PastMeetings} />
+      <Route path="/cell/visitors" component={Visitors} />
       {me.takesAttendance && <Route path="/attendance/:id">{({ id }) => <Attendance key={id} id={id} />}</Route>}
       {me.followsUp && <Route path="/follow-up" component={FollowUp} />}
       {me.seesTrends && <Route path="/trends" component={Trends} />}
       {me.on('prayer_wall') && <Route path="/prayer" component={Prayer} />}
       <Route path="/settings" component={Settings} />
       <Route path="/verse">{me.on('todays_verse') ? <Verse /> : <Redirect to="/" replace />}</Route>
+      {me.on('todays_verse') && <Route path="/verse/earlier" component={EarlierVerses} />}
       {me.on('quiz') && <Route path="/quiz" component={Quizzes} />}
       {me.writesQuizzes && <Route path="/quiz/new" component={NewQuiz} />}
       {me.writesQuizzes && <Route path="/quiz/:id/write">{({ id }) => <WriteQuiz id={id} />}</Route>}

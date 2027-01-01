@@ -29,6 +29,10 @@ export function useCell(cellId) {
   }, [cellId], 'cell')
 }
 
+// This cell's invite code that still works, or nothing. Only its leaders and developers can read one.
+export const openCode = async (cellId) => (await ask(supabase.from('invite_codes').select('*').eq('cell_id', cellId).is('stopped_at', null)
+  .gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }))).find((c) => c.uses < c.max_uses)
+
 export const replyOf = (meeting, me) => meeting.meeting_replies.find((r) => r.person_id === me.id)?.answer ?? null
 // The same cell with your answer changed, to show before it is saved.
 export const withReply = (data, meeting, me, answer) => (data?.meeting?.id !== meeting.id ? data : { ...data, meeting: { ...data.meeting,

@@ -8,17 +8,17 @@ export const fileOf = (photo) => `${photo.event_id}/${photo.id}.jpg`
 // Downloaded as whoever is signed in, and kept only while it is wanted. Never a link: that would open for anyone who has it,
 // also once the photo is taken down. src is undefined while it loads, and null if it can't be opened.
 // list: when it is read again, one that failed is tried again.
-export function usePicture(photo, wanted = true, list) {
-  const name = fileOf(photo)
+export const usePicture = (photo, wanted = true, list) => useFile('camp-photos', fileOf(photo), wanted, list)
+export function useFile(bucket, name, wanted, list) {
   const [src, setSrc] = useState()
   const [tries, setTries] = useState(0)
   useEffect(() => {
     if (!wanted) return
     const stop = new AbortController()
     const show = (found) => stop.signal.aborted || setSrc(found)
-    ask(store().download(name, {}, { signal: stop.signal })).then(asAddress).then(show, () => show(null))
+    ask(supabase.storage.from(bucket).download(name, {}, { signal: stop.signal })).then(asAddress).then(show, () => show(null))
     return () => { stop.abort(); setSrc(undefined) }
-  }, [name, wanted, tries])
+  }, [bucket, name, wanted, tries])
   const [seen, setSeen] = useState(list)
   if (seen !== list) {
     setSeen(list)

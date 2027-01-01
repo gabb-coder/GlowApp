@@ -44,11 +44,11 @@ export function usePhoto(name) {
   return [url, () => setFound({ name, url: null })]
 }
 
-// Clears away the files in someone's folder that nothing uses. False if it failed.
-export async function clearFolder(bucket, person, keep) {
+// Clears away the files in a folder that nothing uses, such as someone's old photos. False if it failed.
+export async function clearFolder(bucket, folder, keep) {
   try {
-    const files = await ask(supabase.storage.from(bucket).list(person, { limit: 1000 }))
-    const old = files.map((f) => `${person}/${f.name}`).filter((name) => name !== keep)
+    const files = await ask(supabase.storage.from(bucket).list(folder, { limit: 1000 }))
+    const old = files.map((f) => `${folder}/${f.name}`).filter((name) => name !== keep)
     if (old.length) await ask(supabase.storage.from(bucket).remove(old))
     return true
   } catch { return false }

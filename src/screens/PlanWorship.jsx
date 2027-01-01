@@ -1,13 +1,14 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
+import { videoLink } from '../lib/video.js'
 import { dayAfter, dayBefore, dayMonth, fromInputs, inputDate, inputTime, nextSaturday, serviceTitle, time } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { badFile, FILES } from '../lib/files.js'
-import { isEmpty, MOST, PARTS, placesOf, started, useService } from '../lib/worship.js'
+import { isEmpty, loadWorship, MOST, oftenWords, PARTS, placesOf, servedBefore, started, useService } from '../lib/worship.js'
 import { Dialog, Face, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
 import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
@@ -137,6 +138,8 @@ function RosterForm({ service, services, everyone, away, back }) {
   const [telling, setTelling] = useState(null) // the roster as it was saved
   const last = services.findLast((s) => s.day < service.day)
   const others = services.filter((s) => s.id !== service.id && s.day >= dayBefore(service.day, 14) && s.day <= dayAfter(service.day, 14))
+  const often = Object.fromEntries(everyone.map((p) => [p.id, servedBefore(services, service.day, p)]))
+  const leastFirst = (a, b) => often[a.id] - often[b.id]
   const can = (person, part) => team.some((p) => p.id === person && p.parts.includes(part))
 
   const copy = () => {
@@ -194,7 +197,7 @@ function RosterForm({ service, services, everyone, away, back }) {
           const place = service.team.find((p) => p.part === part && p.id === who)
           const person = everyone.find((p) => p.id === who)
           const busy = person ? others.filter((s) => placesOf(s, person).some((p) => p.coming !== false)) : []
-          const free = team.filter((p) => p.parts.includes(part) && !isAway(p.id) && !refused(p.id) && !picks[part].some((q) => q.who === p.id))
+          const free = team.filter((p) => p.parts.includes(part) && !isAway(p.id) && !refused(p.id) && !picks[part].some((q) => q.who === p.id)).sort(leastFirst)
           // The first of these that is true is what the leader needs to know. [text, colour]
           const [note, look] = who === NONE ? []
             : !person ? [free.length ? t('isFree', { name: firstName(free[0].name) }) : t('nobodyForPart'), 'alert']
@@ -206,13 +209,17 @@ function RosterForm({ service, services, everyone, away, back }) {
                         : sent && place ? [t('saidNothing'), 'muted'] : []
           const label = i ? t('partN', { part: t(`part_${part}`), n: i + 1 }) : t(`part_${part}`)
           return <Fragment key={key}>
-            <Part label={label} labelId={key} person={person} pick={who} onPick={(pick) => change(part, picks[part].map((r) => (r.key === key ? { ...r, who: pick } : r)))} note={note} look={look} autoFocus={isNew}
+            <Part label={label} labelId={key} person={person} pick={who} onPick={(pick) => change(part, picks[part].map((r) => (r.key === key ? { ...r, who: pick } : r)))} note={note} look={look} served={person && oftenWords(often[person.id], t)} autoFocus={isNew}
               onTakeAway={taken.length > 0 && (() => {
                 // On to the row that comes up in its place. Its label, not its list, which some phones would open.
                 document.getElementById((picks[part][i + 1] ?? picks[part][i - 1]).key).focus()
                 change(part, taken)
               })}
-              options={everyone.filter((p) => p.id === who || (p.parts.includes(part) && taken.every((q) => q.who !== p.id))).map((p) => [p.id, isAway(p.id) ? t('nameAway', { name: p.name }) : p.name])} />
+              options={everyone.filter((p) => p.id === who || (p.parts.includes(part) && taken.every((q) => q.who !== p.id))).sort(leastFirst).map((p) => {
+                const name = isAway(p.id) ? t('nameAway', { name: p.name }) : p.name
+                // For the one chosen it stands below the name, where there is room.
+                return [p.id, p.id === who ? name : t('nameOften', { name, often: oftenWords(often[p.id], t) })]
+              })} />
             {i === picks[part].length - 1 && i < MOST - 1 && picks[part].every((p) => p.who && p.who !== NONE) && (
               <button type="button" className="link add-place" aria-label={`${t('addAnother')}, ${t(`part_${part}`)}`} onClick={() => add(part)}>
                 <Icon name="plus" size={16} weight={2.4} />{t('addAnother')}</button>
@@ -220,7 +227,7 @@ function RosterForm({ service, services, everyone, away, back }) {
           </Fragment>
         }))}
       </div>
-      <p className="muted small push" style={{ textAlign: 'center' }}>{t('rosterHint')}</p>
+      <p className="muted small push" style={{ textAlign: 'center' }}>{t('rosterHint')}<br />{t('servedHint')}</p>
       <Problem>{save.problem}</Problem>
       <div className="save-or-next" style={{ marginTop: 0 }}>
         <button type="button" className="button" disabled={!last || save.busy} onClick={copy}>{t('copyLastWeek')}</button>
@@ -245,7 +252,7 @@ function listDays(days, language) {
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 
-function Part({ label, labelId, person, pick, onPick, onTakeAway, options, note, look, autoFocus }) {
+function Part({ label, labelId, person, pick, onPick, onTakeAway, options, note, look, served, autoFocus }) {
   const { t } = useApp()
   const id = useId()
   return (
@@ -260,6 +267,7 @@ function Part({ label, labelId, person, pick, onPick, onTakeAway, options, note,
         </select>
         <Icon name="down" size={18} />
         <span id={`${id}n`} className={`small ${look ?? ''}`} aria-live="polite">{note}</span>
+        {served && <span className="small muted served">{served}</span>}
       </span>
       {onTakeAway && <button type="button" className="round" aria-label={t('takeAway', { part: label })} onClick={onTakeAway}><Icon name="cross" /></button>}
     </div>
@@ -269,8 +277,9 @@ function Part({ label, labelId, person, pick, onPick, onTakeAway, options, note,
 // ---------------------------------------------------------------- Songs
 
 const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
-const blank = () => ({ title: '', title_zh: '', song_key: '', chords: null, id: crypto.randomUUID() })
-const asStored = ({ title, title_zh, song_key, chords }) => ({ title, title_zh, song_key, chords })
+const blank = () => ({ title: '', title_zh: '', song_key: '', chords: null, video: '', id: crypto.randomUUID() })
+// The video is named only where there is one, as the database has it.
+const asStored = ({ title, title_zh, song_key, chords, video }) => ({ title, title_zh, song_key, chords, ...(video && { video }) })
 const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export function Songs({ id }) {
@@ -278,7 +287,7 @@ export function Songs({ id }) {
   const service = useService(id, me)
   // Songs from other services, the latest first, so a song only has to be typed once.
   const known = useLoad(async () => {
-    const all = await ask(supabase.from('worship_songs').select('title, title_zh, song_key, chords, worship_services(day)').neq('service_id', id).limit(1000))
+    const all = await ask(supabase.from('worship_songs').select('title, title_zh, song_key, chords, video, worship_services(day)').neq('service_id', id).limit(1000))
     all.sort((a, b) => b.worship_services.day.localeCompare(a.worship_services.day))
     return all.filter((s, i) => all.findIndex((other) => sameTitle(other.title, s.title)) === i)
   }, [id])
@@ -292,27 +301,29 @@ function SongsForm({ service, songs: stored, known, back }) {
   const { t } = useApp()
   const done = useDone()
   const list = useId()
-  const [songs, setSongs] = useState(() => (stored.length ? stored.map((s) => ({ ...blank(), title: s.title, title_zh: s.title_zh, song_key: s.song_key, chords: s.chords })) : [blank()]))
+  const [songs, setSongs] = useState(() => (stored.length ? stored.map((s) => ({ ...blank(), title: s.title, title_zh: s.title_zh, song_key: s.song_key, chords: s.chords, video: s.video ?? '' })) : [blank()]))
   const [start] = useState(songs)
   useUnsaved(JSON.stringify(songs.map(asStored)) !== JSON.stringify(start.map(asStored)))
   const change = (id, more) => setSongs((all) => all.map((s) => (s.id === id ? { ...s, ...more } : s)))
   const edit = (id, more) => change(id, { ...more, filled: false })
   const swap = (i) => setSongs((all) => [...all.slice(0, i - 1), all[i], all[i - 1], ...all.slice(i + 1)])
-  // A title used before brings its Chinese title, key and sheet along, and takes them away again when typing goes on to another.
+  // A title used before brings its Chinese title, key, sheet and video along, and takes them away again when typing goes on to another.
   // What someone chose by hand is never touched.
   const retitle = (song, title) => {
-    if (!song.filled && (song.title_zh || song.song_key || song.chords)) return change(song.id, { title })
-    const { title_zh = '', song_key = '', chords = null } = known.find((s) => sameTitle(s.title, title)) ?? {}
-    change(song.id, { title, title_zh, song_key, chords, filled: true })
+    if (!song.filled && (song.title_zh || song.song_key || song.chords || song.video)) return change(song.id, { title })
+    const { title_zh = '', song_key = '', chords = null, video } = known.find((s) => sameTitle(s.title, title)) ?? {}
+    change(song.id, { title, title_zh, song_key, chords, video: video ?? '', filled: true })
   }
   const save = useAction(async () => {
     const kept = songs.filter((s) => s.title.trim() || s.title_zh.trim())
-    if (songs.some((s) => (s.song_key || s.chords) && !kept.includes(s))) return save.setProblem(t('nameSong'))
-    await run('save_songs', { p_service: service.id, p_before: stored.map(asStored), p_songs: kept.map((s) => asStored({ ...s, title: s.title.trim() || s.title_zh.trim(), title_zh: s.title_zh.trim() })) })
+    if (songs.some((s) => (s.song_key || s.chords || s.video.trim()) && !kept.includes(s))) return save.setProblem(t('nameSong'))
+    const wrong = songs.find((s) => s.video.trim() && !videoLink(s.video))
+    if (wrong) return save.setProblem(t('badVideo', { n: songs.indexOf(wrong) + 1 }))
+    await run('save_songs', { p_service: service.id, p_before: stored.map(asStored), p_songs: kept.map((s) => asStored({ ...s, title: s.title.trim() || s.title_zh.trim(), title_zh: s.title_zh.trim(), video: s.video.trim() && videoLink(s.video) })) })
     done(back)
   }, (error) => (error.code === '22023' ? t('songsChanged') : ''))
   return (
-    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+    <SheetForm noValidate style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
       <datalist id={list}>{known.map((s) => <option key={s.title} value={s.title} />)}</datalist>
       {songs.map((s, i) => (
         <section key={s.id} className="card" aria-label={t('songN', { n: i + 1 })}>
@@ -330,6 +341,7 @@ function SongsForm({ service, songs: stored, known, back }) {
               {[...KEYS, ...KEYS.map((k) => `${k}m`)].map((k) => <option key={k}>{k}</option>)}
             </Field>
           </div>
+          <Field label={t('songVideo')} type="url" inputMode="url" autoCapitalize="none" spellCheck="false" placeholder="https://youtu.be/…" value={s.video} onChange={(e) => edit(s.id, { video: e.target.value })} maxLength={300} />
           <Sheet song={s} onChange={(more) => edit(s.id, more)} />
         </section>
       ))}
@@ -370,8 +382,12 @@ function Sheet({ song, onChange }) {
 // ---------------------------------------------------------------- The team
 
 export function Team() {
-  const { t, language } = useApp()
-  const { data, error, reload } = useLoad(people, [])
+  const { t, language, me } = useApp()
+  const { data, error, reload } = useLoad(async () => {
+    const [everyone, { services }] = await Promise.all([people(), loadWorship(me)])
+    const tomorrow = dayAfter(inputDate(Date.now()), 1)
+    return everyone.map((p) => ({ ...p, often: servedBefore(services, tomorrow, p) }))
+  }, [me.id])
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(null)
   const wanted = search.trim().toLowerCase()
@@ -384,7 +400,7 @@ export function Team() {
         {!found ? error ? <LoadFailed again={reload} /> : <Loading /> : <div className="rows">
           {found.map((p) => (
             <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p)}><Face person={p} size={42} />
-              <span><strong>{p.name}</strong><span className="muted small">{p.parts.map((part) => t(`part_${part}`)).join(language === 'en' ? ', ' : '、') || t('nothingYet')}</span></span><Icon name="next" /></button>
+              <span><strong>{p.name}</strong><span className="muted small">{p.parts.map((part) => t(`part_${part}`)).join(language === 'en' ? ', ' : '、') || t('nothingYet')}</span>{p.parts.length > 0 && <><br /><span className="muted small">{t(p.often === 0 ? 'teamNone' : p.often === 1 ? 'teamOnce' : 'teamTimes', { n: p.often })}</span></>}</span><Icon name="next" /></button>
           ))}
           {!found.length && <p>{t('nobodyFound')}</p>}
         </div>}

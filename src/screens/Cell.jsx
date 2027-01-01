@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Redirect, useSearchParams } from 'wouter'
 import { useApp } from '../lib/app.jsx'
-import { inLang, ourName, useCell } from '../lib/cells.js'
+import { inLang, openCode, ourName, useCell } from '../lib/cells.js'
 import { dayNumber, meetingTime, shortDate, weekday } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { hoursAfter } from '../lib/calendar.js'
@@ -93,6 +93,7 @@ function AlsoHere({ cell }) {
   const { t, me } = useApp()
   const prayer = me.on('prayer_wall')
   return <>
+    <Row to={`/cell/past?cell=${cell.id}`} title={t('pastMeetings')} hint={t('pastMeetingsHint')} />
     {me.on('birthdays') && <ComingUp cell={cell} />}
     {(prayer || cell.whatsapp_url) && <div className={prayer && cell.whatsapp_url ? 'two cell-links' : 'fields'}>
       {prayer && <Link href="/prayer" className="button coral"><Icon name="heart" />{t('prayer_wall')}</Link>}
@@ -104,13 +105,12 @@ function AlsoHere({ cell }) {
 function ForLeaders({ cell, meeting, people }) {
   const { t, language, me } = useApp()
   const more = useLoad(async () => {
-    const [codes, planned] = await Promise.all([
-      ask(supabase.from('invite_codes').select('*').eq('cell_id', cell.id).is('stopped_at', null)
-        .gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false })),
+    const [code, planned] = await Promise.all([
+      openCode(cell.id),
       ask(supabase.from('cell_meetings').select('id, starts_at').eq('cell_id', cell.id).is('cancelled_at', null)
         .gt('starts_at', new Date().toISOString()).order('starts_at')),
     ])
-    return { code: codes.find((c) => c.uses < c.max_uses), planned }
+    return { code, planned }
   }, [cell.id], 'cell more')
   const cantCome = meeting ? people.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'not_this_week')) : []
   return (
@@ -118,6 +118,7 @@ function ForLeaders({ cell, meeting, people }) {
       <h2 id="leaders">{t('forLeaders')}</h2>
       {cantCome.length > 0 && <p className="muted">{t('cantCome', { names: cantCome.map((p) => p.name).join(language === 'en' ? ', ' : '、') })}</p>}
       {me.takesAttendance && <PastAttendance cell={cell} />}
+      {me.takesAttendance && me.on('visitor_invites') && <Row to={`/cell/visitors?cell=${cell.id}`} title={t('regularVisitors')} hint={t('regularVisitorsHint')} />}
       {me.followsUp && <Row to="/follow-up" title={t('worthMessage')} hint={t('worthMessageHint')} />}
       {me.seesTrends && <TrendsRow cell={cell} />}
       {meeting && <Row to={`/cell/meeting?cell=${cell.id}&meeting=${meeting.id}`} title={t('editMeeting')} hint={t('editMeetingHint')} />}

@@ -4,13 +4,13 @@ import { describe, expect, test } from 'vitest'
 import { as, expectRefused, id, rows, sql, world } from './world.js'
 
 const TABLES = ['profiles', 'person_details', 'leader_areas', 'invite_codes', 'owner',
-  'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads',
+  'cells', 'cell_meetings', 'study_questions', 'meeting_replies', 'feature_switches', 'activity_log', 'verse_reads', 'verse_keeps',
   'quizzes', 'quiz_questions', 'quiz_keys', 'quiz_answers',
   'worship_services', 'worship_parts', 'worship_away', 'worship_roster', 'worship_songs',
-  'events', 'event_signups', 'camp_medical', 'camp_photos', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers',
+  'events', 'event_signups', 'camp_medical', 'camp_photos', 'attendance_lists', 'attendance', 'follow_up_notes', 'prayer_requests', 'prayers', 'prayer_updates',
   'birthdays', 'announcements', 'sermons', 'sermon_notes', 'reading_plans', 'reading_plan_days', 'plan_reads']
 // The rest of these cannot be read at all, by anyone.
-const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', announcements: 'id', camp_photos: 'id' }
+const COLUMNS = { prayer_requests: 'id', prayers: 'request_id', prayer_updates: 'id', announcements: 'id', camp_photos: 'id' }
 
 test('every table is covered here', async () => {
   const all = await sql(`select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid = relnamespace
@@ -131,9 +131,9 @@ describe('outside the tables', () => {
     expect(await callable('authenticated')).toEqual(['add_camp_photo', 'answer_swap', 'ask_to_swap', 'attendance_people', 'attendance_trends', 'backup_state', 'camp_contacts',
       'camp_medical_of', 'camp_medical_states', 'change_my_name', 'change_my_password', 'change_my_picture', 'check_payment', 'choose_notices',
       'create_invite_code', 'create_password_link', 'delete_camp_photo', 'download_backup', 'end_reading_plan', 'event_people',
-      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'make_reading_plan', 'move_to_cell',
+      'event_places', 'follow_up_list', 'forget_phone', 'free_unjoined_email', 'give_leader_area', 'give_place', 'join_with_invite', 'last_pay_reminder', 'make_reading_plan', 'move_to_cell',
       'my_notices', 'my_quizzes', 'my_reading_plans', 'my_verse_days', 'news', 'note_contacts_look', 'note_guess', 'note_look', 'note_medical_look', 'open_quiz',
-      'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_password_link', 'remove_person', 'remove_photo', 'save_attendance',
+      'prayer_wall', 'put_back_camp_photo', 'quiz_results', 'read_password_link', 'regular_visitors', 'remind_to_pay', 'remove_person', 'remove_photo', 'save_attendance',
       'save_camp_medical', 'save_phone', 'save_quiz_question', 'save_roster', 'save_songs', 'send_receipt', 'set_level', 'set_paused', 'set_photo_ok', 'set_worship_parts',
       'stop_invite_code', 'take_back_photo_ok', 'take_down_camp_photo', 'take_leader_area', 'test_notice', 'use_my_photo', 'use_password_link', 'who_asked', 'who_could_swap',
       'worship_people', 'worship_schedule'])

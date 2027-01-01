@@ -5,6 +5,8 @@ import { id, sql } from '../access/world.js'
 import { app, closePhones, phone, press, see, stored } from './browser.js'
 
 const switched = (on) => sql(`update feature_switches set is_on = $1 where key = 'worship_schedule'`, [on])
+// Without how often each person served, which has a test of its own.
+const names = (options) => options.map((o) => o.replace(/ \(.+\)$/, ''))
 const inPart = `select place, person_id, coming from worship_roster where service_id = $1 and part = $2 order by place`
 const clear = async () => { for (const table of ['worship_services', 'worship_parts', 'worship_away']) await sql(`delete from ${table}`) }
 const chinese = { locale: 'zh-CN' }
@@ -43,10 +45,10 @@ describe('planning', () => {
     const second = page.getByLabel('Vocals 2', { exact: true })
     expect(await second.evaluate((el) => el === document.activeElement)).toBe(true)
     // Joel sings already, so he is not offered twice.
-    expect(await second.locator('option').allTextContents()).toEqual(['Choose someone', 'hannah', 'ivy'])
+    expect(await second.locator('option').allTextContents().then(names)).toEqual(['Choose someone', 'hannah', 'ivy'])
     await see(page, 'hannah is free that day')
-    await second.selectOption('ivy')
-    expect(await page.getByLabel('Vocals', { exact: true }).locator('option').allTextContents()).toEqual(['Choose someone', 'hannah', 'joel'])
+    await second.selectOption(id('ivy'))
+    expect(await page.getByLabel('Vocals', { exact: true }).locator('option').allTextContents().then(names)).toEqual(['Choose someone', 'hannah', 'joel'])
     await press(page, 'Save changes')
     const message = new URL(await page.getByRole('link', { name: 'Tell them on WhatsApp' }).getAttribute('href')).searchParams.get('text')
     expect(message).toContain('Vocals: joel, ivy\n')
@@ -72,7 +74,7 @@ describe('planning', () => {
     const page = await phone('esther', `/worship/${service.id}/roster`)
     await press(page, 'Take away Vocals')
     await press(page, 'Add another, Vocals')
-    await page.getByLabel('Vocals 2', { exact: true }).selectOption('joel')
+    await page.getByLabel('Vocals 2', { exact: true }).selectOption(id('joel'))
     expect(await inFocus(page)).toBe('Vocals 2')
     await page.locator('.part', { hasText: 'Vocals 2' }).getByText('Coming').waitFor()
     // Back as it was, so there is nothing to lose.
@@ -81,9 +83,9 @@ describe('planning', () => {
 
     // The same when someone else was put in their place in between.
     await page.goto(`${app}/worship/${service.id}/roster`)
-    await page.getByLabel('Vocals', { exact: true }).selectOption('hannah')
+    await page.getByLabel('Vocals', { exact: true }).selectOption(id('hannah'))
     await press(page, 'Add another, Vocals')
-    await page.getByLabel('Vocals 3', { exact: true }).selectOption('joel')
+    await page.getByLabel('Vocals 3', { exact: true }).selectOption(id('joel'))
     await page.locator('.part', { hasText: 'Vocals 3' }).getByText('Coming').waitFor()
     await press(page, 'Save changes')
     await see(page, 'The team can see it')
@@ -140,7 +142,7 @@ describe('planning', () => {
     await giveParts(sql, id('daniel'), ['vocals'])
     const page = await phone('esther', `/worship/${service.id}/roster`)
     await press(page, 'Add another, Vocals')
-    await page.getByLabel('Vocals 6', { exact: true }).selectOption('daniel')
+    await page.getByLabel('Vocals 6', { exact: true }).selectOption(id('daniel'))
     expect(await page.getByRole('button', { name: 'Add another, Vocals' }).count()).toBe(0)
     await press(page, 'Save changes')
     await see(page, 'The team can see it')
@@ -211,7 +213,7 @@ describe('serving with someone else in the same part', () => {
     const page = await phone('esther', `/worship/${service.id}/roster`)
     await page.getByLabel('Guitar', { exact: true }).waitFor()
     expect(await page.getByText('joel is free that day').count()).toBe(0)
-    await page.getByLabel('Guitar', { exact: true }).selectOption('joel')
+    await page.getByLabel('Guitar', { exact: true }).selectOption(id('joel'))
     await see(page, "Can't make it")
   })
 
@@ -295,7 +297,7 @@ test('one person in each part looks as it did', async () => {
   await page.getByRole('listitem').filter({ hasText: 'joel' }).getByText('Vocals').waitFor()
   await page.goto(`${app}/worship/${service.id}/roster`)
   await page.getByLabel('Vocals', { exact: true }).waitFor()
-  expect(await page.getByLabel('Vocals', { exact: true }).locator('option').allTextContents()).toEqual(['Choose someone', 'hannah', 'ivy', 'joel', 'Not this time'])
+  expect(await page.getByLabel('Vocals', { exact: true }).locator('option').allTextContents().then(names)).toEqual(['Choose someone', 'hannah', 'ivy', 'joel', 'Not this time'])
   expect(await page.getByLabel('Vocals 2').count()).toBe(0)
   expect(await page.getByRole('button', { name: /Take away/ }).count()).toBe(0)
 })

@@ -9,6 +9,7 @@ import { useAction } from '../lib/useAction.js'
 import { Candle, Dialog, Face, Field, Icon, Lantern, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
+import { Pick } from './Pick.jsx'
 
 const requests = () => supabase.from('prayer_requests')
 
@@ -56,15 +57,6 @@ export default function Prayer() {
   )
 }
 
-function Pick({ label, value, onPick, options }) {
-  const { t } = useApp()
-  return (
-    <div className="pick" role="group" aria-label={label}>
-      {options.map(([key, text, n]) => <button key={key} type="button" aria-pressed={value === key} aria-label={text} aria-description={n ? t('someNew', { n }) : undefined} onClick={() => onPick(key)}>{text}{n > 0 && <small>{n}</small>}</button>)}
-    </div>
-  )
-}
-
 function Request({ request: r, reload, onGone }) {
   const { t, language, me } = useApp()
   const [open, setOpen] = useState(null)
@@ -95,10 +87,12 @@ function Request({ request: r, reload, onGone }) {
         {(r.mine || r.minds) && <button type="button" className="round" aria-label={t(r.mine ? 'takeDownMine' : 'takeDownFor', { name })} onClick={() => setOpen('remove')}><Icon name="cross" size={16} weight={2.2} /></button>}
       </div>
       <p>{r.body}</p>
+      {r.updates.length > 0 && <ul className="updates" aria-label={t('prayerNews')}>{r.updates.map((u) => <Update key={u.id} update={u} mine={r.mine} reload={reload} />)}</ul>}
       {r.answered && <span className="answered"><Lantern lit width={13} /><span>{r.answer ? t('answeredWith', { answer: r.answer }) : t('answered')}</span></span>}
       {r.mine ? <>
         <span className="muted small">{t(others === 0 ? 'nobodyPrayed' : others === 1 ? 'onePrayed' : 'somePrayed', { n: others })}</span>
         <button type="button" className="button slim" onClick={() => setOpen('answer')}>{t(r.answered ? 'changeAnswer' : 'markAnswered')}</button>
+        {me.on('prayer_updates') && !r.answered && !r.off_wall && <button type="button" className="button slim" onClick={() => setOpen('news')}>{t('prayerNewsAdd')}</button>}
       </> : !r.answered && (
         <button type="button" className="button slim pray" aria-pressed={on} aria-disabled={pray.busy} onClick={pray.run}><Icon name="heart" />
           {t(!on ? 'iPrayed' : others === 0 ? 'youPrayed' : others === 1 ? 'prayedWithOne' : 'prayedWith', { n: others })}</button>
@@ -106,6 +100,7 @@ function Request({ request: r, reload, onGone }) {
       {!r.mine && r.minds && r.is_anonymous && <button type="button" className="link" onClick={() => setOpen('who')}>{t('whoAsked')}</button>}
       <Problem>{pray.problem}</Problem>
       {open === 'answer' && <Answer request={r} reload={reload} onClose={() => setOpen(null)} />}
+      {open === 'news' && <AddNews request={r} reload={reload} onClose={() => setOpen(null)} />}
       {open === 'remove' && <Remove request={r} reload={reload} onGone={onGone} onClose={() => setOpen(null)} />}
       {open === 'who' && <Who request={r} onClose={() => setOpen(null)} />}
     </article>
@@ -153,8 +148,60 @@ function Ask({ cell, onClose, onAsked, reload }) {
   )
 }
 
+// A few words on how it is going, from whoever asked.
+function Update({ update: u, mine, reload }) {
+  const { t, language } = useApp()
+  const [asking, setAsking] = useState(false)
+  const remove = useAction(async () => {
+    // Gone already is what was wanted.
+    await ask(supabase.from('prayer_updates').delete().eq('id', u.id))
+    await reload()
+  })
+  return (
+    <li><span className="muted small">{dayNear(u.on, language)}</span><span>{u.words}</span>
+      {mine && <button type="button" className="link small" onClick={() => setAsking(true)} aria-label={`${t('takeDown')}: ${u.words}`}>{t('takeDown')}</button>}
+      {asking && (
+        <Dialog title={t('prayerNewsTakeDown')} onClose={() => setAsking(false)}>
+          <p style={{ overflowWrap: 'anywhere' }}>{u.words}</p>
+          <Problem>{remove.problem}</Problem>
+          <button type="button" className="button coral" disabled={remove.busy} onClick={remove.run}>{t('takeDown')}</button>
+        </Dialog>
+      )}
+    </li>
+  )
+}
+
+function AddNews({ request, reload, onClose }) {
+  const { t, me } = useApp()
+  const open = useOpen()
+  // Sending again after a lost connection finds the one already stored.
+  const [id] = useState(() => crypto.randomUUID())
+  const [words, setWords] = useState('')
+  const sent = useRef(null)
+  const send = useAction(async () => {
+    // Changed since: the first version may be stored, and it is never reworded.
+    if (sent.current !== null && sent.current !== words) await ask(supabase.from('prayer_updates').delete().eq('id', id))
+    sent.current = words
+    const { error } = await supabase.from('prayer_updates').insert({ id, request_id: request.id, words: words.trim() })
+    if (error && error.code !== '23505') await orGone(reload)(error)
+    if (open.current) onClose()
+    await reload()
+  }, (error) => (error.hint === 'enough' ? t('prayerNewsEnough') : ''))
+  return (
+    <Dialog title={t('prayerNewsTitle')} onClose={() => { onClose(); if (sent.current !== null) reload() }}>
+      <form className="fields" onSubmit={(e) => { e.preventDefault(); if (words.trim()) send.run() }}>
+        <Field as="textarea" label={t('prayerNewsWords')} rows={3} maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
+        {me.off('prayer_updates') ? <OffNote feature="prayer_updates" /> : null}
+        <p className="muted small">{t(request.for_everyone ? 'prayerNewsSeenAll' : 'prayerNewsSeenCell')} {t('prayerNewsTold')}{request.is_anonymous && ` ${t('prayerNewsNoName')}`}</p>
+        <Problem>{send.problem}</Problem>
+        <button className="button yes" disabled={send.busy || !words.trim()}>{t(send.busy ? 'saving' : 'prayerNewsAdd')}</button>
+      </form>
+    </Dialog>
+  )
+}
+
 function Answer({ request, reload, onClose }) {
-  const { t } = useApp()
+  const { t, me } = useApp()
   const open = useOpen()
   const [words, setWords] = useState(request.answer ?? '')
   const save = useAction(async (answer) => {
@@ -166,6 +213,7 @@ function Answer({ request, reload, onClose }) {
     <Dialog title={t('howAnswered')} onClose={onClose}>
       <form className="fields" onSubmit={(e) => { e.preventDefault(); save.run(words.trim()) }}>
         <Field label={t('goodNews')} hint={t('goodNewsHint')} maxLength={100} value={words} onChange={(e) => setWords(e.target.value)} />
+        {me.on('prayer_updates') && !request.answered && request.others > 0 && <p className="muted small">{t('answerTold')}</p>}
         <Problem>{save.problem}</Problem>
         <button className="button yes" disabled={save.busy}>{t(request.answered ? 'saveAnswer' : 'markAnswered')}</button>
         {request.answered && <button type="button" className="button" disabled={save.busy} onClick={() => save.run(null)}>{t('notAnsweredYet')}</button>}

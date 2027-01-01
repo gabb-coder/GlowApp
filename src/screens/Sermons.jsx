@@ -3,9 +3,10 @@ import { Link, Redirect, useLocation } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang } from '../lib/cells.js'
 import { dayMonthShort, dayTitle, inputDate } from '../lib/dates.js'
+import { hrefOf } from '../lib/links.js'
 import { kept, keptText, LONGEST, throwAway, useNotes } from '../lib/notes.js'
 import { loadSermon, points, useLatestSermon, useSermons } from '../lib/sermons.js'
-import { supabase } from '../lib/supabase.js'
+import { ask, supabase } from '../lib/supabase.js'
 import { goOn } from '../lib/trail.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -14,6 +15,7 @@ import { Both } from './Both.jsx'
 import { Copy } from './Cell.jsx'
 import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
+import { Pick } from './Pick.jsx'
 
 const Notebook = ({ size = 46 }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
@@ -40,6 +42,15 @@ export function SermonTile() {
 export default function Sermons() {
   const { t, language, me } = useApp()
   const { data, error, reload } = useSermons(me)
+  const [which, setWhich] = useState('all')
+  const [typed, setTyped] = useState('')
+  const wanted = typed.trim().toLowerCase()
+  const has = (text) => text?.toLowerCase().includes(wanted)
+  // Your own notes are read only once you search, to look in them too. Words not saved yet are on this phone.
+  const searching = wanted.length > 0
+  const notes = useLoad(() => (searching ? ask(supabase.from('sermon_notes').select('sermon_id, body')) : []), [me.id, searching])
+  const inNotes = (s) => searching && has(s.unsent ? keptText(me.id, s.id) : notes.data?.find((n) => n.sermon_id === s.id)?.body)
+  const found = data?.sermons.filter((s) => (which === 'all' || s.noted || s.unsent) && (!searching || [s.title, s.title_zh, s.speaker, s.passage].some(has) || inNotes(s)))
   return (
     <FormPage title={t('sermon_notes')} back="/" roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
@@ -48,12 +59,17 @@ export default function Sermons() {
           {data.left.map((id) => <Leftover key={id} person={me.id} sermon={id} onGone={reload} />)}
           {!data.sermons.length && <section className="card"><strong>{t('sermonNone')}</strong><span className="muted">{t('sermonNoneHint')}</span></section>}
           {me.writesSermons && <Link href="/sermons/new" className="button"><Icon name="plus" weight={2.3} />{t('sermonNew')}</Link>}
+          {data.sermons.length > 1 && <>
+            <input className="input" type="search" placeholder={t('sermonFind')} aria-label={t('sermonFind')} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <Pick label={t('sermonWhich')} value={which} onPick={setWhich} options={[['all', t('sermonAll')], ['noted', t('sermonWithNotes')]]} />
+            {!found.length && <p className="muted" role="status">{t(searching ? 'sermonNotFound' : 'sermonNoNotes')}</p>}
+          </>}
           <div className="rows many">
-            {data.sermons.map((s) => (
+            {found.map((s) => (
               <Link key={s.id} href={`/sermons/${s.id}`} className="line draft sermon-line"><span className="bulb sun"><Notebook size={34} /></span>
                 <span><strong>{inLang(s, 'title', language)}</strong><span className="muted small">{[dayMonthShort(s.day, language), s.speaker, s.passage].filter(Boolean).join(comma(language))}</span>
                   {!s.published_at && <span className="alert small">{t('sermonDraft')}</span>}
-                  {s.unsent ? <span className="alert small">{t('sermonUnsent')}</span> : s.noted && <span className="noted small">{t('sermonNoted')}</span>}</span><Icon name="next" /></Link>
+                  {s.unsent ? <span className="alert small">{t('sermonUnsent')}</span> : s.noted && <span className="noted small">{t(inNotes(s) ? 'sermonInNotes' : 'sermonNoted')}</span>}</span><Icon name="next" /></Link>
             ))}
           </div>
         </>}
@@ -101,6 +117,8 @@ export function Sermon({ id }) {
             {(s.speaker || s.passage) && <p className="sermon-by">{s.speaker && <strong>{s.speaker}</strong>}{s.passage && <span className="muted">{s.passage}</span>}</p>}
             {outline.length ? <ul className="outline">{outline.map((p, i) => <li key={i}>{p.text}{p.under.length > 0 && <ul>{p.under.map((u, n) => <li key={n}>{u}</li>)}</ul>}</li>)}</ul>
               : <p className="muted">{t('sermonNoOutline')}</p>}
+            {s.recording && hrefOf(s.recording) && <a className="button" href={hrefOf(s.recording)} target="_blank" rel="noopener noreferrer"><Icon name="play" />{t('sermonRecording')}</a>}
+            {s.recording && hrefOf(s.recording) && <span className="muted small recording">{t('sermonRecordingAt', { site: new URL(s.recording).hostname.replace(/^www\./, '') })}</span>}
           </section>
           {s.published_at && <Notes key={s.id} person={me.id} sermon={s.id} refused={() => { reloadMe(); reload() }} />}
           {me.writesSermons && <Link href={`/sermons/${s.id}/edit`} className="button">{t('sermonChange')}</Link>}
@@ -147,15 +165,18 @@ function Form({ first }) {
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const [asking, setAsking] = useState(false)
-  const [form, setForm] = useState(() => ({ day: first.day, ...Object.fromEntries(WRITTEN.map((key) => [key, first[key] ?? ''])) }))
+  const [form, setForm] = useState(() => ({ day: first.day, recording: first.recording ?? '', ...Object.fromEntries(WRITTEN.map((key) => [key, first[key] ?? ''])) }))
   const [start] = useState(form)
   useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const save = useAction(async (publish) => {
-    const row = { day: form.day, ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])) }
+    const typed = form.recording.trim()
+    const recording = typed ? hrefOf(/^[a-z]+:/i.test(typed) ? typed : `https://${typed}`) : null
+    const row = { day: form.day, recording, ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])) }
     // Written only in Chinese still counts.
     for (const key of ['title', 'outline']) row[key] ||= row[`${key}_zh`]
     if (!row.title || !(row.day > '2000')) return save.setProblem(t('sermonNeeds'))
+    if (typed && !(recording?.length <= 500)) return save.setProblem(t('sermonBadLink'))
     // The database puts in the time itself.
     const more = publish ? { published_at: new Date().toISOString() } : {}
     const update = (what) => changed(supabase.from('sermons').update(what).eq('id', id).select('id'))
@@ -177,13 +198,14 @@ function Form({ first }) {
   }, (error) => (error.code === '23503' ? t('sermonHasNotes') : ''))
   const draft = !first.published_at
   return (
-    <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run(draft) }}>
+    <SheetForm noValidate style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run(draft) }}>
       <OffNote feature="sermon_notes" />
       <section className="card">
         <Both label={t('sermonTitle')} name="title" form={form} set={set} maxLength={80} />
         <Field label={t('date')} type="date" value={form.day} onChange={set('day')} />
         <Field label={t('sermonSpeaker')} value={form.speaker} onChange={set('speaker')} maxLength={80} />
         <Field label={t('passage')} value={form.passage} onChange={set('passage')} placeholder="Mark 2:1-12" maxLength={80} />
+        <Field label={t('sermonLink')} hint={t('sermonLinkHint')} type="url" inputMode="url" autoCapitalize="none" spellCheck="false" placeholder="https://" value={form.recording} onChange={set('recording')} maxLength={500} />
       </section>
       <section className="card">
         <Both label={t('sermonOutline')} name="outline" form={form} set={set} as="textarea" rows={8} maxLength={6000} />

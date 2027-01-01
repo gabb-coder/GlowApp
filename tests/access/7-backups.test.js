@@ -55,7 +55,7 @@ describe('downloading', () => {
     expect(tables['public.cells'].length).toBeGreaterThan(1)
     expect(Object.keys(tables).every((name) => name.startsWith('public.'))).toBe(true)
     expect(tables['public.prayer_requests']).toBeUndefined()
-    for (const name of ['public.prayers', 'public.camp_medical', 'public.announcements']) expect(tables[name], name).toBeUndefined()
+    for (const name of ['public.prayers', 'public.prayer_updates', 'public.camp_medical', 'public.announcements']) expect(tables[name], name).toBeUndefined()
     // Joel read the verse on some days. Only Joel may know.
     expect(await sql('select 1 from verse_reads where person_id = $1', [id('joel')])).not.toEqual([])
     for (const name of ['public.verse_reads', 'public.quiz_answers', 'public.sermon_notes', 'public.plan_reads']) expect(tables[name].filter((r) => r.person_id !== id('gabriel')), name).toEqual([])
@@ -121,7 +121,8 @@ describe('the nightly copy', () => {
     const [{ id: request }] = await sql(`select id from prayer_requests where person_id = $1 limit 1`, [id('ivy')]).then((r) => r.length ? r
       : sql(`insert into prayer_requests (person_id, cell_id, body) values ($1, $2, 'For my exams') returning id`, [id('ivy'), world.cells.Cedar]))
     for (const who of ['joel', 'olive']) await sql('insert into prayers (request_id, person_id) values ($1, $2) on conflict do nothing', [request, id(who)])
-    const count = async () => (await sql('select count(*)::int n from prayers where request_id = $1', [request]))[0].n
+    await sql(`insert into prayer_updates (request_id, words) values ($1, 'It went well')`, [request])
+    const count = async () => (await sql('select (select count(*) from prayers where request_id = $1)::int + (select count(*) from prayer_updates where request_id = $1)::int n', [request]))[0].n
     const before = await count()
     expect(before).toBeGreaterThanOrEqual(2)
     await sql('select private.take_backup()')

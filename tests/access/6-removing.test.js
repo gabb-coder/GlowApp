@@ -99,11 +99,13 @@ describe('what goes with them', () => {
     const [meeting] = await putWeeks(sql, Lantern, { [me]: '0', [id('joel')]: '1' }, 300)
     await sql('insert into meeting_replies (meeting_id, person_id, answer) values ($1, $2, $3)', [meeting, me, 'coming'])
     await sql(`insert into verse_reads (person_id, read_on) values ($1, '2000-01-01')`, [me])
+    await sql(`insert into verse_keeps (person_id, verse) values ($1, 'PSA 90:12')`, [me])
     await sql('insert into birthdays (person_id, month, day) values ($1, 5, 9)', [me])
     await sql('insert into worship_away (person_id, day) values ($1, private.today() + 9)', [me])
     await giveParts(sql, me, ['keyboard'])
     await sql('insert into follow_up_notes (person_id, written_by, note) values ($1, $2, $3), ($2, $1, $4)', [me, id('ivy'), 'About them', 'By them'])
     const theirs = await putPrayer(sql, me, Lantern)
+    await sql(`insert into prayer_updates (request_id, words) values ($1, 'Some news')`, [theirs])
     const other = await putPrayer(sql, id('joel'), Lantern)
     await sql('insert into prayers (request_id, person_id) values ($1, $2), ($3, $4)', [theirs, id('joel'), other, me])
     const news = await putNews(sql, me, Lantern)
@@ -125,7 +127,7 @@ describe('what goes with them', () => {
       return [...new Set(found)]
     }
     const before = await holding()
-    for (const table of ['profiles', 'person_details', 'leader_areas', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'birthdays',
+    for (const table of ['profiles', 'person_details', 'leader_areas', 'event_signups', 'camp_medical', 'camp_photos', 'quiz_answers', 'attendance', 'meeting_replies', 'verse_reads', 'verse_keeps', 'birthdays',
       'worship_away', 'worship_parts', 'follow_up_notes', 'prayer_requests', 'prayers', 'announcements', 'sermon_notes', 'plan_reads', 'private.password_links', 'auth.users']) expect(before).toContain(table)
 
     const history = () => sql(`select 1 from auth.audit_log_entries where payload::text like '%' || $1 || '%' or payload::text like '%' || $2 || '%'`, [me, them.email])

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
+import { bibleLink } from '../lib/bible.js'
 import { inLang, ourName } from '../lib/cells.js'
 import { dayAfter, dayMonthShort, shortDay } from '../lib/dates.js'
 import { bookName, canStart, LONGEST, makeDays, markDay, passage, planTitles, READY, usePlaces, usePlans } from '../lib/plan.js'
@@ -84,6 +85,7 @@ export default function Plan() {
           {error && <LoadFailed again={reload} />}
           {!mine.length && <section className="card"><strong>{t('planNone')}</strong><span className="muted">{t('planNoneHint')}</span></section>}
           {mine.map((p) => <OnePlan key={p.id} plan={p} reload={reload} />)}
+          {data.plans.length > 0 && <p className="muted small">{t('planOpenHint')}</p>}
           {data.places.length > 0 && <Link href="/plan/new" className="button"><Icon name="plus" weight={2.3} />{t('planStart')}</Link>}
           {rest.length > 0 && <section className="rows" aria-labelledby="other-plans"><h2 id="other-plans">{t('planOthers')}</h2>
             {rest.map((p) => <OnePlan key={p.id} plan={p} reload={reload} />)}</section>}
@@ -137,6 +139,7 @@ function Today({ plan, day, reload }) {
     <div className="card sun plan-today">
       <span className="small">{t('planToday', { n: day.n, total: plan.days.length })}</span>
       <p className="serif">{passage(day, language)}</p>
+      <a className="link open-bible" href={bibleLink(day, language)} target="_blank" rel="noreferrer" aria-label={`${t('planOpen')}, ${passage(day, language)}`}><Icon name="book" />{t('planOpen')}</a>
       <Others n={day.others} />
       <Problem>{problem}</Problem>
       {plan.mine && <button type="button" className={`button ${on ? 'on-yes' : 'yes'}`} aria-pressed={on} aria-disabled={busy} onClick={run}><Icon name="tick" weight={2.6} />{t('verseRead')}</button>}
@@ -148,7 +151,7 @@ const Days = ({ title, open, children }) => <details className="card plan-days" 
 
 const DayWords = ({ day }) => {
   const { language } = useApp()
-  return <span><strong>{passage(day, language)}</strong><span className="muted small">{shortDay(day.date, language)}</span><Others n={day.others} /></span>
+  return <span><a className="passage" href={bibleLink(day, language)} target="_blank" rel="noreferrer">{passage(day, language)}</a><span className="muted small">{shortDay(day.date, language)}</span><Others n={day.others} /></span>
 }
 const PlainDay = ({ day }) => <li><DayWords day={day} /></li>
 

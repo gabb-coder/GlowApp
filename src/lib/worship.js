@@ -38,6 +38,11 @@ export const withAnswer = (data, id, me, coming) => {
   const change = (s) => (s.id !== id ? s : { ...s, team: s.team.map((p) => (p.id === me.id ? { ...p, coming: coming[p.part + p.place] } : p)) })
   return { ...data, services: data.services.map(change), ...(data.service && { service: change(data.service) }) }
 }
+// How many services someone is on in the six weeks up to a day, so the same few people aren't always asked.
+export const LATELY = 42
+export const servedBefore = (services, day, person) => services.filter((s) => s.sent && s.day < day && s.day >= dayBefore(day, LATELY) && placesOf(s, person).some((p) => p.coming !== false)).length
+export const oftenWords = (n, t) => t(n === 0 ? 'servedNone' : n === 1 ? 'servedOnce' : 'servedTimes', { n })
+
 // Nobody is in it, or they cannot come.
 export const isEmpty = (place) => !place.id || place.coming === false
 export const placeName = (place, me, t) => (place.id === me.id ? t('you') : place.id ? firstName(place.name) : t('neededPart'))

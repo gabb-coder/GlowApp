@@ -99,6 +99,8 @@ export default async function setup({ provide }) {
       [people[name].id, name === 'joel' ? [1, 2, 3, 5] : [1]])
   }
 
+  for (const name of ['gabriel', 'joel', 'pat', 'sam']) await db.query(`insert into verse_keeps (person_id, verse) values ($1, 'PSA 90:12')`, [people[name].id])
+
   // A quiz that is open, with one answer.
   const quiz = await putQuiz(async (text, args) => (await db.query(text, args)).rows)
   await must(dev.from('quiz_answers').insert({ question_id: quiz.questions[0], picked: 1 }))
@@ -124,7 +126,7 @@ export default async function setup({ provide }) {
   await query('insert into follow_up_notes (person_id, written_by, note) values ($1, $2, $3)', [people.ivy.id, people.gabriel.id, 'An old note'])
 
   // Prayer requests long off the wall, and someone who prayed.
-  await putPrayer(query, people.gabriel.id, cells.Lantern, { daysAgo: 200 })
+  await query('insert into prayer_updates (request_id, words) values ($1, $2)', [await putPrayer(query, people.gabriel.id, cells.Lantern, { daysAgo: 200 }), 'Old news'])
   await query('insert into prayers (request_id, person_id) values ($1, $2)', [await putPrayer(query, people.mei.id, cells.Cedar, { daysAgo: 200 }), people.gabriel.id])
 
   // A birthday far enough ahead to show on no screen.

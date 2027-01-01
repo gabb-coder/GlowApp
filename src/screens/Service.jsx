@@ -44,7 +44,8 @@ export default function Service({ id }) {
           <ol className="songs">
             {songs.map((s) => {
               const [first, second] = songNames(s, language)
-              return <li key={s.position}><Key song={s} /><span><strong>{first}</strong>{second && <span lang={second === s.title_zh ? 'zh-Hans' : 'en'}>{second}</span>}</span></li>
+              return <li key={s.position}><Key song={s} /><span><strong>{first}</strong>{second && <span lang={second === s.title_zh ? 'zh-Hans' : 'en'}>{second}</span>}</span>
+                {s.video && <a className="round" href={s.video} target="_blank" rel="noopener noreferrer" aria-label={t('watchSong', { song: first })}><Icon name="play" /></a>}</li>
             })}
           </ol>
         ) : <section className="card"><span className="muted">{t('noSongs')}</span></section>}

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Redirect } from 'wouter'
+import { useFile, useNear } from '../lib/album.js'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
 import { dayAfter, dayMonth, dayNear, inputDate } from '../lib/dates.js'
 import { pieces, runsOn } from '../lib/links.js'
 import { audiences, canPost, useNews } from '../lib/news.js'
+import { asAddress, clearFolder, shrinkPhoto } from '../lib/photos.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -31,7 +33,7 @@ export function NewsCards() {
     <section className="rows" aria-labelledby="news">
       <div className="heading"><h2 id="news" style={{ fontSize: 23 }}>{t('announcements')}</h2><Link href="/news" className="link see-all">{t('newsSeeAll')}</Link></div>
       {now.slice(0, 2).map((n) => (
-        <Link key={n.id} href="/news" className="card news-card"><strong>{inLang(n, 'title', language)}</strong><span className="few">{inLang(n, 'words', language)}</span><span className="muted small">{about(n, t, language)}</span></Link>
+        <Link key={n.id} href="/news" className="card news-card">{n.pinned && <span className="pinned">{t('newsPinned')}</span>}<strong>{inLang(n, 'title', language)}</strong><span className="few">{inLang(n, 'words', language)}</span><span className="muted small">{about(n, t, language)}</span></Link>
       ))}
     </section>
   )
@@ -61,11 +63,28 @@ export default function News() {
   )
 }
 
+// Downloaded as whoever is signed in, once it is near, and then it stays, so the page doesn't jump.
+function Picture({ name, title }) {
+  const { t } = useApp()
+  const box = useRef(null)
+  const near = useNear(box)
+  const [wanted, setWanted] = useState(false)
+  if (near && !wanted) setWanted(true)
+  const { src, failed, retry } = useFile('news-pictures', name, wanted)
+  return (
+    <div ref={box} className="news-picture">
+      {src ? <img src={src} alt={t('newsPictureOf', { title })} onError={failed} /> : src === null ? <button type="button" className="button white" onClick={retry}>{t('newsPictureAgain')}</button> : <Loading />}
+    </div>
+  )
+}
+
 function Post({ news: n, reload }) {
   const { t, language } = useApp()
   const [asking, setAsking] = useState(false)
   const title = inLang(n, 'title', language)
   const remove = useAction(async () => {
+    // The picture first: once the announcement is gone, a leader could no longer clear away one another leader added.
+    if (n.picture) await clearFolder('news-pictures', n.id)
     // Gone already is what was wanted, whoever took it down.
     await ask(supabase.from('announcements').delete().eq('id', n.id))
     setAsking(false)
@@ -73,7 +92,9 @@ function Post({ news: n, reload }) {
   })
   return (
     <article className="card news" aria-label={title}>
+      {n.pinned && !n.is_over && <span className="pinned">{t('newsPinned')}</span>}
       <h2>{title}</h2>
+      {n.picture && <Picture name={n.picture} title={title} />}
       <p className="written"><WithLinks text={inLang(n, 'words', language)} /></p>
       <span className="muted small">{about(n, t, language)}{n.minds && <><br />{t(n.is_over ? 'newsShowed' : 'newsShows', { date: dayMonth(n.shown_until, language) })}</>}</span>
       {n.minds && <div className="two">
@@ -122,16 +143,23 @@ function Form({ first, places }) {
   // Made here, so posting again after a lost connection finds the one already stored.
   const [id] = useState(() => first?.id ?? crypto.randomUUID())
   const [today] = useState(() => inputDate(Date.now()))
-  const [form, setForm] = useState(() => ({ ...Object.fromEntries(WRITTEN.map((key) => [key, first?.[key] ?? ''])), cell: places[0].id, until: first?.shown_until ?? dayAfter(today, 14) }))
+  const [form, setForm] = useState(() => ({ ...Object.fromEntries(WRITTEN.map((key) => [key, first?.[key] ?? ''])), cell: places[0].id, picture: first?.picture ?? null, pinned: first?.pinned ?? false, until: first?.shown_until ?? dayAfter(today, 14) }))
   const [start] = useState(form)
   useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  // The one chosen here, made smaller. It goes up when the announcement is saved.
+  const [chosen, setChosen] = useState(null)
   const save = useAction(async () => {
-    const row = { ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])), shown_until: form.until || null }
+    const row = { ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])), shown_until: form.until || null, picture: form.picture, pinned: form.pinned }
     // Written only in Chinese still counts.
     for (const key of ['title', 'words']) row[key] ||= row[`${key}_zh`]
     if (!row.title || !row.words) return save.setProblem(t('newsNeedWords'))
     if (row.shown_until !== first?.shown_until && !(row.shown_until >= today && row.shown_until <= dayAfter(today, LONGEST))) return save.setProblem(t('newsBadDay'))
+    if (chosen && form.picture === chosen.name) {
+      const { error } = await supabase.storage.from('news-pictures').upload(chosen.name, chosen.file, { contentType: 'image/jpeg' })
+      // Already there, from a try whose answer was lost.
+      if (error && String(error.statusCode) !== '409') throw error
+    }
     if (!first) {
       const { error } = await supabase.from('announcements').insert({ id, cell_id: form.cell || null, ...row })
       const alreadyStored = error?.code === '23505'
@@ -146,6 +174,8 @@ function Form({ first, places }) {
       const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key]))
       if (Object.keys(more).length) await changed(supabase.from('announcements').update(more).eq('id', id).select('id'))
     }
+    // One it had before, or one from an earlier try. If this fails, nobody can open it, and the next change clears it.
+    if (chosen || first?.picture) await clearFolder('news-pictures', id, form.picture)
     done('/news', { words: first ? 'saved' : 'newsPosted', anywhere: true })
   }, (error) => (error.hint === 'last_day' ? t('newsBadDay') : ''))
   const whom = places.find((p) => p.id === form.cell)
@@ -164,11 +194,37 @@ function Form({ first, places }) {
         <div aria-live="polite"><p className="muted small">{t('newsWordsHint')}</p>{cut && <p className="note news-cut">{t('newsLinkCut', { link: cut })}</p>}</div>
       </section>
       <section className="card">
+        <ChoosePicture name={form.picture} chosen={chosen} onChoose={(picture) => { setChosen(picture); setForm((now) => ({ ...now, picture: picture.name })) }} onRemove={() => setForm({ ...form, picture: null })} id={id} />
+      </section>
+      <section className="card">
         <Field label={t('newsLast')} hint={t('newsLastHint')} type="date" value={form.until} min={today} max={dayAfter(today, LONGEST)} onChange={set('until')} />
+        <label className="tick"><input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} /><span><strong>{t('newsPin')}</strong><br /><span className="muted">{t('newsPinHint')}</span></span></label>
       </section>
       <p className="muted small">{t('newsTell')}</p>
       <Problem>{save.problem}</Problem>
       <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : first ? 'save' : 'newsGo')}</button>
     </SheetForm>
   )
+}
+
+function ChoosePicture({ id, name, chosen, onChoose, onRemove }) {
+  const { t } = useApp()
+  const input = useRef(null)
+  const button = useRef(null)
+  const choose = useAction(async (file) => {
+    let small
+    try { small = await shrinkPhoto(file) } catch { return choose.setProblem(t('badPhoto')) }
+    onChoose({ name: `${id}/${crypto.randomUUID()}.jpg`, file: small, src: await asAddress(small) })
+  })
+  return <>
+    <span className="label">{t('newsPicture')}</span>
+    {name && (name === chosen?.name ? <div className="news-picture"><img src={chosen.src} alt={t('newsPictureNew')} /></div> : <Picture name={name} title={t('newsPicture')} />)}
+    <div className={name ? 'two' : 'fields'}>
+      <button ref={button} type="button" className="button slim" disabled={choose.busy} onClick={() => input.current.click()}>{t(name ? 'newsPictureChange' : 'newsPictureAdd')}</button>
+      {name && <button type="button" className="button slim" onClick={() => { onRemove(); button.current.focus() }}>{t('takeOut')}</button>}
+    </div>
+    <input ref={input} type="file" hidden accept="image/*" aria-label={t('newsPictureAdd')} onChange={(e) => { const [file] = e.target.files; e.target.value = ''; if (file) choose.run(file) }} />
+    <p className="muted small">{t('newsPictureHint')}</p>
+    <Problem>{choose.problem}</Problem>
+  </>
 }

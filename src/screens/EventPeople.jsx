@@ -52,6 +52,7 @@ export default function EventPeople({ id }) {
                 <button key={p.id} type="button" className="line person-line" onClick={() => setOpen(p.id)}><Face person={p} size={42} />
                   <span><strong>{p.name}</strong><span className="muted small">{[inLine.includes(p.id) && t('inLine', { nth: nth(inLine.indexOf(p.id) + 1, language) }), p.cell_name && t('cellName', { name: ourName({ name: p.cell_name, name_zh: p.cell_name_zh }, language) }), !p.active && t('paused'), p.medical && t('medicalIs', { state: t(`medical_${p.medical}`) })].filter(Boolean).join(language === 'en' ? ', ' : '，')}</span></span><Icon name="next" /></button>
               ))}
+              {key === 'unpaid' && <Remind event={event} people={list} me={me} reload={reload} />}
             </section>
           ))}
           {food.length > 0 && <>
@@ -62,6 +63,31 @@ export default function EventPeople({ id }) {
         </>}
       </main>
     </FormPage>
+  )
+}
+
+// One tap tells everyone who still has to pay and has sent nothing. A message to send yourself reaches the rest.
+function Remind({ event, people, me, reload }) {
+  const { t, language } = useApp()
+  const last = useLoad(() => ask(supabase.rpc('last_pay_reminder', { p_event: event.id })), [event.id])
+  const [told, setTold] = useState(null)
+  const send = useAction(async () => {
+    try { setTold(await ask(supabase.rpc('remind_to_pay', { p_event: event.id }))) } finally { await Promise.all([last.reload(), reload()]) }
+  }, (error) => ({ today: t('payRemindedToday'), nobody: t('payNobody') }[error.hint] ?? ''))
+  if (begun(event) || event.cancelled_at || !event.opened_at || !people.some((p) => p.active && p.id !== me.id)) return null
+  const today = last.data && inputDate(last.data) === inputDate(Date.now())
+  const message = t('payMessage', { event: eventName(event, language), fee: money(event.fee_sen), link: `${location.origin}/events/${event.id}` })
+  const words = told && [told.told > 0 && t(told.told === 1 ? 'payToldOne' : 'payTold', { n: told.told }), told.others > 0 && t(told.others === 1 ? 'payOthersOne' : 'payOthers', { n: told.others })].filter(Boolean).join(' ')
+  return (
+    <div className="card remind">
+      <span><strong>{t('payRemind')}</strong><br /><span className="muted small">{t('payRemindHint')}</span></span>
+      <p role="status" className={words || today ? 'small' : 'hidden'}>{words || (today && t('payRemindedToday'))}</p>
+      <Problem>{send.problem}</Problem>
+      <div className="two">
+        <button type="button" className="button slim main" disabled={send.busy || last.data === undefined || Boolean(today)} onClick={send.run}><Icon name="bell" />{t('paySend')}</button>
+        <a className="button slim green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('whatsapp')}</a>
+      </div>
+    </div>
   )
 }
 

@@ -1668,12 +1668,12 @@ describe('Worship', () => {
 
     await page.getByRole('heading', { name: longDay(wanted) }).waitFor()
     const [{ id: made }] = await sql('select id from worship_services where day = $1', [wanted])
-    await page.getByLabel('Leader', { exact: true }).selectOption('rachel')
+    await page.getByLabel('Leader', { exact: true }).selectOption(id('rachel'))
     await see(page, 'Free that day')
     await see(page, 'joel is free that day')
-    await page.getByLabel('Keyboard', { exact: true }).selectOption('hannah, away')
+    await page.getByLabel('Keyboard', { exact: true }).selectOption(id('hannah'))
     await see(page, 'Away that day')
-    await page.getByLabel('Keyboard', { exact: true }).selectOption('joel')
+    await page.getByLabel('Keyboard', { exact: true }).selectOption(id('joel'))
     await page.getByLabel('Slides', { exact: true }).selectOption('Not this time')
     await press(page, 'Save without sending')
     await see(page, 'Not sent yet. Only worship leaders can see this.')
@@ -1735,7 +1735,7 @@ describe('Worship', () => {
     await page.goto(`${app}/worship/${service.id}/roster`)
     // Joel also does sound, but has said he cannot come.
     await see(page, 'Nobody who does this is free')
-    await page.getByLabel('Sound', { exact: true }).selectOption('joel')
+    await page.getByLabel('Sound', { exact: true }).selectOption(id('joel'))
     expect(await page.locator('.part', { hasText: 'Sound' }).getByText("Can't make it").count()).toBe(1)
   })
 
@@ -1749,7 +1749,7 @@ describe('Worship', () => {
     const page = await phone('esther', `/worship/${service.id}/roster`)
     await see(page, 'daniel is free that day')
     await sql(`update worship_roster set person_id = $1, coming = true where service_id = $2 and part = 'keyboard'`, [id('hannah'), service.id])
-    await page.getByLabel('Drums', { exact: true }).selectOption('daniel')
+    await page.getByLabel('Drums', { exact: true }).selectOption(id('daniel'))
     await press(page, 'Save changes')
     const link = await page.getByRole('link', { name: 'Tell them on WhatsApp' }).getAttribute('href')
     expect(new URL(link).searchParams.get('text')).toContain('Keyboard: hannah')

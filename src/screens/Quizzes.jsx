@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ends, finished, QUESTIONS, quizName, useQuizzes } from '../lib/quiz.js'
@@ -20,6 +21,7 @@ export default function Quizzes() {
             {me.writesQuizzes && <ForWriters quizzes={data} />}
           </div>
           <div className="half">
+            <Scores quizzes={data.filter(finished).slice(0, MOST).reverse()} />
             {closed.length > 0 && (
               <section className="rows" aria-labelledby="earlier">
                 <h2 id="earlier">{t('earlierQuizzes')}</h2>
@@ -31,6 +33,35 @@ export default function Quizzes() {
       </main>
       <Nav />
     </Screen>
+  )
+}
+
+const MOST = 10
+
+// How your scores went from quiz to quiz, the latest on the right. The lists beside it have every score in words.
+function Scores({ quizzes }) {
+  const { t, language } = useApp()
+  const [at, setAt] = useState(null)
+  if (quizzes.length < 2) return null
+  const shown = quizzes[at] ?? quizzes.at(-1)
+  const point = (e) => {
+    const under = document.elementFromPoint(e.clientX, e.clientY)
+    const i = [...e.currentTarget.children].findIndex((column) => column.contains(under))
+    if (i >= 0) setAt(i)
+  }
+  return (
+    <section className="card" aria-labelledby="scores">
+      <div><h2 id="scores">{t('yourScores')}</h2><p className="muted small">{t('yourScoresHint', { n: quizzes.length })}</p></div>
+      <figure className="trend one">
+        <div role="img" aria-label={t('scoresChart', { scores: quizzes.map((q) => q.score).join(language === 'en' ? ', ' : '、') })}>
+          <div className="scale" style={{ height: 110 }}>{[QUESTIONS, QUESTIONS / 2, 0].map((n) => <span key={n}><b>{n}</b></span>)}</div>
+          <div className={`columns ${at === null ? '' : 'picked'}`} style={{ height: 110 }} onPointerDown={point} onPointerMove={point}>
+            {quizzes.map((q) => <span key={q.id} className={q === shown ? 'now' : undefined}><i style={{ height: `${q.score / QUESTIONS * 100}%` }} /></span>)}
+          </div>
+        </div>
+        <figcaption><strong>{quizName(shown, language)}</strong><span className="muted small">{t('yourScore', { n: shown.score })}</span></figcaption>
+      </figure>
+    </section>
   )
 }
 

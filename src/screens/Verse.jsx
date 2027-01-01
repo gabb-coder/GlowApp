@@ -1,11 +1,13 @@
+import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayBefore, dayTitle, weekdayOf } from '../lib/dates.js'
 import { useAnswer } from '../lib/useAnswer.js'
-import { markRead, useVerse } from '../lib/verse.js'
-import { Back, Lantern, Loading, Problem, Screen } from '../ui.jsx'
+import { keepVerse, markRead, useKept, useVerse } from '../lib/verse.js'
+import { Back, Icon, Lantern, Loading, Problem, Screen } from '../ui.jsx'
 
 export default function Verse() {
-  const { t, language, reloadMe } = useApp()
+  const { t, language, me, reloadMe } = useApp()
+  const kept = useKept(me)
   const { day, verse, noList, days, error, reload, showRead } = useVerse()
   const save = useAnswer({ now: days?.read, show: showRead, save: (read) => markRead(day, read), reload,
     explain: (problem) => {
@@ -29,6 +31,7 @@ export default function Verse() {
           <span className="ref">{verse[language].ref}{verse[language].from}</span>
           <p className="second" lang={other}>{verse[other].text}</p>
           <span className="ref small" lang={other}>{verse[other].ref}{verse[other].from}</span>
+          <div className="verse-tools"><KeepVerse verse={verse} kept={kept} /><ShareVerse verse={verse} /><Link href="/verse/earlier" className="button slim"><Icon name="clock" />{t('verseEarlier')}</Link></div>
         </>}
         {!verse && !noList && <Loading />}
         {noList && <div className="verse-failed"><Problem>{t('failed')}</Problem><button type="button" className="button" onClick={() => location.reload()}>{t('tryAgain')}</button></div>}
@@ -41,6 +44,31 @@ export default function Verse() {
       </main>
     </Screen>
   )
+}
+
+// Saves it for later, where only you see it.
+export function KeepVerse({ verse, kept }) {
+  const { t, reloadMe } = useApp()
+  const on = Boolean(kept.data?.includes(verse.id))
+  const save = useAnswer({ now: on, show: (next) => kept.show((all) => [...(next ? [verse.id] : []), ...all.filter((id) => id !== verse.id)]),
+    save: (next) => keepVerse(verse.id, next), reload: kept.reload,
+    explain: (problem) => {
+      if (problem.code === '42501') reloadMe()
+      return problem.hint === 'enough' ? t('verseEnough') : ''
+    } })
+  return <span className="keep">
+    <button type="button" className="button slim" aria-pressed={on} disabled={!kept.data} onClick={() => save.answer({ tapped: 'keep', answer: !on })}><Icon name="heart" />{t(on ? 'verseKept' : 'verseKeep')}</button>
+    <Problem>{save.problem}</Problem>
+  </span>
+}
+
+// Both languages in one message, each saying which Bible it is from. WhatsApp asks who it is for.
+export function ShareVerse({ verse }) {
+  const { t, language } = useApp()
+  const [first, second] = language === 'en' ? [verse.en, verse['zh-Hans']] : [verse['zh-Hans'], verse.en]
+  const said = (v) => `${v.text}\n${v.ref}${v.from}`
+  const message = [said(first), said(second), `Glow Gen: ${location.origin}`].join('\n\n')
+  return <a className="button slim" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`} aria-label={t('verseShareLong')}><Icon name="share" />{t('verseShare')}</a>
 }
 
 function Lit({ day, days }) {

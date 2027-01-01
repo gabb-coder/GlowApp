@@ -15,7 +15,7 @@ import { Backups } from './Backups.jsx'
 import scene from '../art/scene-console.svg'
 
 const LEVELS = ['member', 'leader', 'developer']
-const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'events_and_camp', 'prayer_wall', 'todays_verse',
+const FEATURES = ['quiz', 'worship_schedule', 'cell_groups', 'attendance_and_follow_up', 'visitor_invites', 'events_and_camp', 'prayer_wall', 'prayer_updates', 'todays_verse',
   'announcements', 'sermon_notes', 'reading_plan', 'birthdays', 'attendance_trends', 'add_to_calendar', 'camp_medical', 'camp_album', 'notifications']
 const PAGE = 20
 
@@ -280,6 +280,8 @@ function Features({ flip, again }) {
             </button>
           ))}
         </div>
+        <p className="muted small said">{t('prayer_updates_what')}</p>
+        <p className="muted small said">{t('visitor_invites_what')}</p>
         {!isOn('cell_groups') && <p className="muted small">{t('cellsOffHint')}</p>}
       </section>
     )}

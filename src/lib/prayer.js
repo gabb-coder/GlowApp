@@ -9,7 +9,7 @@ export const usePrayers = (me) => useLoad(async () => {
   const requests = await ask(supabase.rpc('prayer_wall'))
   const names = [...new Set(requests.filter((r) => r.name && r.cell_id).map((r) => r.name))]
   const short = shortNames(names.map((name) => ({ name })))
-  return requests.map((r) => ({ ...r, answered: r.answer !== null, short: r.name && (r.cell_id ? short[names.indexOf(r.name)] : r.name) }))
+  return requests.map((r) => ({ ...r, updates: r.updates ?? [], answered: r.answer !== null, short: r.name && (r.cell_id ? short[names.indexOf(r.name)] : r.name) }))
 }, [me.id, me.cell_id], 'prayer')
 
 // From other people in the last 7 days, and still waiting for an answer.

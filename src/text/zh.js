@@ -9,7 +9,7 @@ export default {
   home: '主页', cell: '小组', worshipTab: '敬拜', cellName: '{name}小组', language: '语言',
   joinTitle1: '加入', joinTitle2: 'Glow Gen', joinHint: '邀请码请向组长索取。',
   inviteCode: '邀请码', yearOfBirth: '出生年份', name: '姓名', email: '电子邮箱',
-  consent: 'Glow Gen 可以保存我的姓名、联系方式、所属小组、我加的照片、出席记录、我几周没来时组长写的简短备注、问答的答案、我读每日经文的日子、我何时服事或不在、我的活动报名、饮食需要和付款收据、我为营会填写的健康资料、我加的生日、我自己的笔记和读经记录，以及我在代祷墙上写的和点的。', privacyNotice: '隐私说明',
+  consent: 'Glow Gen 可以保存我的姓名、联系方式、所属小组、我加的照片、出席记录、我几周没来时组长写的简短备注、问答的答案、我读每日经文的日子、我收藏的经文、我何时服事或不在、我的活动报名、饮食需要和付款收据、我为营会填写的健康资料、我加的生日、我自己的笔记和读经记录，以及我在代祷墙上写的和点的。', privacyNotice: '隐私说明',
   createAccount: '创建账号',
   alreadyJoined: '已经加入？登录', newHere: '第一次来？用邀请码加入',
   signInTitle: '欢迎回来', signInHint: '忘记密码？请向组长求助。',
@@ -346,11 +346,11 @@ export default {
   log_quiz_made: '开始编写{quiz}的问答', log_quiz_opened: '开放了{quiz}的问答', log_quiz_changed: '更改了{quiz}的问答', log_quiz_deleted: '删除了{quiz}的问答',
   noParticularCell: '无小组', linkFrom: '{name} 的链接', bySetup: '初始设置',
   privacyTitle: '隐私说明',
-  privacyKeepTitle: '我们保存什么', privacyKeep: '你的姓名、电子邮箱、出生年份、所属小组、你加的照片、你是否会来小组聚会、是否来了、你几周没来时组长写的简短备注、你问答的答案、你标记读过每日经文的日子、你在敬拜中会做什么、何时服事，以及你标记不在的日子。营会和活动方面：你的报名、不能吃什么、付款收据，以及是否已付款和付了多少。代祷墙方面：你请人代祷的内容、是否蒙应允，以及你为哪些代祷祷告了。如果你没有账号而来小组作客，会保存你的名字。',
-  privacySeeTitle: '谁可以看到', privacySee: '同小组的人会看到你的姓名、头像和你是否会来。在你加照片之前，头像是一张画像。加了以后，应用显示你姓名和头像的地方都会显示你的照片。你随时可以在设置里换回画像，开发者也可以移除不合适的照片。组长还会看到“这周来不了”。你去过的小组的组长和开发者会看到你哪几次来了，即使你后来换了小组。访客的名字也一样。如果你最近 6 周缺席 3 次或以上，青年牧者也会看到，他们都可能写下简短的备注，方便关心你。应用不会向你显示这些备注，但你可以要求查看。在应用里，读经的日子和你选的问答答案只有你自己看得到，问答分数只有你和组长看得到。小组里有三个人答完后，其他人会看到小组的平均分。如果你在敬拜服事表上，Glow Gen 的每个人都会看到你的姓名、头像、岗位，以及你是否已答应。你不在的日子只有敬拜负责人和开发者看得到。你来不了的时候，敬拜负责人和你请求调换的人会知道。来不了的人会看到谁可以代替并且有空。敬拜负责人也会看到 Glow Gen 每个人的姓名和头像，好邀请大家服事。你报名营会或活动时，营会负责人会看到你的姓名、头像和小组、你不能吃什么，以及你的收据和付款情况。其他人不会看到你报了名。在代祷墙上，你可以选择让小组还是 Glow Gen 的每个人看到你的代祷。除非你选择不显示，否则会显示你的名字和头像。即使不显示名字，你小组里的人仍然会看到这是小组里的人写的。如果担心你，你写代祷时所在小组的组长和开发者仍然可以查看是谁写的。他们也可以把代祷拿下来。代祷会在你写下 30 天后，或在你标记为蒙应允 30 天后离开代祷墙，但我们会一直保存，直到你删除。在应用里，没有人看得到是你祷告了，只看得到有多少人祷告。其他内容，管理应用的开发者都可以看到。',
+  privacyKeepTitle: '我们保存什么', privacyKeep: '你的姓名、电子邮箱、出生年份、所属小组、你加的照片、你是否会来小组聚会、是否来了、你几周没来时组长写的简短备注、你问答的答案、你标记读过每日经文的日子、你在敬拜中会做什么、何时服事，以及你标记不在的日子。营会和活动方面：你的报名、不能吃什么、付款收据，以及是否已付款和付了多少。代祷墙方面：你请人代祷的内容、是否蒙应允，以及你为哪些代祷祷告了。如果你没有账号而来小组作客，会保存你的名字。你也可以收藏经文、为代祷写近况，我们也会保存这些内容。',
+  privacySeeTitle: '谁可以看到', privacySee: '同小组的人会看到你的姓名、头像和你是否会来。在你加照片之前，头像是一张画像。加了以后，应用显示你姓名和头像的地方都会显示你的照片。你随时可以在设置里换回画像，开发者也可以移除不合适的照片。组长还会看到“这周来不了”。你去过的小组的组长和开发者会看到你哪几次来了，即使你后来换了小组。访客的名字也一样。访客在 12 周内来过 2 次或以上，负责记录出席的人还可能在一份名单里看到他们的名字，方便邀请他们加入。如果你最近 6 周缺席 3 次或以上，青年牧者也会看到，他们都可能写下简短的备注，方便关心你。应用不会向你显示这些备注，但你可以要求查看。在应用里，你读每日经文的日子、收藏的经文和选的问答答案只有你自己看得到，问答分数只有你和组长看得到。小组里有三个人答完后，其他人会看到小组的平均分。如果你在敬拜服事表上，Glow Gen 的每个人都会看到你的姓名、头像、岗位，以及你是否已答应。你不在的日子只有敬拜负责人和开发者看得到。你来不了的时候，敬拜负责人和你请求调换的人会知道。来不了的人会看到谁可以代替并且有空。敬拜负责人也会看到 Glow Gen 每个人的姓名和头像，好邀请大家服事。你报名营会或活动时，营会负责人会看到你的姓名、头像和小组、你不能吃什么，以及你的收据和付款情况。其他人不会看到你报了名。在代祷墙上，你可以选择让小组还是 Glow Gen 的每个人看到你的代祷。除非你选择不显示，否则会显示你的名字和头像。即使不显示名字，你小组里的人仍然会看到这是小组里的人写的。如果担心你，你写代祷时所在小组的组长和开发者仍然可以查看是谁写的。他们也可以把代祷拿下来。代祷会在你写下 30 天后，或在你标记为蒙应允 30 天后离开代祷墙，但我们会一直保存，直到你删除。在应用里，没有人看得到是你祷告了，只看得到有多少人祷告。如果你为代祷写近况，看得到这个代祷的人都可以读。为它祷告过的人可能会收到通知，知道有新消息或已蒙应允，但通知里没有你的名字。其他内容，管理应用的开发者都可以看到。',
   privacyCampTitle: '健康资料和营会照片', privacyCamp: '参加营会时，我们会请你填写病况和过敏、药物，以及紧急联系人的姓名、和你的关系和电话。如果你未满 18 岁，请和家长或监护人一起填写。只有你、营会负责人和开发者看得到。每次负责人或开发者打开，应用都会记录是谁、什么时候打开的，但不会记录内容。营会期间，负责人可以打印一份名单，列出紧急时联系谁、病况，以及是否需要服药，但不会列出是什么药。营会结束前，你可以更改或清除自己的资料。营会结束满 7 天后，负责人和开发者就不能再打开，之后资料会被删除。如果你从名单中移除、营会取消，或活动不再是营会，资料也会删除。营会负责人可以把照片放进活动的相册。只有当时有名额的人、营会负责人和开发者看得到。把有你的照片放进相册之前，我们会先问。你可以在活动的页面更改答复，也可以请营会负责人取消你的同意。看得到相册的人都可以马上撤下一张照片。其他照片会一直留在相册里，直到营会负责人删除。照片只能登录后在应用里打开，但我们无法阻止别人截图。如果活动有名额限制，只有你、营会负责人和开发者看得到你在候补，以及你排第几位。',
-  privacyExtraTitle: '生日、笔记、读经和公告', privacyExtra: '如果你添加生日，我们只保存月份和日期，不保存年份。你小组的人、小组的组长和开发者看得到。你随时可以在设置里移除。你写的讲道笔记只有你看得到。还没保存时，笔记会留在你的手机上。在读经计划里，只有你看得到自己读了哪几天。应用会显示另有多少人读了那一天，而且至少有三个人才会显示。你发布公告时，看得到公告的人也会看到你的名字。你小组的组长、青年牧者和开发者看得到每周有多少人来，但看不到姓名。',
-  privacyPhoneTitle: '通知和日历', privacyPhone: '如果你开启通知，我们会保存你手机的通知地址，这个地址由 Apple、Google、Mozilla 或 Microsoft 提供。通知由他们送达，但内容已加密，只有你的手机能读。通知可能会显示在锁屏上，所以不会提到付款。关闭通知或退出登录后，这个地址就会删除。如果你把活动加入 Google 日历，Google 会收到活动的名称、时间和地点。',
+  privacyExtraTitle: '生日、笔记、读经和公告', privacyExtra: '如果你添加生日，我们只保存月份和日期，不保存年份。你小组的人、小组的组长和开发者看得到。你随时可以在设置里移除。你写的讲道笔记只有你看得到。还没保存时，笔记会留在你的手机上。在读经计划里，只有你看得到自己读了哪几天。应用会显示另有多少人读了那一天，而且至少有三个人才会显示。你发布公告时，看得到公告的人也会看到你的名字和你加的图片。你小组的组长、青年牧者和开发者看得到每周有多少人来，但看不到姓名。',
+  privacyPhoneTitle: '通知和日历', privacyPhone: '如果你开启通知，我们会保存你手机的通知地址，这个地址由 Apple、Google、Mozilla 或 Microsoft 提供。通知由他们送达，但内容已加密，只有你的手机能读。通知可能会显示在锁屏上，所以不会提到付款。关闭通知或退出登录后，这个地址就会删除。如果你把活动加入 Google 日历，Google 会收到活动的名称、时间和地点。YouTube、WhatsApp、圣经经文和录音录像的链接会打开别的应用或网站，那里有自己的规定。',
   privacyCopiesTitle: '备份', privacyCopies: '应用每晚自动备份，每份保留 7 天，所以你删除的内容最多还会在备份里留 7 天。在应用里没有人能打开这些备份。应用的拥有者也可以下载一份用密码锁上的备份，以防资料全部丢失。下载的那份不包括代祷内容和只有你看得到的内容。两种备份都不包括你的健康资料和照片。',
   privacyAskTitle: '你的选择', privacyAsk: '你或家长可以请组长让你们查看、更正或删除我们保存的资料。开发者也可以把你移出 Glow Gen，这会删除你的账号和我们保存的关于你的资料，不过备份会多保留几天。活动相册里的照片不会因此删除，如果里面有你，请营会负责人删除。只有应用的更改记录会保留你的姓名，而且只有开发者看得到。',
 
@@ -476,4 +476,36 @@ export default {
   backupShort: '至少要 12 个字符。', backupDiffer: '两次输入的密码不一样。', backupMake: '制作文件', backupMaking: '正在制作…',
   backupReady: '文件已做好并锁上。', backupSave: '保存文件', backupSaved: '完成了。请确认文件已保存到你要的地方。',
   log_backup_downloaded: '{person} 下载了一份备份',
+  // Earlier and saved verses
+  verseEarlier: '之前的经文', verseKeep: '收藏', verseKept: '已收藏', verseShare: '分享', verseShareLong: '用 WhatsApp 分享这节经文', verseEnough: '你已经收藏了 400 节，不能再多了。请先取消一节。', verseWhich: '看哪些经文',
+  verseLastDays: '最近 {n} 天', verseSaved: '收藏的', verseNoneSaved: '还没有收藏的经文', verseNoneSavedHint: '点经文下面的“收藏”，它就会留在这里。只有你看得到。',
+  // Past cell meetings
+  pastMeetings: '以前的聚会', pastMeetingsHint: '重看经文和讨论问题', pastNone: '这里还没有内容', pastNoneHint: '聚会结束后，经文和讨论问题会留在这里。',
+  // Visitors who keep coming
+  regularVisitors: '常来的访客', regularVisitorsHint: '邀请他们加入小组', visitorsWhat: '他们在最近 12 周来过 2 次或以上。只有负责记录这个小组出席的人看得到这份名单。', visitorsNone: '还没有',
+  visitorsNoneHint: '访客在 12 周内来过 2 次，就会显示在这里。每次记录出席时，请用同样的写法写名字。', cameTimes: '来过 {n} 次，最近一次是 {date}', visitorJoined: '小组里现在有同名的人', visitorInvite: '{name}，你好！很高兴你来{cell}。想不想在 Glow Gen 加入我们？',
+  // Reminders to pay
+  payRemind: '提醒还没付款的人', payRemindHint: '通知只会说报名还差一点，不会提到钱。', paySend: '提醒', payRemindedToday: '今天提醒过了，明天可以再提醒。', payNobody: '大家都付款了，或已经发了收据。', payTold: '会通知 {n} 个人。', payToldOne: '会通知 1 个人。',
+  payOthers: '有 {n} 个人收不到通知，请用 WhatsApp 告诉他们。', payOthersOne: '有 1 个人收不到通知，请用 WhatsApp 告诉对方。', payMessage: '你好！提醒一下{event}：请付 {fee}，并在这里发收据：{link}', log_event_pay_reminder: '提醒了还没付{event}费用的人',
+  // News on a prayer request
+  prayer_updates: '代祷的新消息', prayer_updates_what: '代祷的新消息：写代祷的人可以写几句近况。看得到这个代祷的人都可以读，为它祷告过的人会收到通知，知道有新消息或已蒙应允。', prayerNews: '新消息', prayerNewsAdd: '写近况', prayerNewsTitle: '近况怎么样？',
+  prayerNewsWords: '写几句', prayerNewsSeenCell: '看得到这个代祷的组员都可以读。', prayerNewsSeenAll: 'Glow Gen 的每个人都可以读。', prayerNewsTold: '为你祷告过的人会收到有新消息的通知，里面没有你的名字，也没有你写的内容。', prayerNewsNoName: '你的名字仍然不会显示。',
+  prayerNewsEnough: '一天最多写 5 次近况，每个代祷最多 10 次。', prayerNewsTakeDown: '要撤下这条近况吗？', answerTold: '为你祷告过的人会收到蒙应允的通知，里面没有你的名字，也没有你写的内容。',
+  // Quiz scores over time
+  yourScores: '你的成绩', yourScoresHint: '你最近完成的 {n} 次问答，每次满分 10 分。', scoresChart: '你的成绩，从最早到最近：{scores}',
+  // Finding a sermon, and its recording
+  sermonFind: '搜索讲道和你的笔记', sermonWhich: '看哪些讲道', sermonAll: '全部', sermonWithNotes: '我写了笔记的', sermonNotFound: '找不到符合的内容。', sermonNoNotes: '你还没写过笔记。打开一篇讲道就可以开始。', sermonInNotes: '在你的笔记里找到',
+  sermonRecording: '观看或收听', sermonRecordingAt: '会打开 {site}', sermonLink: '录音或录像链接', sermonLinkHint: '如果有的话，例如 YouTube 上的。', sermonBadLink: '请使用以 https:// 开头的网址',
+  // Opening a passage in the Bible
+  planOpen: '在圣经应用里打开', planOpenHint: '点经文，就可以在 YouVersion 圣经应用或网站里读。',
+  // Song videos, and how often people serve
+  songVideo: 'YouTube 链接', badVideo: '第 {n} 首：这不是 YouTube 视频的链接。', watchSong: '在 YouTube 看{song}', nameOften: '{name}（{often}）', servedNone: '6 周内没有服事', servedOnce: '6 周内 1 次',
+  servedTimes: '6 周内 {n} 次', servedHint: '之前 6 周服事最少的人排在前面。', teamNone: '最近 6 周没有服事', teamOnce: '最近 6 周服事了 1 次', teamTimes: '最近 6 周服事了 {n} 次',
+  // Pictures and pins on announcements
+  newsPinned: '置顶', newsPin: '置顶', newsPinHint: '每次只能置顶一条。发给同一群人的上一条会取消置顶。', newsPicture: '图片', newsPictureAdd: '添加图片', newsPictureChange: '更换', newsPictureNew: '你选的图片', newsPictureOf: '{title}的图片',
+  newsPictureHint: '如果照片里有人，请先确定每个人都愿意。', newsPictureAgain: '重新显示图片',
+  // More notifications
+  noticesReading: '每天提醒我读经', noticesReadingHint: '晚上 8 点，当天还没读才会提醒。',
+  // Inviting visitors
+  visitor_invites: '常来的访客', visitor_invites_what: '常来的访客：访客在 12 周内来过 2 次或以上，负责记录出席的人就会在一份名单里看到他们的名字，并可以发出邀请。',
 }

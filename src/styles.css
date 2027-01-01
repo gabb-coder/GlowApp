@@ -289,9 +289,11 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .swap .button { background: var(--ink); color: #fff; }
 .sheet .songs { list-style: none; margin: 0; padding: 6px 14px 6px 12px; border-radius: 24px; background: #fff; box-shadow: var(--shadow); }
 .songs li { min-height: 56px; padding: 5px 0; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 13px; align-items: center; line-height: 1.3; }
-.songs li > span:last-child { overflow-wrap: anywhere; }
+.songs li > span:nth-child(2) { overflow-wrap: anywhere; }
+.songs li:has(.round) { grid-template-columns: 46px minmax(0, 1fr) 44px; }
+.songs .round { background: none; color: var(--blue-ink); }
 .songs strong { display: block; font-size: 16px; }
-.songs li > span:last-child > span { font-size: 14px; color: var(--muted); }
+.songs li > span:nth-child(2) > span { font-size: 14px; color: var(--muted); }
 .key { width: 46px; height: 46px; border-radius: 15px; background: var(--sun); color: var(--sun-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; flex: none; }
 .key span { font-size: 11px; font-weight: 600; }
 .key b { font-size: 18px; }
@@ -424,6 +426,10 @@ legend { float: left; padding: 0 0 2px 6px; font-size: 14px; font-weight: 600; }
 .answered > span { min-width: 0; overflow-wrap: anywhere; }
 .ask-bar { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; padding: 16px max(20px, var(--beside)) calc(var(--bottom) + 24px); background: linear-gradient(transparent, var(--page) 45%); }
 .ask-bar .button { width: 100%; }
+.updates { margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 3px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.updates li { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.4; overflow-wrap: anywhere; }
+.updates li > span { max-width: 100%; }
+.updates li > span + span { white-space: pre-line; }
 .tile.prayer-tile { background: var(--coral); }
 .two.cell-links { gap: 10px; }
 .cell-links .button { padding: 4px 10px; }
@@ -604,6 +610,30 @@ th.how { width: 154px; }
 .news-cut { margin-top: 10px; overflow-wrap: anywhere; }
 .written a { color: var(--blue-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
+.pinned { align-self: flex-start; padding: 3px 12px; border-radius: 12px; background: var(--sun); color: var(--sun-ink); font-size: 13px; font-weight: 600; }
+.news-picture { min-height: 120px; border-radius: 16px; overflow: hidden; background: var(--quiet); display: flex; align-items: center; justify-content: center; }
+.news-picture img { display: block; width: 100%; max-height: min(calc(.6 * var(--tall-screen)), 520px); object-fit: contain; }
+
+.recording { text-align: center; margin-top: -4px; }
+.said { margin-top: 12px; }
+.served { display: block; }
+
+/* Earlier and saved verses */
+.verse-tools { margin-top: 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.keep { display: flex; flex-direction: column; gap: 6px; }
+.keep [aria-pressed='true'] svg { fill: currentColor; }
+.old-verse { gap: 8px; }
+.old-verse .serif { font-size: 20px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
+.old-verse .ref { font-weight: 600; }
+.old-verse .two { margin-top: auto; padding-top: 6px; align-items: start; }
+
+/* Past meetings, and visitors who keep coming */
+.past { gap: 8px; }
+.past h2, .past ol { overflow-wrap: anywhere; }
+.past ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
+.visitor { gap: 12px; }
+.visitor > span > * { display: block; overflow-wrap: anywhere; }
+
 /* Sermon notes */
 .tile.sermon-tile { background: var(--sun); }
 /* Alone on its line, it fills it. */
@@ -653,6 +683,9 @@ ol.steps-to-add { list-style: none; padding: 0; margin: 0; display: flex; flex-d
 .plan-days li { min-height: 60px; padding: 7px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; line-height: 1.35; }
 .plan-days li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 
+.plan-days .passage { align-self: flex-start; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--field); min-height: 32px; display: flex; align-items: center; }
+.open-bible { align-self: flex-start; margin: -4px 0 -6px; display: inline-flex; align-items: center; gap: 8px; }
+
 /* Attendance trends */
 .lately { display: flex; flex-direction: column; line-height: 1.35; }
 .lately strong { font-size: 21px; }
@@ -685,6 +718,9 @@ ol.steps-to-add { list-style: none; padding: 0; margin: 0; display: flex; flex-d
 .months-joined > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; }
 .months-joined dd { margin: 0; display: flex; align-items: center; gap: 8px; }
 .months-joined i { max-width: calc(100% - 32px); height: 14px; border-radius: 0 4px 4px 0; background: #3f64b5; }
+
+/* Your quiz scores: one colour, so it needs no key. */
+.one .columns i { background: var(--came); }
 
 /* Birthdays */
 .near { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }

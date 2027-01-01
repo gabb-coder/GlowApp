@@ -6,7 +6,7 @@ const ADDRESS = new RegExp(`https://${PART}+`, 'gi')
 const RUNS_ON = new RegExp(`https://${PART}*(?=[\\u3400-\\u9fff])`, 'i')
 export const runsOn = (text) => text.match(RUNS_ON)?.[0]
 
-function hrefOf(typed) {
+export function hrefOf(typed) {
   try {
     const url = new URL(typed)
     return url.protocol === 'https:' && !url.username && !url.password && url.hostname.includes('.') ? url.href : null
