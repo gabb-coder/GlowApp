@@ -252,8 +252,10 @@ describe('A TV', () => {
       for (let name; (name = left.shift());) {
         const page = await phone(...pages[name], { ...TV, viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
         await page.waitForLoadState('networkidle')
+        // Lists that are closed at first are opened, except one, which the arrows pass over.
         const missed = await page.evaluate(() => {
-          const all = [...document.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary')].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+          ;[...document.querySelectorAll('details')].slice(1).forEach((list) => { list.open = true })
+          const all = [...document.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary')].filter((el) => el.getClientRects().length && el.checkVisibility() && getComputedStyle(el).visibility !== 'hidden')
           const reached = new Set([all[0]]), todo = [all[0]]
           while (todo.length) {
             const from = todo.pop()

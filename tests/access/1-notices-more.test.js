@@ -117,7 +117,7 @@ describe('worship', () => {
     const service = await putService(sql, { roster: { keyboard: id('joel') } })
     await addPlace(sql, service, 'keyboard', id('ivy'), false)
     await forget()
-    await ok(as('esther').from('worship_services').update({ starts_at: new Date(Date.now() + 3 * 864e5 + 36e5).toISOString(), rehearsal_at: null }).eq('id', service.id))
+    await ok(as('esther').from('worship_services').update({ starts_at: `${service.day}T18:00:00+08:00`, rehearsal_at: null }).eq('id', service.id))
     expect(await told('service_moved')).toEqual(['joel'])
     await ok(as('esther').from('worship_services').update({ cancelled_at: new Date().toISOString() }).eq('id', service.id))
     expect(await stands('service_moved')).toEqual([])

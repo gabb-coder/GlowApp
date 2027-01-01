@@ -69,7 +69,8 @@ export function listen() {
     const way = WAYS[e.key]
     if (!way) return
     const room = document.querySelector('dialog[open]') ?? document
-    const shown = (el) => room.contains(el) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+    // What is in a closed list still has a size in newer browsers, but cannot be chosen.
+    const shown = (el) => room.contains(el) && el.getClientRects().length > 0 && el.checkVisibility?.() !== false && getComputedStyle(el).visibility !== 'hidden'
     const active = document.activeElement
     const at = active && active !== document.body ? active : last && shown(last) ? last : null
     if (at && at === changing) return

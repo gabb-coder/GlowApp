@@ -410,10 +410,12 @@ describe('announcements', () => {
     await page.getByRole('alert').waitFor()
     expect(await storedPicture(news)).toMatch(/jpg$/)
     page.problems.length = 0
+    // A file nothing uses any more, as a lost answer can leave behind. It goes with the announcement.
+    await ok(as('esther').storage.from('news-pictures').upload(`${news}/${crypto.randomUUID()}.jpg`, new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }), { contentType: 'image/jpeg' }))
     await press(page, 'Take out')
     await press(page, 'Save')
     await expect.poll(() => storedPicture(news)).toBeNull()
-    await expect.poll(async () => (await files(news)).length).toBe(0)
+    await expect.poll(async () => (await files(news)).length).toBe(1)
     await page.goto(`${app}/news/${news}/edit`)
     await page.getByLabel('Title', { exact: true }).waitFor()
     await choose(page); await press(page, 'Save')
@@ -426,6 +428,7 @@ describe('announcements', () => {
     page.problems.length = 0
     await page.getByRole('dialog').getByRole('button', { name: 'Take it down' }).click()
     await stored('select count(*)::int n from announcements where id = $1', [news], [{ n: 0 }])
+    expect(await files(news)).toEqual([])
   })
 })
 

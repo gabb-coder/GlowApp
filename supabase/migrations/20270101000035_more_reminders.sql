@@ -81,7 +81,11 @@ create function private.untell_prayer_news() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   delete from private.notices n where n.kind = 'prayer_news' and n.about = old.request_id and n.taken_at is null and not private.notice_stands(n);
-  if found then update public.prayer_requests set news_told_on = null where id = old.request_id; end if;
+  if found then
+    -- Someone may be taking down the whole request just now, and waiting for this. Then it no longer matters.
+    perform 1 from public.prayer_requests where id = old.request_id for no key update skip locked;
+    if found then update public.prayer_requests set news_told_on = null where id = old.request_id; end if;
+  end if;
   return null;
 exception when others then
   raise warning 'Not taken back: %', sqlerrm;

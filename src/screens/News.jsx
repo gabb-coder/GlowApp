@@ -83,12 +83,10 @@ function Post({ news: n, reload }) {
   const [asking, setAsking] = useState(false)
   const title = inLang(n, 'title', language)
   const remove = useAction(async () => {
-    // The picture first: once the announcement is gone, a leader could no longer clear away one another leader added.
-    if (n.picture) {
-      // If it stops halfway, what stays up has no picture, and not one that cannot open.
-      await ask(supabase.from('announcements').update({ picture: null }).eq('id', n.id))
-      await clearFolder('news-pictures', n.id)
-    }
+    // If it stops halfway, what stays up has no picture, and not one that cannot open.
+    if (n.picture) await ask(supabase.from('announcements').update({ picture: null }).eq('id', n.id))
+    // All its files first, also one left from before: once the announcement is gone, a leader could no longer clear away what another leader added.
+    if (!await clearFolder('news-pictures', n.id)) throw new Error('The pictures are still there')
     // Gone already is what was wanted, whoever took it down.
     await ask(supabase.from('announcements').delete().eq('id', n.id))
     setAsking(false)
@@ -164,10 +162,10 @@ function Form({ first, places }) {
     if (!row.title || !row.words) return save.setProblem(t('newsNeedWords'))
     if (row.shown_until !== first?.shown_until && !(row.shown_until >= today && row.shown_until <= dayAfter(today, LONGEST))) return save.setProblem(t('newsBadDay'))
     if (chosen && form.picture === chosen.name) {
+      added.current.push(chosen.name)
       const { error } = await supabase.storage.from('news-pictures').upload(chosen.name, chosen.file, { contentType: 'image/jpeg' })
       // Already there, from a try whose answer was lost.
       if (error && String(error.statusCode) !== '409') throw error
-      added.current.push(chosen.name)
     }
     if (!first) {
       const { error } = await supabase.from('announcements').insert({ id, cell_id: form.cell || null, ...row })
