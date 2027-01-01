@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Redirect, useLocation, useSearchParams } from 'wouter'
+import { Redirect, useSearchParams } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Field, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { Field, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const KEYS = ['name', 'name_zh', 'place', 'place_zh', 'whatsapp_url']
@@ -34,7 +34,7 @@ export default function CellForm() {
 
 function Form({ first, back }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const [form, setForm] = useState(() => Object.fromEntries(KEYS.map((k) => [k, first[k] ?? ''])))
   const [start] = useState(form)
   useUnsaved(JSON.stringify(form) !== JSON.stringify(start))
@@ -47,11 +47,12 @@ function Form({ first, back }) {
     if (row.whatsapp_url && !WHATSAPP.test(row.whatsapp_url)) return save.setProblem(t('badWhatsApp'))
     if (first.id) await changed(supabase.from('cells').update(row).eq('id', first.id).select('id'))
     else await ask(supabase.from('cells').insert(row))
-    go(back)
+    done(back)
   }, (error) => (error.code === '23505' ? t('nameTaken') : ''))
   const zh = (label) => ({ label: t('inChinese'), 'aria-label': `${label}, ${t('inChinese')}` })
   return (
     <SheetForm style={{ paddingTop: 16 }} noValidate onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <OffNote feature="cell_groups" />
       <section className="card">
         <Field label={t('cellNameLabel')} hint={t('cellNameHint')} value={form.name} onChange={set('name')} maxLength={60} />
         <Field label={t('inChinese')} aria-label={t('cellNameChinese')} hint={t('cellNameHintChinese')} lang="zh-Hans" placeholder="灯笼" value={form.name_zh} onChange={set('name_zh')} maxLength={60} />

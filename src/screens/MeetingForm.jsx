@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import { Redirect, useLocation, useSearchParams } from 'wouter'
+import { Redirect, useSearchParams } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { fromInputs, inputDate, inputTime, nextFriday, nextWeek } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { Dialog, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 
 const blank = () => ({ key: crypto.randomUUID(), question: '', question_zh: '' })
 const orNull = (text) => text.trim() || null
@@ -47,7 +47,7 @@ function Page({ cellId, meetingId }) {
 
 function Form({ cellId, first, back }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   // A new meeting gets its id here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const stored = useRef(Boolean(first.id))
@@ -83,16 +83,17 @@ function Form({ cellId, first, back }) {
       })), { onConflict: 'meeting_id,position' }))
     }
     await ask(supabase.from('study_questions').delete().eq('meeting_id', id).gt('position', kept.length))
-    go(back)
+    done(back)
   }, (error) => (error.code === '23505' ? t('meetingTaken') : error.hint === 'taken' ? t('meetingStays') : ''))
 
   const cancel = useAction(async () => {
     await changed(supabase.from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', id).select('id'))
-    go(back)
+    done(back, { words: 'saidMeetingCancelled' })
   })
 
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <OffNote feature="cell_groups" />
       <section className="card">
         <div className="two">
           <Field label={t('date')} type="date" value={form.date} onChange={set('date')} hint={first.id && form.date !== inputDate(first.starts_at) ? t('newDayHint') : undefined} />

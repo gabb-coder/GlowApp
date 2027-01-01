@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { pastMeetings, shortNames } from '../lib/attendance.js'
 import { ourName } from '../lib/cells.js'
@@ -8,7 +8,7 @@ import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, showMore } from '../ui.jsx'
-import { FormPage, useUnsaved } from './FormPage.jsx'
+import { FormPage, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const VISITORS = 30
@@ -45,7 +45,7 @@ export default function Attendance({ id }) {
 
 function Faces({ meeting, people, reload, back }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const saved = meeting.attendance_lists
   // Only what differs from what is stored, so marks another leader saves meanwhile still come through.
   const [taps, setTaps] = useState({})
@@ -72,7 +72,7 @@ function Faces({ meeting, people, reload, back }) {
       return save.setProblem(t('attendanceTwice'))
     }
     await changed(supabase.from('cell_meetings').update({ cancelled_at: new Date().toISOString() }).eq('id', meeting.id).select('id'))
-    go(back)
+    done(back, { anywhere: true })
   })
   const adder = useRef(null)
   const kept = without(stored, removed)
@@ -94,7 +94,7 @@ function Faces({ meeting, people, reload, back }) {
       if (error.hint === 'saved') await reload()
       throw error
     }
-    go(back)
+    done(back, { words: 'attendanceSaved', anywhere: true })
   }, (error) => (error.hint === 'saved' ? t('attendanceTwice') : error.code === '22023' ? t('attendanceClosed') : ''))
   return <>
     <div className="heading"><h2 aria-live="polite">{t('countHere', { n: here.length, total: people.length })}</h2><span className="muted small">{t('tapFace')}</span></div>
@@ -156,7 +156,7 @@ function Visitor({ onAdd, onClose }) {
 export function PastAttendance({ cell }) {
   const { t, language } = useApp()
   const [all, setAll] = useState(false)
-  const { data, error, reload } = useLoad(() => pastMeetings([cell.id], 84), [cell.id])
+  const { data, error, reload } = useLoad(() => pastMeetings([cell.id], 84), [cell.id], 'cell past')
   if (!data) return error ? <LoadFailed again={reload} /> : null
   const said = ({ here, total, visitors }) => [t('countHere', { n: here, total }), visitors && t(visitors === 1 ? 'oneVisitor' : 'someVisitors', { n: visitors })].filter(Boolean).join(language === 'en' ? ', ' : '，')
   return <>

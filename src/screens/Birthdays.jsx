@@ -11,7 +11,7 @@ import { Dialog, Face, Field, Loading, LoadFailed, Problem } from '../ui.jsx'
 export function ComingUp({ cell }) {
   const { t, language, me } = useApp()
   const { data, error, reload } = useLoad(async () => (await ask(supabase.from('birthdays')
-    .select('month, day, profiles!inner(id, name, avatar, photo)').eq('profiles.cell_id', cell.id))).map(({ profiles, ...on }) => ({ ...profiles, ...on })), [cell.id])
+    .select('month, day, profiles!inner(id, name, avatar, photo)').eq('profiles.cell_id', cell.id))).map(({ profiles, ...on }) => ({ ...profiles, ...on })), [cell.id], 'cell birthdays')
   if (!data) return error ? <LoadFailed again={reload} /> : null
   const today = inputDate(Date.now())
   const near = comingUp(data, today)

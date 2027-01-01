@@ -7,9 +7,9 @@ import { bookName, canStart, LONGEST, makeDays, markDay, passage, planTitles, RE
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { books } from '../text/books.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Dialog, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
 import { Both } from './Both.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 
 const OpenBook = ({ size = 46 }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
@@ -74,7 +74,7 @@ function PlanToday({ plan: p, day, reload }) {
 
 export default function Plan() {
   const { t, me } = useApp()
-  const { data, error, reload } = usePlaces(me)
+  const { data, error, reload } = usePlaces(me, 'plan places')
   const mine = data?.plans.filter((p) => p.mine) ?? []
   const rest = data?.plans.filter((p) => !p.mine) ?? []
   return (
@@ -179,7 +179,7 @@ const upTo = (n) => Array.from({ length: n }, (_, i) => <option key={i} value={i
 
 function Form({ places, today }) {
   const { t, language } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => crypto.randomUUID())
   const [form, setForm] = useState(() => ({ cell: places[0].id, book: 'JHN', from: 1, each: 1, starts: today, ...planTitles(makeDays('JHN', 1, 1)) }))
@@ -200,10 +200,11 @@ function Form({ places, today }) {
     if (!title) return save.setProblem(t('planNeedsTitle'))
     if (!(form.starts >= today && form.starts <= dayAfter(today, LONGEST))) return save.setProblem(t('planBadDay'))
     await ask(supabase.rpc('make_reading_plan', { p_id: id, p_cell: form.cell || null, p_title: title, p_title_zh: form.title_zh.trim(), p_starts_on: form.starts, p_days: days }))
-    go('/plan', { replace: true })
+    done('/plan', { words: 'planIsOn' })
   }, (error) => ({ taken: t('planTaken'), first_day: t('planBadDay'), started: t('planStarted') }[error.hint] ?? ''))
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <OffNote feature="reading_plan" />
       <section className="card">
         {places.length > 1
           ? <Field as="select" label={t('newsWho')} value={form.cell} onChange={set('cell')}>{places.map((p) => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</Field>

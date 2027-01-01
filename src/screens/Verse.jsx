@@ -1,33 +1,24 @@
-import { useRef } from 'react'
-import { Link } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayBefore, dayTitle, weekdayOf } from '../lib/dates.js'
-import { useAction } from '../lib/useAction.js'
+import { useAnswer } from '../lib/useAnswer.js'
 import { markRead, useVerse } from '../lib/verse.js'
-import { Icon, Lantern, Loading, Problem, Screen } from '../ui.jsx'
+import { Back, Lantern, Loading, Problem, Screen } from '../ui.jsx'
 
 export default function Verse() {
   const { t, language, reloadMe } = useApp()
-  const { day, verse, noList, days, error, reload } = useVerse()
-  // Tapping again takes it back, but a quick double tap must not.
-  const saved = useRef(0)
-  const save = useAction(async () => {
-    if (Date.now() - saved.current < 1000) return
-    try {
-      await markRead(day, !days.read)
-    } catch (problem) {
+  const { day, verse, noList, days, error, reload, showRead } = useVerse()
+  const save = useAnswer({ now: days?.read, show: showRead, save: (read) => markRead(day, read), reload,
+    explain: (problem) => {
+      if (problem.code !== '42501') return ''
       // Refused: the day has changed, or the switch has. Show how things are now.
-      if (problem.code === '42501') await Promise.all([reload(), reloadMe()])
-      throw problem
-    }
-    await reload()
-    saved.current = Date.now()
-  }, (problem) => problem.code === '42501' && t('verseNotSaved'))
+      reloadMe()
+      return t('verseNotSaved')
+    } })
   const other = language === 'en' ? 'zh-Hans' : 'en'
   return (
     <Screen scene="verse">
       <header className="form-top verse-top">
-        <Link href="/" className="round" aria-label={t('back')}><Icon name="back" size={22} weight={2.1} /></Link>
+        <Back to="/" />
         <h1>{dayTitle(day, language)}</h1>
       </header>
       {/* Only once the days are known, so it floats up when tapped and not each time the page opens. */}
@@ -45,7 +36,7 @@ export default function Verse() {
           {days && <Lit day={day} days={days} />}
           <Problem>{save.problem || (error && t('failed'))}</Problem>
           {!days && error && <button type="button" className="button main" onClick={reload}>{t('tryAgain')}</button>}
-          {days && <button type="button" className="button main" aria-disabled={save.busy} onClick={save.run}>{t(days.read ? 'verseUndo' : 'verseRead')}</button>}
+          {days && <button type="button" className="button main" onClick={() => save.answer({ tapped: 'read', answer: !days.read })}>{t(days.read ? 'verseUndo' : 'verseRead')}</button>}
         </div>
       </main>
     </Screen>

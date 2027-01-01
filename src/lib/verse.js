@@ -32,10 +32,11 @@ export function useVerse() {
     import('../text/verses.js').then((loaded) => { kept = loaded; if (here) setList(loaded) }, () => here && setNoList(true))
     return () => { here = false }
   }, [])
-  const { data, error, reload } = useLoad(() => ask(supabase.rpc('my_verse_days')), [me.id])
+  const { data, error, reload, show } = useLoad(() => ask(supabase.rpc('my_verse_days')), [me.id], 'verse')
   const day = data?.today ?? inputDate(Date.now())
   const read = Boolean(data?.lit.includes(day))
-  return { day, verse: list && verseFor(day, list), noList, days: data && { lit: data.lit, read, before: data.before, total: data.before + (read ? 1 : 0) }, error, reload }
+  return { day, verse: list && verseFor(day, list), noList, days: data && { lit: data.lit, read, before: data.before, total: data.before + (read ? 1 : 0) }, error, reload,
+    showRead: (on) => show((old) => ({ ...old, lit: [...old.lit.filter((d) => d !== day), ...(on ? [day] : [])] })) }
 }
 
 // The database only accepts today, so a phone left open past midnight cannot mark the wrong day.

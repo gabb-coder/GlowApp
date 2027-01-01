@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
-import { Redirect, useLocation } from 'wouter'
+import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayAfter, dayBefore, fromInputs, inputDate, inputTime, nextSaturday, weekdayNamed } from '../lib/dates.js'
 import { begun, hasPlace, over } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Field, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { Dialog, Field, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const WRITTEN = ['title', 'title_zh', 'venue', 'venue_zh', 'about', 'about_zh', 'bring', 'bring_zh', 'pay_to', 'contact_name', 'contact_phone']
@@ -39,7 +39,7 @@ export default function EventForm({ id }) {
 
 function Form({ first }) {
   const { t, language } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const [asking, setAsking] = useState(false)
@@ -113,17 +113,17 @@ function Form({ first }) {
       const alreadyStored = error?.code === '23505'
       if (error && !alreadyStored) throw error
       if (alreadyStored) await changed(supabase.from('events').update(row).eq('id', id).select('id'))
-      return go(`/events/${id}`, { replace: true })
+      return done(`/events/${id}`)
     }
     // Only what was changed here, so two leaders cannot undo each other's changes.
     const dates = ['starts_at', 'ends_at', 'signup_until']
     const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => (dates.includes(key) ? !same(value, first[key]) : value !== first[key])))
     if (Object.keys(more).length) await changed(supabase.from('events').update(more).eq('id', id).select('id'))
-    go(`/events/${id}`)
+    done(`/events/${id}`)
   }, (error) => (error.code === '22023' ? t('badPhone') : error.code === '23514' ? t('eventClash') : ''))
   const cancel = useAction(async () => {
     await changed(supabase.from('events').update({ cancelled_at: new Date().toISOString() }).eq('id', id).select('id'))
-    go('/events', { replace: true })
+    done('/events', { words: 'saidEventCancelled', past: true })
   })
   const both = (key, more = {}) => <>
     <Field label={t(key)} value={form[key]} onChange={set(key)} {...more} />
@@ -132,6 +132,7 @@ function Form({ first }) {
   const long = { as: 'textarea', rows: 3, maxLength: 2000 }
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
+      <OffNote feature="events_and_camp" />
       <section className="card">
         <Field as="select" label={t('kind')} value={form.camp} onChange={setKind}><option value="event">{t('anEvent')}</option><option value="camp">{t('aCamp')}</option></Field>
         {first.medical && !camp && <p className="note">{t('medicalNotCamp')}</p>}

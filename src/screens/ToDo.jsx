@@ -23,7 +23,7 @@ export function ToDo() {
     ])
     const roster = worship?.services.find((s) => toCome(s) && !started(s) && missing(s, t))
     return { meetings: meetings.filter((m) => !m.counts).reverse(), away: away.length, roster, drafts: quizzes.filter((q) => q.state === 'draft') }
-  }, [me.id, me.cell_id, me.leads.join(), me.isDeveloper, me.takesAttendance, me.followsUp, me.writesWorship, me.writesQuizzes])
+  }, [me.id, me.cell_id, me.leads.join(), me.isDeveloper, me.takesAttendance, me.followsUp, me.writesWorship, me.writesQuizzes], 'to-do')
   if (!data) return error ? <LoadFailed again={reload} /> : null
   const { meetings, away, roster, drafts } = data
   const count = meetings.length + (away ? 1 : 0) + (roster ? 1 : 0) + drafts.length

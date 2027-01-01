@@ -129,10 +129,12 @@ describe('what they count', () => {
   })
   test('six months, or as many as the cell has existed', async () => {
     expect((await lantern()).joined).toHaveLength(1)
-    await sql(`update cells set created_at = now() - interval '2 years' where id = $1`, [Lantern])
-    const { joined } = await lantern()
-    expect(joined).toHaveLength(6)
-    expect(joined.slice(0, 5).every((j) => j.people === 0)).toBe(true)
-    expect(joined.map((j) => j.month)).toEqual([...joined.map((j) => j.month)].sort())
+    // A cell of its own: other tests leave lines in the log from some days ago, which can be last month.
+    const [{ id: fresh }] = await sql(`insert into cells (name, created_at) values ('Elm', now() - interval '2 years') returning id`)
+    try {
+      const { joined } = (await trends('gabriel')).find((c) => c.cell_id === fresh)
+      expect(joined.map((j) => j.people)).toEqual([0, 0, 0, 0, 0, 0])
+      expect(joined.map((j) => j.month)).toEqual([...joined.map((j) => j.month)].sort())
+    } finally { await sql('delete from cells where id = $1', [fresh]) }
   })
 })

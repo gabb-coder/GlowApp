@@ -6,8 +6,9 @@ import { serviceTitle, time } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
+import { useAnswer } from '../lib/useAnswer.js'
 import { useLoad } from '../lib/useLoad.js'
-import { doing, missing, placesOf, started, useService } from '../lib/worship.js'
+import { doing, missing, placesOf, started, useService, withAnswer } from '../lib/worship.js'
 import { Face, Icon, Loading, LoadFailed, Music, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
 import { AddToCalendar } from './AddToCalendar.jsx'
@@ -18,7 +19,8 @@ export const songNames = (song, language) => (!song.title_zh || song.title_zh ==
 
 export default function Service({ id }) {
   const { t, language, me } = useApp()
-  const { data, error, reload } = useService(id, me)
+  const loaded = useService(id, me)
+  const { data, error, reload } = loaded
   if (data === null) return <Redirect to="/worship" replace />
   if (!data) return <FormPage scene="worship" title={t('worshipTab')} back="/worship"><main className="sheet">{error ? <LoadFailed again={reload} /> : <Loading />}</main></FormPage>
   const { service, songs, onTeam } = data
@@ -32,7 +34,7 @@ export default function Service({ id }) {
       <main className="sheet service">
         {service.sent && mine.length > 0 && !started(service) && (
           <section className="card" style={{ gap: 12 }}>
-            <Answer service={service} reload={reload} />
+            <Answer service={service} schedule={loaded} />
             {!cant && <AddToCalendar items={calendarItems(service, t)} />}
           </section>
         )}
@@ -76,24 +78,30 @@ const Key = ({ song }) => {
 }
 
 // "Can you make it?" On Home the buttons sit under the day, and "I can't" opens the service, where a swap can be asked for.
-export function Answer({ service, reload, home }) {
+export function Answer({ service, schedule, home }) {
   const { t, me } = useApp()
   const [, go] = useLocation()
   const mine = placesOf(service, me)
   const yes = mine.every((p) => p.coming)
   const no = mine.every((p) => p.coming === false)
-  const swaps = useLoad(async () => (no && !home
+  // One answer for everything you do in it. They can differ from before, and go back to that if it can't be saved.
+  const answer = useAnswer({ now: Object.fromEntries(mine.map((p) => [p.part + p.place, p.coming])),
+    show: (coming) => schedule.show((data) => withAnswer(data, service.id, me, coming)),
+    save: (coming) => changed(supabase.from('worship_roster').update({ coming: Object.values(coming)[0] }).eq('service_id', service.id).eq('person_id', me.id).select('part')),
+    reload: schedule.reload })
+  // Only once it is saved can someone else be asked.
+  const said = no && !answer.busy
+  const swaps = useLoad(async () => (said && !home
     ? Object.fromEntries(await Promise.all(mine.map(async (p) => [p.part, await ask(supabase.rpc('who_could_swap', { p_service: service.id, p_part: p.part }))]))) : {}),
-  [service.id, no, home, mine.map((p) => p.part).join()])
-  const answer = useAction(async (coming) => {
-    await changed(supabase.from('worship_roster').update({ coming }).eq('service_id', service.id).eq('person_id', me.id).select('part'))
-    if (home && !coming) return go(`/worship/${service.id}`)
-    await reload()
-  })
+  [service.id, said, home, mine.map((p) => p.part).join()])
+  const say = async (coming) => {
+    const stored = await answer.answer({ tapped: coming, answer: Object.fromEntries(mine.map((p) => [p.part + p.place, coming])) })
+    if (stored && home && Object.values(stored).every((yes) => yes === false) && location.pathname === '/') go(`/worship/${service.id}`)
+  }
   if (home && started(service)) return <p className="muted">{t('serviceStarted')}</p>
   const others = Object.values(swaps.data ?? {}).flat()
   const asked = others.find((p) => p.state === 'asked')
-  const canAsk = !swaps.data || others.some((p) => p.state === 'free')
+  const canAsk = !said || !swaps.data || others.some((p) => p.state === 'free')
   return <>
     {!home && (
       <div className="when"><Music size={40} />
@@ -101,8 +109,8 @@ export function Answer({ service, reload, home }) {
           <span className="muted" aria-live="polite">{t(yes ? 'seeYou' : !no ? 'canYou' : asked ? 'waitingFor' : canAsk ? 'askSomeone' : 'saidCant', { name: firstName(asked?.name) })}</span></span></div>
     )}
     <div className={`answers ${home ? '' : 'even'}`}>
-      <button type="button" className={`button ${yes ? 'on-yes' : no ? '' : 'yes'}`} aria-pressed={yes} aria-disabled={answer.busy} onClick={() => yes || answer.run(true)}>{t('beThere')}</button>
-      <button type="button" className={`button ${no ? 'on-no' : ''}`} aria-pressed={no} aria-disabled={answer.busy} onClick={() => (no ? home && go(`/worship/${service.id}`) : answer.run(false))}>{t('iCant')}</button>
+      <button type="button" className={`button ${yes ? 'on-yes' : no ? '' : 'yes'}`} aria-pressed={yes} onClick={() => yes || say(true)}>{t('beThere')}</button>
+      <button type="button" className={`button ${no ? 'on-no' : ''}`} aria-pressed={no} onClick={() => (no ? home && !answer.busy && go(`/worship/${service.id}`) : say(false))}>{t('iCant')}</button>
     </div>
     <Problem>{answer.problem}</Problem>
     {no && !home && (swaps.error && !swaps.data ? <LoadFailed again={swaps.reload} />

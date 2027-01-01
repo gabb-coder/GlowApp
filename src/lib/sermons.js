@@ -17,10 +17,10 @@ export const useSermons = (me) => useLoad(async () => {
     sermons: sermons.map((s) => ({ ...s, noted: notes.some((n) => n.sermon_id === s.id), unsent: unsent.includes(s.id) })),
     left: unsent.filter((id) => !sermons.some((s) => s.id === id)),
   }
-}, [me.id, me.writesSermons])
+}, [me.id, me.writesSermons], 'sermons')
 
 export const useLatestSermon = (me) => useLoad(async () =>
-  (await ask(newest(supabase.from('sermons').select(LINE).not('published_at', 'is', null)).limit(1)))[0] ?? null, [me.id])
+  (await ask(newest(supabase.from('sermons').select(LINE).not('published_at', 'is', null)).limit(1)))[0] ?? null, [me.id], 'sermons latest')
 
 const isId = (id) => /^[0-9a-f-]{36}$/.test(id)
 export const loadSermon = async (id) => (isId(id) ? (await ask(supabase.from('sermons').select('*').eq('id', id)))[0] : null) ?? null

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from './app.jsx'
 import { why } from '../ui.jsx'
+import { forgetAbout } from './useLoad.js'
 
 // Runs one change at a time, so a double tap cannot do it twice.
 // explain(error) may return better words than the general ones.
@@ -18,6 +19,7 @@ export function useAction(action, explain) {
     running.current = true
     setBusy(true)
     setProblem('')
+    forgetAbout(location.pathname)
     try {
       await latest.current(...args)
     } catch (error) {

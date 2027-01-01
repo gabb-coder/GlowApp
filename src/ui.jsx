@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { Link, useLocation } from 'wouter'
 import { useApp } from './lib/app.jsx'
 import { usePhoto } from './lib/photos.js'
+import { useTold } from './lib/tell.js'
+import { goBack, justWentBack } from './lib/trail.js'
 import sceneJoin from './art/scene-join.svg'
 import wideJoin from './art/wide-join.svg'
 import sceneHome from './art/scene-home.svg'
@@ -203,13 +205,40 @@ export function Side({ leave }) {
       <div className="side-top">
         <span className="serif">Glow Gen</span>
         <nav aria-label="Glow Gen">
-          {menu.map(({ to, icon, label, here }) => <Link key={to} href={to} aria-current={here} onClick={leave(to)}><Icon name={icon} />{label}</Link>)}
+          {menu.map(({ to, icon, label, here }) => <Link key={to} href={to} replace={to === path} aria-current={here} onClick={leave(to)}><Icon name={icon} />{label}</Link>)}
         </nav>
       </div>
       <div className="side-scene"><img src={sceneConsole} alt="" /></div>
-      <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br /><Link href="/settings" aria-current={path === '/settings' ? 'page' : undefined} onClick={leave('/settings')}>{t('settings')}</Link></span></div>
+      <div className="side-me"><Face person={me} size={42} /><span><strong>{me.name}</strong><br /><Link href="/settings" replace={path === '/settings'} aria-current={path === '/settings' ? 'page' : undefined} onClick={leave('/settings')}>{t('settings')}</Link></span></div>
     </aside>
   )
+}
+
+// To the page they came from. to: where it leads when this page was the first one opened.
+// guard: gives back false to stay.
+export function Back({ to, guard }) {
+  const { t } = useApp()
+  const [, go] = useLocation()
+  return (
+    <Link href={to} className="round" aria-label={t('back')} onClick={(e) => {
+      // Opening it in a new tab still works.
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      if (!justWentBack() && (!guard || guard())) goBack(go, to)
+    }}><Icon name="back" size={22} weight={2.1} /></Link>
+  )
+}
+
+// For a developer trying something nobody else has yet.
+export function OffNote({ feature }) {
+  const { t, me } = useApp()
+  return me.off(feature) ? <p className="note">{t('onlyDevelopers', { feature: t(feature) })}</p> : null
+}
+
+// Always on the page, so a screen reader hears it when words come.
+export const Told = () => {
+  const told = useTold()
+  return <div className="told" role="status">{told && <span className={told.failed && 'failed'}>{!told.failed && <Icon name="tick" weight={2.8} />}{told.words}</span>}</div>
 }
 
 export function Languages({ light = false }) {
@@ -251,7 +280,7 @@ export function Password({ label, hint, ...input }) {
   )
 }
 
-export const Problem = ({ children }) => children ? <p className="problem" role="alert">{children}</p> : null
+export const Problem = ({ id, children }) => children ? <p id={id} className="problem" role="alert">{children}</p> : null
 
 export const Loading = () => {
   const { t } = useApp()

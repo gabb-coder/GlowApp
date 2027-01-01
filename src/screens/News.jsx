@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
 import { dayAfter, dayMonth, dayNear, inputDate } from '../lib/dates.js'
@@ -8,9 +8,9 @@ import { audiences, canPost, useNews } from '../lib/news.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Dialog, Field, Icon, Loading, LoadFailed, OffNote, Problem } from '../ui.jsx'
 import { Both } from './Both.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const forWhom = (cell, t, language) => (cell.name ? t('cellName', { name: ourName(cell, language) }) : t('everyone'))
@@ -45,6 +45,7 @@ export default function News() {
   return (
     <FormPage title={t('announcements')} back="/">
       <main className="sheet" style={{ paddingTop: 22 }}>
+        <OffNote feature="announcements" />
         {!data ? error ? <LoadFailed again={reload} /> : <Loading /> : <>
           {error && <LoadFailed again={reload} />}
           {!now.length && <section className="card"><strong>{t('newsNone')}</strong><span className="muted">{t('newsNoneHint')}</span></section>}
@@ -116,8 +117,8 @@ export function NewsForm({ id }) {
 }
 
 function Form({ first, places }) {
-  const { t, language } = useApp()
-  const [, go] = useLocation()
+  const { t, language, me } = useApp()
+  const done = useDone()
   // Made here, so posting again after a lost connection finds the one already stored.
   const [id] = useState(() => first?.id ?? crypto.randomUUID())
   const [today] = useState(() => inputDate(Date.now()))
@@ -145,7 +146,7 @@ function Form({ first, places }) {
       const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key]))
       if (Object.keys(more).length) await changed(supabase.from('announcements').update(more).eq('id', id).select('id'))
     }
-    go('/news')
+    done('/news', { words: first ? 'saved' : 'newsPosted', anywhere: true })
   }, (error) => (error.hint === 'last_day' ? t('newsBadDay') : ''))
   const whom = places.find((p) => p.id === form.cell)
   const cut = runsOn(form.words) ?? runsOn(form.words_zh)
@@ -155,7 +156,7 @@ function Form({ first, places }) {
         {places.length > 1
           ? <Field as="select" label={t('newsWho')} value={form.cell} onChange={set('cell')}>{places.map((p) => <option key={p.id} value={p.id}>{forWhom(p, t, language)}</option>)}</Field>
           : <p><span className="muted">{t('newsWho')}</span><br /><strong>{forWhom(whom, t, language)}</strong></p>}
-        <p className="muted small" aria-live="polite">{form.cell ? t('newsSeenCell') : t('newsSeenAll')}</p>
+        {me.off('announcements') ? <OffNote feature="announcements" /> : <p className="muted small" aria-live="polite">{form.cell ? t('newsSeenCell') : t('newsSeenAll')}</p>}
       </section>
       <section className="card">
         <Both label={t('newsTitle')} name="title" form={form} set={set} maxLength={80} />

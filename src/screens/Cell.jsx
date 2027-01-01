@@ -6,7 +6,7 @@ import { dayNumber, meetingTime, shortDate, weekday } from '../lib/dates.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { hoursAfter } from '../lib/calendar.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Day, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { Day, Face, Icon, LoadFailed, Loading, Nav, OffNote, Screen } from '../ui.jsx'
 import { AddToCalendar } from './AddToCalendar.jsx'
 import { PastAttendance } from './Attendance.jsx'
 import { ComingUp } from './Birthdays.jsx'
@@ -16,9 +16,10 @@ export default function Cell() {
   const { t, language, me } = useApp()
   const [params, setParams] = useSearchParams()
   // Every cell this person may open: usually one, more for some leaders and for developers.
-  const all = useLoad(() => ask(supabase.from('cells').select('id, name, name_zh').order('name')), [])
+  const all = useLoad(() => ask(supabase.from('cells').select('id, name, name_zh').order('name')), [me.id], 'cell all')
   const cellId = params.get('cell') || me.cell_id || me.leads[0] || (me.isDeveloper && all.data?.[0]?.id) || null
-  const { data, error, reload } = useCell(cellId)
+  const loaded = useCell(cellId)
+  const { data, error, reload } = loaded
   if (!me.on('cell_groups')) return <Redirect to="/" replace />
 
   const cell = data?.cell
@@ -39,15 +40,17 @@ export default function Cell() {
               </select>
             </label>
           )}
+          <OffNote feature="cell_groups" />
+          {error && data && <LoadFailed again={reload} />}
           {error && !data ? <LoadFailed again={reload} />
             : cellId && data === undefined ? <Loading />
               : !data ? <section className="card"><strong>{t('noCell')}</strong><span className="muted">{t('noCellHint')}</span></section>
-                : <Meeting {...data} reload={reload} />}
+                : <Meeting {...data} loaded={loaded} />}
         </div>
         <div className="half">
+          {leading && <ForLeaders {...data} />}
           {data && <AlsoHere cell={data.cell} />}
           {!leading && me.isPastor && me.seesTrends && <TrendsRow />}
-          {leading && <ForLeaders {...data} />}
         </div>
       </main>
       <Nav />
@@ -55,12 +58,13 @@ export default function Cell() {
   )
 }
 
-function Meeting({ cell, meeting, people, reload }) {
+function Meeting({ cell, meeting, gone, people, loaded }) {
   const { t, language } = useApp()
   const active = people.filter((p) => p.status === 'active')
   const coming = meeting ? active.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'coming')) : []
   return <>
     <section className="card">
+      {gone && <p className="note">{t('cellOff', { date: shortDate(gone.starts_at, language) })}</p>}
       {meeting ? <>
         <div className="when">
           <Day weekday={weekday(meeting.starts_at, language)} number={dayNumber(meeting.starts_at)} />
@@ -68,7 +72,7 @@ function Meeting({ cell, meeting, people, reload }) {
             <span className="muted" aria-live="polite">{t('countComing', { n: coming.length, total: active.length })}</span></span>
         </div>
         {coming.length > 0 && <div className="faces">{coming.map((p) => <Face key={p.id} person={p} size={41} label />)}</div>}
-        <Reply meeting={meeting} reload={reload} />
+        <Reply key={meeting.id} cell={loaded} />
         {new Date(meeting.starts_at) > new Date() && <AddToCalendar items={[{ uid: `meeting-${meeting.id}`, title: t('cellName', { name: ourName(cell, language) }),
           start: meeting.starts_at, end: hoursAfter(meeting.starts_at, 2), place: inLang(meeting, 'place', language) || inLang(cell, 'place', language) }]} />}
       </> : <div className="when"><span><strong>{t('noMeeting')}</strong><span className="muted">{t('noMeetingHint')}</span></span></div>}
@@ -107,7 +111,7 @@ function ForLeaders({ cell, meeting, people }) {
         .gt('starts_at', new Date().toISOString()).order('starts_at')),
     ])
     return { code: codes.find((c) => c.uses < c.max_uses), planned }
-  }, [cell.id])
+  }, [cell.id], 'cell more')
   const cantCome = meeting ? people.filter((p) => meeting.meeting_replies.some((r) => r.person_id === p.id && r.answer === 'not_this_week')) : []
   return (
     <section className="rows" style={{ marginTop: 8 }} aria-labelledby="leaders">
@@ -122,7 +126,7 @@ function ForLeaders({ cell, meeting, people }) {
       ))}
       <Row to={`/cell/meeting?cell=${cell.id}`} title={t('planMeeting')} hint={t('planMeetingHint')} />
       <Row to={`/cell/details?cell=${cell.id}`} title={t('cellDetails')} hint={t('cellDetailsHint')} />
-      {more.error && !more.data ? <LoadFailed again={more.reload} /> : more.data && <InviteCode code={more.data.code} />}
+      {more.error && !more.data ? <LoadFailed again={more.reload} /> : more.data && <InviteCode code={more.data.code} cell={cell} />}
     </section>
   )
 }
@@ -136,22 +140,35 @@ const TrendsRow = ({ cell }) => {
   return <Row to={`/trends${cell ? `?cell=${cell.id}` : ''}`} title={t('attendance_trends')} hint={t('seeTrends')} />
 }
 
-function InviteCode({ code }) {
+function InviteCode({ code, cell }) {
   const { t, language } = useApp()
   if (!code) return <div className="card"><span><strong>{t('inviteCode')}</strong><br /><span className="muted small">{t('noCode')}</span></span></div>
   return (
     <div className="card" style={{ gap: 10 }}>
       <strong>{t('inviteCode')}</strong>
       <div className="shown-code" style={{ background: 'var(--page)' }}>{code.code}</div>
-      <div className="between"><span className="muted small">{t('codeUntil', { date: shortDate(code.expires_at, language), left: code.max_uses - code.uses })}</span><Copy text={code.code} /></div>
+      <span className="muted small">{t('codeUntil', { date: shortDate(code.expires_at, language), left: code.max_uses - code.uses })}</span>
+      <Invite code={code.code} to={t('cellName', { name: ourName(cell, language) })} />
     </div>
   )
 }
 
-export function Copy({ text }) {
+// The code to copy, or a whole message ready to send: where to go and what to fill in.
+export function Invite({ code, to }) {
+  const { t } = useApp()
+  const message = [t(to ? 'inviteTo' : 'inviteIn', { cell: to }), t('inviteOpen', { link: location.origin }), t('inviteUse', { code })].join('\n')
+  return (
+    <div className="two">
+      <Copy text={code} label="copyCode" />
+      <a className="button slim green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('inviteSend')}</a>
+    </div>
+  )
+}
+
+export function Copy({ text, label = 'copy' }) {
   const { t } = useApp()
   const [done, setDone] = useState(false)
   // Where copying is blocked, the code can still be selected by hand.
   const copy = () => navigator.clipboard?.writeText(text).then(() => setDone(true), () => {})
-  return <button type="button" className="button slim" onClick={copy}>{t(done ? 'copied' : 'copy')}</button>
+  return <button type="button" className="button slim" onClick={copy}>{t(done ? 'copied' : label)}</button>
 }

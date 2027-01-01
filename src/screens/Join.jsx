@@ -42,28 +42,29 @@ export default function Join() {
   const [form, setSaved] = useState(draft)
   // Signing in takes this screen away and brings it back, so the draft is kept outside it.
   const setForm = (change) => { draft = { ...draft, ...change }; setSaved(draft) }
-  const [notice, setNotice] = useState('')
+  // What to put right, and the box it is about. On a small phone the button and the box are not on the screen together.
+  const [notice, setNotice] = useState(['', ''])
   const set = (key) => (e) => setForm({ [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   // Signed in, but this email has not joined yet.
   const signedIn = Boolean(session)
   const joining = signedIn || form.mode === 'join'
 
-  useEffect(() => setNotice(''), [language])
-  const changeEmail = () => { setNotice(''); submit.setProblem(''); setForm(empty); signOut() }
+  useEffect(() => setNotice(['', '']), [language])
+  const changeEmail = () => { setNotice(['', '']); submit.setProblem(''); setForm(empty); signOut() }
 
   const year = /^(19|20)\d\d$/.test(form.year) ? Number(form.year) : null
 
   const missing = () => {
     if (joining) {
-      if (!form.code.trim()) return t('needCode')
-      if (!year || year > new Date().getFullYear()) return t('needYear')
-      if (!form.name.trim()) return t('needName')
+      if (!form.code.trim()) return [t('needCode'), 'code']
+      if (!year || year > new Date().getFullYear()) return [t('needYear'), 'year']
+      if (!form.name.trim()) return [t('needName'), 'name']
     }
-    if (!signedIn && !EMAIL.test(form.email.trim())) return t('needEmail')
-    if (!signedIn && joining && !passwordFits(form.password)) return t('needPassword')
-    if (!signedIn && !form.password) return t('needYourPassword')
-    if (joining && !form.agreed) return t('needConsent')
-    return ''
+    if (!signedIn && !EMAIL.test(form.email.trim())) return [t('needEmail'), 'email']
+    if (!signedIn && joining && !passwordFits(form.password)) return [t('needPassword'), 'password']
+    if (!signedIn && !form.password) return [t('needYourPassword'), 'password']
+    if (joining && !form.agreed) return [t('needConsent'), 'agreed']
+    return null
   }
 
   const finish = async () => {
@@ -73,7 +74,7 @@ export default function Join() {
     }))
     if (answer === 'bad_code' || answer === 'too_many_tries') {
       setForm({ mode: 'join', step: 'form' })
-      return setNotice(t(answer === 'bad_code' ? 'badCode' : 'tooManyTries'))
+      return setNotice([t(answer === 'bad_code' ? 'badCode' : 'tooManyTries'), 'code'])
     }
     if (await reloadMe() === false) throw new Error('offline')
   }
@@ -87,7 +88,7 @@ export default function Join() {
     return ''
   }
   const submit = useAction(async () => {
-    setNotice('')
+    setNotice(['', ''])
     const problem = missing()
     if (problem) return setNotice(problem)
     if (signedIn) return finish()
@@ -110,7 +111,17 @@ export default function Join() {
     else done()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justSignedIn])
+  useEffect(() => {
+    if (!notice[1] || justSignedIn) return
+    const box = document.querySelector(`.sheet [name="${notice[1]}"]`)
+    box?.focus({ preventScroll: true })
+    box?.scrollIntoView({ block: 'center' })
+  }, [notice, justSignedIn])
   if (justSignedIn) return <Screen scene="join"><header className="sky low" /><main className="sheet"><Loading /></main></Screen>
+
+  const [words, at] = notice
+  const wrong = (key) => ({ name: key, ...(at === key && { 'aria-invalid': true, 'aria-describedby': 'wrong' }) })
+  const about = (...keys) => keys.includes(at) && <Problem id="wrong">{words}</Problem>
 
   const cta = submit.busy ? t(joining ? 'joining' : 'signingIn') : t(joining ? 'createAccount' : 'signIn')
   return (
@@ -123,30 +134,35 @@ export default function Join() {
       </header>
       <SheetForm key={joining ? 'joining' : 'signingIn'} style={{ paddingTop: 22 }} noValidate
         onSubmit={(e) => { e.preventDefault(); submit.run() }}>
-        {signedIn && !notice && !submit.problem && <p className="note">{t('notJoined')}</p>}
-        {!joining && form.saved && !notice && !submit.problem && <p className="note">{t('passwordSaved')}</p>}
+        {signedIn && !words && !submit.problem && <p className="note">{t('notJoined')}</p>}
+        {!joining && form.saved && !words && !submit.problem && <p className="note">{t('passwordSaved')}</p>}
         {joining && <>
           <div className="two code">
-            <Field label={t('inviteCode')} value={form.code} onChange={set('code')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck="false" maxLength={40} />
-            <Field label={t('yearOfBirth')} value={form.year} onChange={set('year')} inputMode="numeric" maxLength={4} autoComplete="bday-year" />
+            <Field label={t('inviteCode')} value={form.code} onChange={set('code')} {...wrong('code')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck="false" maxLength={40} />
+            <Field label={t('yearOfBirth')} value={form.year} onChange={set('year')} {...wrong('year')} inputMode="numeric" maxLength={4} autoComplete="bday-year" />
           </div>
-          <Field label={t('name')} value={form.name} onChange={set('name')} autoComplete="name" maxLength={80} />
+          {about('code', 'year')}
+          <Field label={t('name')} value={form.name} onChange={set('name')} {...wrong('name')} autoComplete="name" maxLength={80} />
+          {about('name')}
         </>}
         {signedIn
           ? <p className="between small"><span className="muted" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{session.user.email}</span><button type="button" className="link" style={{ flex: 'none' }} onClick={changeEmail}>{t('otherEmail')}</button></p>
-          : <Field label={t('email')} type="email" value={form.email} onChange={set('email')} placeholder="you@example.com" autoComplete="username" autoCapitalize="none" />}
+          : <Field label={t('email')} type="email" value={form.email} onChange={set('email')} {...wrong('email')} placeholder="you@example.com" autoComplete="username" autoCapitalize="none" />}
+        {about('email')}
         {!signedIn && <Password key={form.mode} label={t('password')} hint={joining ? t('passwordHint') : undefined} value={form.password} onChange={set('password')}
-          autoComplete={joining ? 'new-password' : 'current-password'} />}
+          {...wrong('password')} autoComplete={joining ? 'new-password' : 'current-password'} />}
+        {about('password')}
         {joining && (
           <label className="tick">
-            <input type="checkbox" checked={form.agreed} onChange={set('agreed')} />
+            <input type="checkbox" checked={form.agreed} onChange={set('agreed')} {...wrong('agreed')} />
             <span>{t('consent')} <Link href="/privacy">{t('privacyNotice')}</Link></span>
           </label>
         )}
-        <Problem>{notice || submit.problem}</Problem>
+        {about('agreed')}
+        <Problem>{submit.problem}</Problem>
         <button className="button main push" disabled={submit.busy}>{cta}</button>
         {!signedIn && (
-          <button type="button" className="link" onClick={() => { setNotice(''); submit.setProblem(''); setForm({ mode: joining ? 'signIn' : 'join', password: '' }) }}>
+          <button type="button" className="link" onClick={() => { setNotice(['', '']); submit.setProblem(''); setForm({ mode: joining ? 'signIn' : 'join', password: '' }) }}>
             {t(joining ? 'alreadyJoined' : 'newHere')}
           </button>
         )}

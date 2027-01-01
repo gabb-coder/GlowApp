@@ -5,18 +5,19 @@ import { useLoad } from './useLoad.js'
 // Every event you can see, soonest first, with your own sign-up. Camp leaders also get everyone else's.
 async function loadEvents(me, id) {
   const query = supabase.from('events').select('*, event_signups(*)').order('starts_at')
-  const [events, details, places] = await Promise.all([
+  const [events, details, places, medical] = await Promise.all([
     ask(id ? query.eq('id', id) : query),
     ask(supabase.from('person_details').select('birth_year').eq('person_id', me.id)),
     ask(supabase.rpc('event_places')),
+    me.on('camp_medical') ? ask(supabase.from('camp_medical').select('event_id').eq('person_id', me.id)) : [],
   ])
   const minor = mayBeUnder18(details[0]?.birth_year)
   return events.map((e) => {
     const { places_left, in_line } = places.find((p) => p.event_id === e.id) ?? {}
-    return { ...e, places_left, in_line, minor, mine: e.event_signups.find((s) => s.person_id === me.id) ?? null }
+    return { ...e, places_left, in_line, minor, medical: medical.some((m) => m.event_id === e.id), mine: e.event_signups.find((s) => s.person_id === me.id) ?? null }
   })
 }
-export const useEvents = (me) => useLoad(() => loadEvents(me), [me.id, me.leadsCamp])
+export const useEvents = (me) => useLoad(() => loadEvents(me), [me.id, me.leadsCamp], 'events')
 const isId = (id) => /^[0-9a-f-]{36}$/.test(id)
 export const useEvent = (id, me) => useLoad(async () => (isId(id) ? (await loadEvents(me, id))[0] : null) ?? null, [id, me.id, me.leadsCamp])
 

@@ -9,7 +9,7 @@ import { clearFolder, clearPhotos } from '../lib/photos.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem, usePageTitle } from '../ui.jsx'
-import { Copy } from './Cell.jsx'
+import { Copy, Invite } from './Cell.jsx'
 import { changed } from './MeetingForm.jsx'
 import { Backups } from './Backups.jsx'
 import scene from '../art/scene-console.svg'
@@ -434,7 +434,7 @@ function NewCode({ data, cellName, refresh, onClose }) {
   const stop = useAction(async (c) => { await run('stop_invite_code', { p_code_id: c.id }); if (c.code === code) setCode(''); await refresh() })
   return (
     <Dialog title={t('newInviteCode')} onClose={onClose}>
-      {code ? <><div className="shown-code">{code}</div><p className="muted small">{t('codeReady')}</p><Copy key={code} text={code} /></> : <>
+      {code ? <><div className="shown-code">{code}</div><p className="muted small">{t('codeReady')}</p><Invite key={code} code={code} to={cell && cellName(cell)} /></> : <>
         <Field as="select" label={t('codeCell')} value={cell} onChange={(e) => setCell(e.target.value)}>
           {data.cells.map((c) => <option key={c.id} value={c.id}>{cellName(c.id)}</option>)}
           <option value="">{t('noCellOption')}</option>

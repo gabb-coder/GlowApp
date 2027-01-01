@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState } from 'react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Link, Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayAfter, dayBefore, dayMonth, fromInputs, inputDate, inputTime, nextSaturday, serviceTitle, time } from '../lib/dates.js'
 import { firstName } from '../lib/names.js'
@@ -8,8 +8,8 @@ import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { badFile, FILES } from '../lib/files.js'
 import { isEmpty, MOST, PARTS, placesOf, started, useService } from '../lib/worship.js'
-import { Dialog, Face, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { Dialog, Face, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const run = (name, args) => ask(supabase.rpc(name, args))
@@ -42,7 +42,7 @@ export function ServiceTime({ id }) {
 
 function TimeForm({ first, back }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const [asking, setAsking] = useState(false)
@@ -59,14 +59,14 @@ function TimeForm({ first, back }) {
       const { error } = await supabase.from('worship_services').insert({ id, ...row })
       const alreadyStored = error?.code === '23505' && error.message.includes('worship_services_pkey')
       if (error && !alreadyStored) throw error
-      if (!alreadyStored) return go(`/worship/${id}/roster`, { replace: true })
+      if (!alreadyStored) return done(`/worship/${id}/roster`)
     }
     await changed(supabase.from('worship_services').update(row).eq('id', id).select('id'))
-    go(first.id ? back : `/worship/${id}/roster`, { replace: !first.id })
+    done(first.id ? back : `/worship/${id}/roster`)
   }, (error) => (error.code === '23505' ? t('dayTaken') : error.message === 'This service has started' ? t('serviceStarted') : ''))
   const cancel = useAction(async () => {
     await changed(supabase.from('worship_services').update({ cancelled_at: new Date().toISOString() }).eq('id', id).select('id'))
-    go('/worship', { replace: true })
+    done('/worship', { words: 'saidServiceCancelled', past: true })
   })
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>
@@ -119,7 +119,7 @@ const row = (who, isNew) => ({ key: crypto.randomUUID(), who, isNew })
 
 function RosterForm({ service, services, everyone, away, back }) {
   const { t, language } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const team = everyone.filter((p) => p.parts.length)
   const isAway = (person) => away.includes(person)
   // They have said they cannot come to this service, in whichever part, or gave their place to someone else.
@@ -163,7 +163,7 @@ function RosterForm({ service, services, everyone, away, back }) {
   useUnsaved(changes.length > 0)
   const save = useAction(async (send) => {
     await run('save_roster', { p_service: service.id, p_changes: changes, p_send: send })
-    if (!send) return go(back)
+    if (!send) return done(back)
     // Read back, so the message names whoever is on it now, swaps included.
     const [now] = await run('worship_schedule', { p_from: service.day, p_to: service.day })
     setStored(placesIn(now))
@@ -186,6 +186,7 @@ function RosterForm({ service, services, everyone, away, back }) {
 
   return (
     <SheetForm onSubmit={(e) => { e.preventDefault(); save.run(true) }}>
+      <OffNote feature="worship_schedule" />
       {!team.length && <p className="note"><span>{t('noTeamYet')}</span><Link href="/worship/team" className="button white">{t('worshipTeam')}</Link></p>}
       <div className="rows">
         {PARTS.flatMap((part) => picks[part].map(({ key, who, isNew }, i) => {
@@ -227,7 +228,7 @@ function RosterForm({ service, services, everyone, away, back }) {
       </div>
       {!sent && <button type="button" className="link" disabled={save.busy} onClick={() => save.run(false)}>{t('saveForLater')}</button>}
       {telling && (
-        <Dialog title={t('rosterSent')} onClose={() => go(back)}>
+        <Dialog title={t('rosterSent')} onClose={() => done(back, { words: '' })}>
           <p>{t('rosterSentHint')}</p>
           <a className="button green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('tellOnWhatsApp')}</a>
         </Dialog>
@@ -289,7 +290,7 @@ export function Songs({ id }) {
 
 function SongsForm({ service, songs: stored, known, back }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const list = useId()
   const [songs, setSongs] = useState(() => (stored.length ? stored.map((s) => ({ ...blank(), title: s.title, title_zh: s.title_zh, song_key: s.song_key, chords: s.chords })) : [blank()]))
   const [start] = useState(songs)
@@ -308,7 +309,7 @@ function SongsForm({ service, songs: stored, known, back }) {
     const kept = songs.filter((s) => s.title.trim() || s.title_zh.trim())
     if (songs.some((s) => (s.song_key || s.chords) && !kept.includes(s))) return save.setProblem(t('nameSong'))
     await run('save_songs', { p_service: service.id, p_before: stored.map(asStored), p_songs: kept.map((s) => asStored({ ...s, title: s.title.trim() || s.title_zh.trim(), title_zh: s.title_zh.trim() })) })
-    go(back)
+    done(back)
   }, (error) => (error.code === '22023' ? t('songsChanged') : ''))
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run() }}>

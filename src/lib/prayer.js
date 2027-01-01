@@ -10,7 +10,7 @@ export const usePrayers = (me) => useLoad(async () => {
   const names = [...new Set(requests.filter((r) => r.name && r.cell_id).map((r) => r.name))]
   const short = shortNames(names.map((name) => ({ name })))
   return requests.map((r) => ({ ...r, answered: r.answer !== null, short: r.name && (r.cell_id ? short[names.indexOf(r.name)] : r.name) }))
-}, [me.id, me.cell_id])
+}, [me.id, me.cell_id], 'prayer')
 
 // From other people in the last 7 days, and still waiting for an answer.
 export const newOnes = (requests) => requests.filter((r) => !r.mine && !r.answered && r.asked_on > dayBefore(inputDate(Date.now()), 7)).length

@@ -14,6 +14,7 @@ export default function Quizzes() {
       <main className="sheet over-nav halves">
         {error && !data ? <LoadFailed again={reload} /> : !data ? <Loading /> : <>
           <div className="half">
+            {error && <LoadFailed again={reload} />}
             {open.map((q) => <QuizTile key={q.id} quiz={q} />)}
             {!open.length && <section className="card"><strong>{t('noQuiz')}</strong><span className="muted">{t('noQuizHint')}</span></section>}
             {me.writesQuizzes && <ForWriters quizzes={data} />}

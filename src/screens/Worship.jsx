@@ -42,6 +42,7 @@ export default function Worship() {
       <main className="sheet over-nav halves" style={{ gap: 13 }}>
         {error && !data ? <LoadFailed again={reload} /> : !data ? <Loading /> : <>
           <div className="half">
+            {error && <LoadFailed again={reload} />}
             {services.map((s) => <Asked key={s.id} service={s} reload={reload} />)}
             {shown ? <>
               <div role="group" aria-label={t('chooseService')} className="chips">
@@ -209,7 +210,7 @@ export function WorshipNow({ worship }) {
           <Day sun weekday={weekday(week.starts_at, language)} number={dayNumber(week.starts_at)} />
           <span><strong>{t('youthService')}</strong><span className="muted">{time(week.starts_at, language)}{comma(language)}{t('youAreHome', { parts: doing(mine, t) })}</span></span>
         </Link>
-        <Answer service={week} reload={reload} home />
+        <Answer service={week} schedule={worship} home />
       </section>
     )}
     {mine?.length === 0 && (

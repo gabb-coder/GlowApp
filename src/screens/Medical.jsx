@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Redirect, useLocation } from 'wouter'
+import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { dayMonth, inputDate } from '../lib/dates.js'
 import { hasPlace, over, useEvent } from '../lib/events.js'
@@ -8,10 +8,12 @@ import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
 import { Dialog, Field, Loading, LoadFailed, Problem } from '../ui.jsx'
 import { eventName } from './Events.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { Row } from './Worship.jsx'
 
 const asked = (event, me) => me.on('camp_medical') && event.is_camp && event.opened_at && !event.cancelled_at
+// You have a place, and have not filled yours in.
+export const medicalMissing = (event, me) => asked(event, me) && hasPlace(event.mine) && !over(event) && !event.medical
 // Camp leaders see how far everyone is, and open one person's, until 7 days after the camp.
 export const medicalOpen = (event, me) => asked(event, me) && me.leadsCamp && Date.parse(event.ends_at) > Date.now() - 7 * 864e5
 // The list of who to call is there from the day it starts until it ends.
@@ -54,7 +56,7 @@ export function MedicalForm({ id }) {
 
 function Form({ event, first, back }) {
   const { t, me } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const [clearing, setClearing] = useState(false)
   const [form, setForm] = useState(() => ({ nothing: first?.nothing ?? false, ...Object.fromEntries(['conditions', 'medicines', 'contact_name', 'contact_relation', 'contact_phone'].map((key) => [key, first?.[key] ?? ''])) }))
   const [start] = useState(form)
@@ -62,11 +64,11 @@ function Form({ event, first, back }) {
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const save = useAction(async () => {
     await ask(supabase.rpc('save_camp_medical', { p_event: event.id, ...Object.fromEntries(Object.entries(form).map(([key, value]) => [`p_${key}`, value])) }))
-    go(back)
+    done(back)
   }, (error) => (error.code === '42501' ? t('medicalGone') : { empty: t('medicalEmpty'), contact: t('medicalNeedContact'), phone: t('badPhone') }[error.hint] ?? ''))
   const clear = useAction(async () => {
     await ask(supabase.from('camp_medical').delete().eq('event_id', event.id).eq('person_id', me.id))
-    go(back)
+    done(back, { words: 'deleted' })
   })
   return (
     <SheetForm onSubmit={(e) => { e.preventDefault(); save.run() }}>

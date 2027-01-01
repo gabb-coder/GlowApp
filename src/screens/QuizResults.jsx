@@ -4,7 +4,7 @@ import { inLang, ourName } from '../lib/cells.js'
 import { cheer, finished, QUESTIONS, quizName, useQuiz } from '../lib/quiz.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Bulb, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
+import { Back, Bulb, Face, Icon, Loading, LoadFailed, Nav, Screen } from '../ui.jsx'
 
 export default function QuizResults({ id }) {
   const { t, language } = useApp()
@@ -21,7 +21,7 @@ export default function QuizResults({ id }) {
   return (
     <Screen scene="results">
       <header className="form-top results-top">
-        <Link href="/quiz" className="round" aria-label={t('back')}><Icon name="back" size={22} weight={2.1} /></Link>
+        <Back to="/quiz" />
         <h1>{quiz && t('quizResults', { name: quizName(quiz, language) })}</h1>
       </header>
       <div className="my-score">

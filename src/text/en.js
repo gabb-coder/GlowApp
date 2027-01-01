@@ -1,7 +1,7 @@
 export default {
   // Shared
   loading: 'Loading…',
-  save: 'Save', saving: 'Saving…', cancel: 'Cancel', close: 'Close', back: 'Back', change: 'Change',
+  save: 'Save', saving: 'Saving…', saved: 'Saved', deleted: 'Deleted', cancel: 'Cancel', close: 'Close', back: 'Back', change: 'Change',
   tryAgain: 'Try again', signOut: 'Sign out', signingOut: 'Signing out…', optional: 'optional',
   failed: "That didn't work. Check your connection and try again.",
   refused: "That didn't work. Close this and try again.",
@@ -40,9 +40,9 @@ export default {
   morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening',
   verse: 'For where two or three are gathered together in my name, there I am in the middle of them.', verseRef: 'Matthew 18:20',
   daysNone: 'Light today', daysOne: '1 day', daysMany: '{n} days',
-  yourWeek: 'Your week', noMeeting: 'No meeting planned yet', noMeetingHint: "Your leader hasn't added the next one.",
+  yourWeek: 'Your week', noMeeting: 'No meeting planned yet', cellOff: 'Cell on {date} is cancelled', noMeetingHint: "Your leader hasn't added the next one.",
   noCell: "You're not in a cell yet", noCellHint: 'Ask a leader to get you added to one.',
-  console: 'Developer console', consoleHint: 'People and features',
+  console: 'Developer console', consoleShort: 'Console', onlyDevelopers: '{feature}: this is switched off for now. Only developers can see what is here, until you switch it on in the console.',
 
   // Today's verse. The verses are in verses.js.
   lightFirst: 'Light your lantern for today', lightDays: 'Light today to make it {n} days',
@@ -134,6 +134,7 @@ export default {
   receiptAgain: "We couldn't use that receipt. Please send another one",
   receiptSent: 'Receipt sent',
   paidFee: 'Paid {fee}',
+  nextPay: 'Next: pay {fee}', nextReceipt: 'Next: send your receipt again', nextMedical: 'Next: fill in your medical details', nextChecked: 'Your receipt is being checked', seePhotos: 'See the photos', eventOver: 'This is over',
   placeConfirmed: 'Place confirmed', placeStep: 'Place confirmed',
   placeWaits: 'As soon as the steps above are done',
   receiptsChecked: '{name} checks the receipts',
@@ -232,7 +233,7 @@ export default {
   confirmPaid: '{fee} has arrived',
   askReceiptAgain: 'Ask for another receipt',
   paidOtherWay: 'Paid another way',
-  undoPaid: 'Not paid after all',
+  undoPaid: 'Not paid after all', undoPaidSure: '{name} will show as not paid again, and will be asked to pay.', undoPaidReceiptSure: "{name}'s receipt will go back to \"Receipts to check\". If the money never arrived, tap \"Ask for another receipt\" after that.", undoPaidYes: 'Yes, not paid', keepPaid: 'Keep it as paid',
   receiptChanged: 'They have just sent a different receipt. Look at it first.',
 
   // Prayer wall
@@ -254,7 +255,7 @@ export default {
   takeAttendance: 'Take attendance', checkIn: 'Check in on {n} people', checkInOne: 'Check in on 1 person', missedFew: 'They have missed a few weeks', missedFewOne: 'They have missed a few weeks',
   whosHere: "Who's here?", countHere: '{n} of {total} here', tapFace: 'Tap a face to light it', here: 'Here', notHere: 'Not here',
   visitor: 'Visitor', visitors: 'Visitors', oneVisitor: '1 visitor', someVisitors: '{n} visitors', addVisitor: 'Add a visitor', visitorName: 'First name', visitorHint: 'Only a first name. It is saved with this attendance.', add: 'Add', takeOutVisitor: 'Take out {name}',
-  didntMeet: "We didn't meet", didntMeetSure: "Take this meeting off the list? It won't count for follow-up, and it can't be brought back.", saveAttendance: 'Save attendance', nobodyOnList: 'Nobody was in this cell on that day.',
+  didntMeet: "We didn't meet", didntMeetSure: "Take this meeting off the list? It won't count for follow-up, and it can't be brought back.", saveAttendance: 'Save attendance', attendanceSaved: 'Attendance saved', nobodyOnList: 'Nobody was in this cell on that day.',
   attendanceTwice: 'This was saved somewhere else in the meantime. Those marks are now here with yours. Check them, then save again.', attendanceClosed: "This can't be saved. The meeting may have been moved or cancelled.",
   attendanceOn: 'Attendance, {date}', notTaken: 'Not taken yet', earlierAttendance: 'Earlier attendance',
   worthMessage: 'Worth a message', worthMessageHint: 'Who has missed a few weeks', missedThree: 'Missed 3 or more of the last 6 weeks', lastCame: 'Last came {date}', notComeYet: 'Not marked as here yet', cameWeeks: 'Came {n} of the last {total} weeks',
@@ -291,7 +292,7 @@ export default {
   newMeeting: 'Next meeting', changeMeeting: 'Change meeting', date: 'Date', at: 'Time',
   place: 'Place', placeHint: 'Leave empty for the usual place', passage: 'Bible passage',
   questions: 'Questions to talk about', question: 'Question {n}', addQuestion: 'Add a question', removeQuestion: 'Remove question {n}',
-  leaveTitle: 'Leave without saving?', leaveText: 'What you changed here will be lost.', leave: 'Leave', cancelMeeting: 'Cancel this meeting', cancelMeetingSure: 'Cancel this meeting? Everyone in the cell will stop seeing it. Not everyone gets notifications, so tell them on WhatsApp too.',
+  leaveTitle: 'Leave without saving?', leaveText: 'What you changed here will be lost.', leave: 'Leave', saidMeetingCancelled: 'Meeting cancelled', saidServiceCancelled: 'Service cancelled', saidEventCancelled: 'Event cancelled', cancelMeeting: 'Cancel this meeting', cancelMeetingSure: 'Cancel this meeting? Everyone in the cell will see that it is cancelled. Not everyone gets notifications, so tell them on WhatsApp too.',
   keepMeeting: 'Keep it', meetingPast: 'Choose a time that has not passed yet.', meetingTaken: 'This cell already has a meeting at that time.', meetingStays: 'Attendance has been taken for this meeting, so it stays on its day. Plan a new meeting for the other day.',
 
   // Cell form
@@ -338,6 +339,7 @@ export default {
   passwordLinkHint: "Makes a link for {name} to choose a new password. Check it's really them who asked.",
   passwordLinkReady: 'Send this only to {name}. Anyone who opens it can use their account. It works once, for 1 day.',
   passwordMessage: 'Hello {name}, choose a new Glow Gen password here:\n{name}，请打开链接设置新的 Glow Gen 密码：\n{link}',
+  inviteTo: 'Join {cell} on Glow Gen!', inviteIn: 'Join us on Glow Gen!', inviteOpen: '1. Open {link}', inviteUse: '2. Fill in this invite code: {code}', inviteSend: 'Send invite', copyCode: 'Copy code',
   codeCell: 'For which cell?', codeMake: 'Make a code', codeReady: 'Give this to people joining. It works for 30 days, up to 20 times.',
   openCodes: 'Open codes', stopCode: 'Stop', stopCodeFor: 'Stop code {code}',
 
@@ -391,7 +393,7 @@ export default {
   newsRemoveTitle: 'Take down this announcement?', newsRemoveSure: "Everyone stops seeing it, and it can't be brought back.",
   newsChange: 'Change announcement', newsWho: 'Who is it for?', newsSeenCell: "People in this cell, its leaders and the app's developers can see it.", newsSeenAll: 'Everyone in Glow Gen can see it.',
   newsTitle: 'Title', newsWords: 'What do you want to say?', newsWordsHint: 'A web address that starts with https:// can be tapped. Leave out private things about people.',
-  newsLast: 'Last day it shows', newsLastHint: 'Up to 60 days from today.', newsTell: "Not everyone gets notifications. If it can't wait, tell people on WhatsApp too.", newsGo: 'Post it',
+  newsLast: 'Last day it shows', newsLastHint: 'Up to 60 days from today.', newsTell: "Not everyone gets notifications. If it can't wait, tell people on WhatsApp too.", newsGo: 'Post it', newsPosted: 'Posted',
   newsLinkCut: 'Chinese right after an address is not part of the link, which stops at {link}. If it belongs to the address, copy the address from your browser and paste that here. If not, put a space before it.',
   newsNeedWords: 'Write a title and a few words first.', newsBadDay: 'Choose a last day from today up to 60 days from now.',
   log_news_changed: "Changed {person}'s announcement, {cell}", log_news_changed_none: "Changed {person}'s announcement for everyone",
@@ -404,7 +406,7 @@ export default {
   sermonMine: 'Your notes', sermonMineHint: 'Only you can read these. Leaders and developers have no way to see them in the app.',
   sermonSaved: 'Saved', sermonEmpty: 'Saves as you type.', sermonNotSaved: "Not saved yet. Your words are kept on this phone, and the app keeps trying while this page is open.", sermonTooLong: 'Not saved. Notes can have up to {n} characters, so make them shorter.',
   sermonTitle: 'Title of the sermon', sermonSpeaker: 'Speaker', sermonOutline: 'Outline', sermonOutlineHint: 'One point on each line. Start a line with "- " to put it under the point above.',
-  sermonPublish: 'Publish', sermonKeepDraft: 'Save as a draft', sermonPublishHint: "Once it is published, everyone in Glow Gen can read it. You can still correct it, but it can't go back to a draft.",
+  sermonPublish: 'Publish', sermonPublished: 'Published', sermonKeepDraft: 'Save as a draft', sermonPublishHint: "Once it is published, everyone in Glow Gen can read it. You can still correct it, but it can't go back to a draft.",
   sermonNeeds: 'Fill in the title and the date.', sermonDelete: 'Delete this sermon', sermonDeleteSure: "Delete this sermon? This can't be undone.",
   sermonHasNotes: "Someone has written notes on this sermon, so it can't be deleted. You can still correct it.",
   sermonGone: "You can't open this sermon any more, and your notes on it were not saved.", sermonGoneHint: 'What you wrote is only on this phone. Copy it if you want to keep it.',
@@ -421,7 +423,7 @@ export default {
   planTaken: 'There is a plan already', planTakenHint: 'Each cell has one plan at a time. End it first, or wait for its last day.',
   planReady: 'Ready to use', planDays: '{book} in {n} days', planOneDay: '{book} in 1 day', planFrom: 'First chapter', planEach: 'Chapters a day', planFirstDay: 'First day',
   planList: 'What to read, {n} days', planListOne: 'What to read, 1 day', planStops: 'A plan has {n} days at most, so it stops at {passage}.', planFixed: "Check the list first. A plan can't be changed once it starts, only ended.",
-  planGo: 'Start this plan', planNeedsTitle: 'Give the plan a title first.', planBadDay: 'Choose a first day from today up to 60 days from now.',
+  planGo: 'Start this plan', planIsOn: 'The plan is ready', planNeedsTitle: 'Give the plan a title first.', planBadDay: 'Choose a first day from today up to 60 days from now.',
   log_plan_made: 'Started a reading plan, {cell}', log_plan_made_none: 'Started a reading plan for everyone', log_plan_ended: 'Ended a reading plan, {cell}', log_plan_ended_none: 'Ended the reading plan for everyone',
 
   // Attendance trends

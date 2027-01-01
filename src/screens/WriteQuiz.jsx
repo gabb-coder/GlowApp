@@ -7,8 +7,8 @@ import { QUESTIONS, quizName, useQuiz } from '../lib/quiz.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { books } from '../text/books.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { Dialog, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const toInput = (date) => `${inputDate(date)}T${inputTime(date)}`
@@ -64,7 +64,7 @@ export function NewQuiz() {
 // The whole quiz at a glance: what is ready, then open it or delete it.
 export function WriteQuiz({ id }) {
   const { t, language } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const { data, error, reload } = useQuiz(id)
   const [asking, setAsking] = useState(null)
   const open = useAction(async () => {
@@ -74,7 +74,7 @@ export function WriteQuiz({ id }) {
   })
   const remove = useAction(async () => {
     await changed(supabase.from('quizzes').delete().eq('id', id).select('id'))
-    go('/quiz', { replace: true })
+    done('/quiz', { words: 'deleted', anywhere: true })
   })
   if (data === null) return <Redirect to="/quiz" replace />
   if (!data) return <FormPage title={t('writeQuiz')} back="/quiz"><main className="sheet">{error ? <LoadFailed again={reload} /> : <Loading />}</main></FormPage>
@@ -99,6 +99,7 @@ export function WriteQuiz({ id }) {
         <button type="button" className="button coral" onClick={() => setAsking('delete')}>{t('deleteQuiz')}</button>
         {asking === 'open' && (
           <Dialog title={t('openQuiz')} onClose={() => setAsking(null)}>
+            <OffNote feature="quiz" />
             <p>{t('openQuizSure', { date })}</p>
             <Problem>{open.problem}</Problem>
             <button type="button" className="button main" disabled={open.busy} onClick={open.run}>{t('openQuiz')}</button>
@@ -150,7 +151,7 @@ export function WriteQuestion({ id, n }) {
 
 function Question({ quiz, n, stored, back }) {
   const { t, language } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   const [form, setForm] = useState(stored)
   const [closes, setCloses] = useState(() => toInput(quiz.closes_at))
   useUnsaved(JSON.stringify(form) !== JSON.stringify(stored) || closes !== toInput(quiz.closes_at))
@@ -175,7 +176,7 @@ function Question({ quiz, n, stored, back }) {
         p_verse: kept.verse, p_right: kept.right, p_why: kept.why, p_why_zh: kept.why_zh,
       }))
     }
-    go(to)
+    done(to)
   })
   const zh = (name) => ({ label: t('inChinese'), 'aria-label': t(name), lang: 'zh-Hans' })
   const last = n === QUESTIONS

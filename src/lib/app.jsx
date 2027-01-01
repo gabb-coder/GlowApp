@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { forgetHere, refresh } from './push.js'
 import { ask, hasSavedSession, supabase } from './supabase.js'
 import { clearOtherNotes } from './notes.js'
+import { forgetAll } from './useLoad.js'
 import en from '../text/en.js'
 import zh from '../text/zh.js'
 
@@ -29,6 +30,8 @@ async function loadMe(userId) {
   const [owner] = me.isDeveloper ? await ask(supabase.from('owner').select('person_id')) : []
   me.isOwner = me.isDeveloper && owner?.person_id === me.id
   me.on = (key) => me.isDeveloper || switches.some((s) => s.key === key && s.is_on)
+  // Switched off for everyone else. Developers still see and try it.
+  me.off = (key) => me.isDeveloper && !switches.some((s) => s.key === key && s.is_on)
   me.writesQuizzes = me.isDeveloper || (me.on('quiz') && me.level === 'leader' && areas.some((a) => a.area === 'quizzes'))
   me.writesWorship = me.isDeveloper || (me.on('worship_schedule') && me.level === 'leader' && areas.some((a) => a.area === 'worship'))
   me.leadsCamp = me.isDeveloper || (me.on('events_and_camp') && me.level === 'leader' && areas.some((a) => a.area === 'camp'))
@@ -104,7 +107,8 @@ export function AppProvider({ children }) {
     }
   }, [userId, saveLanguage])
 
-  useEffect(() => { if (userId) clearOtherNotes(userId) }, [userId])
+  // On a shared phone nothing of the last person may show to the next.
+  useEffect(() => { forgetAll(); if (userId) clearOtherNotes(userId) }, [userId])
   useEffect(() => {
     picked.current = null
     setMe(undefined)

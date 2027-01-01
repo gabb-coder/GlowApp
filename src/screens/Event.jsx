@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, Redirect } from 'wouter'
+import { Redirect } from 'wouter'
 import { useApp } from '../lib/app.jsx'
 import { inLang, ourName } from '../lib/cells.js'
 import { dateRange, dayMonth, inputDate, logTime, shortDate, time, weekdayNamed } from '../lib/dates.js'
@@ -7,7 +7,7 @@ import { begun, clearReceipt, gotPlace, hasPlace, money, nth, over, signUp, step
 import { badFile, FILES } from '../lib/files.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem, Screen } from '../ui.jsx'
+import { Back, Dialog, Field, Icon, LoadFailed, Loading, OffNote, Problem, Screen } from '../ui.jsx'
 import { AddToCalendar } from './AddToCalendar.jsx'
 import { AlbumRow, PhotosOfYou } from './Album.jsx'
 import { contactsOpen, MedicalRow } from './Medical.jsx'
@@ -25,7 +25,7 @@ export default function Event({ id }) {
   return (
     <Screen scene={!event || event.is_camp ? 'camp' : 'home'} roomy>
       <header className={`sky event-sky ${event && !event.is_camp ? 'town' : ''}`}>
-        <Link href={back} className="round" aria-label={t('back')}><Icon name="back" size={22} weight={2.1} /></Link>
+        <Back to={back} />
         {event && <div><h1>{ourName({ name: event.title, name_zh: event.title_zh }, language)}</h1>
           <p>{dateRange(event.starts_at, event.ends_at, language)}{language === 'en' ? ', ' : '，'}{inLang(event, 'venue', language)}</p></div>}
       </header>
@@ -227,6 +227,7 @@ function ForLeaders({ event, state, reload }) {
       {(state === 'draft' || (state !== 'cancelled' && !over(event))) && <Row to={`/events/${event.id}/edit`} title={t('changeEvent')} hint={t('changeEventHint')} />}
       {opening && (
         <Dialog title={t('openEvent')} onClose={() => setOpening(false)}>
+          <OffNote feature="events_and_camp" />
           <p>{late ? t('openEventLate') : event.signup_until ? t('openEventSure', { date: logTime(event.signup_until, language) }) : t('openEventFree')}</p>
           <Problem>{publish.problem}</Problem>
           {!late && <button type="button" className="button main" disabled={publish.busy} onClick={publish.run}>{t('openEvent')}</button>}

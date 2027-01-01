@@ -11,7 +11,7 @@ export const ends = (quiz, t, lang) => (quiz.state === 'closed' ? t('quizEnded',
 export const finished = (quiz) => quiz.answered === QUESTIONS
 
 // Every quiz you can see, the latest first, with how far you got. The database decides what comes back.
-export const useQuizzes = () => useLoad(() => ask(supabase.rpc('my_quizzes')), [])
+export const useQuizzes = () => useLoad(() => ask(supabase.rpc('my_quizzes')), [], 'quiz')
 
 const QUESTION = '*, quiz_keys(*), quiz_answers(picked)'
 

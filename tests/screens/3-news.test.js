@@ -132,6 +132,8 @@ describe('Announcements', () => {
     await page.getByLabel('Title', { exact: true }).fill('Bring a friend')
     await page.getByLabel('What do you want to say?', { exact: true }).fill('This Friday.\nSign up: https://glow.example/camp.')
     await press(page, 'Post it')
+    await page.getByRole('status').getByText('Posted').waitFor()
+    await page.getByRole('link', { name: /^Bring a friend/ }).click()
     await page.getByRole('heading', { name: 'Bring a friend' }).waitFor()
     const link = page.getByRole('link', { name: 'https://glow.example/camp', exact: true })
     expect(await link.evaluate((a) => [a.href, a.target, a.rel])).toEqual(['https://glow.example/camp', '_blank', 'noopener noreferrer'])

@@ -6,21 +6,21 @@ import { begun, hasPlace, useEvent } from '../lib/events.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Icon, Loading, LoadFailed, Problem, showMore } from '../ui.jsx'
+import { Dialog, Icon, LoadFailed, Loading, OffNote, Problem, showMore } from '../ui.jsx'
 import { eventName } from './Events.jsx'
 import { FormPage, useUnsaved } from './FormPage.jsx'
 import { Row } from './Worship.jsx'
 
 const FIRST = 24
 // Whoever had a place. The database decides it the same way.
-const sees = (event, me) => me.on('camp_album') && event.opened_at && event.signup_until && begun(event)
+export const seesAlbum = (event, me) => me.on('camp_album') && event.opened_at && event.signup_until && begun(event)
   && (me.leadsCamp || hasPlace(event.mine))
 // Until 60 days after the end.
 const takesPhotos = (event) => !event.cancelled_at && Date.parse(event.ends_at) > Date.now() - 60 * 864e5
 
 export function AlbumRow({ event }) {
   const { t, me } = useApp()
-  return sees(event, me) ? <Row to={`/events/${event.id}/album`} title={t('photosTitle')} hint={t('photosHint')} /> : null
+  return seesAlbum(event, me) ? <Row to={`/events/${event.id}/album`} title={t('photosTitle')} hint={t('photosHint')} /> : null
 }
 
 export function PhotosOfYou({ event, reload }) {
@@ -57,12 +57,13 @@ export default function Album({ id }) {
   const [broken, setBroken] = useState(null)
   const down = album.data?.filter((p) => p.hidden_at) ?? []
   const up = album.data?.filter((p) => !p.hidden_at) ?? []
-  if (event === null || (event && !sees(event, me))) return <Redirect to={event ? `/events/${id}` : '/'} replace />
+  if (event === null || (event && !seesAlbum(event, me))) return <Redirect to={event ? `/events/${id}` : '/'} replace />
   const error = rest.error ?? album.error
   const grid = (list) => list.map((p, i) => <Tile key={p.id} photo={p} label={t('albumPhoto', { n: i + 1, total: p.hidden_at ? down.length : up.length })} list={album.data} onFail={setBroken} onOpen={() => setOpen(p.id)} />)
   return (
     <FormPage title={t('photosTitle')} sub={event && eventName(event, language)} back={`/events/${id}`} roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
+        <OffNote feature="camp_album" />
         {!event || !album.data ? error ? <LoadFailed again={() => { rest.reload(); album.reload() }} /> : <Loading /> : <>
           {(error || broken === album.data) && <LoadFailed again={() => { rest.reload(); album.reload() }} />}
           <p className="muted">{t('albumKeep')}</p>

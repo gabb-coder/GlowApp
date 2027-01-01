@@ -2,7 +2,7 @@ import { ask, supabase } from './supabase.js'
 import { useLoad } from './useLoad.js'
 
 // Every announcement you can see, the newest first. Old ones come last, and only for whoever could post them.
-export const useNews = (me) => useLoad(() => ask(supabase.rpc('news')), [me.id, me.cell_id])
+export const useNews = (me) => useLoad(() => ask(supabase.rpc('news')), [me.id, me.cell_id], 'news')
 
 const toCells = (me) => me.on('announcements') && me.on('cell_groups') && (me.isDeveloper || me.leads.length > 0)
 export const canPost = (me) => me.postsNews || toCells(me)

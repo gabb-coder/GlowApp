@@ -6,7 +6,7 @@ import { dayNear } from '../lib/dates.js'
 import { newOnes, usePrayers } from '../lib/prayer.js'
 import { ask, supabase } from '../lib/supabase.js'
 import { useAction } from '../lib/useAction.js'
-import { Candle, Dialog, Face, Field, Icon, Lantern, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Candle, Dialog, Face, Field, Icon, Lantern, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
 import { FormPage } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
@@ -143,7 +143,7 @@ function Ask({ cell, onClose, onAsked, reload }) {
       <form className="fields" onSubmit={(e) => { e.preventDefault(); if (body.trim()) send.run() }}>
         <Field as="textarea" label={t('whatToPray')} hint={t('whatToPrayHint')} rows={3} maxLength={300} value={body} onChange={(e) => setBody(e.target.value)} />
         {cell && <Pick label={t('whoCanSee')} value={everyone ? 'everyone' : 'cell'} onPick={(v) => setEveryone(v === 'everyone')} options={[['cell', t('myCell')], ['everyone', t('everyone')]]} />}
-        <p className="muted small" aria-live="polite">{t(everyone ? 'seenByEveryone' : 'seenByCell')}</p>
+        {me.off('prayer_wall') ? <OffNote feature="prayer_wall" /> : <p className="muted small" aria-live="polite">{t(everyone ? 'seenByEveryone' : 'seenByCell')}</p>}
         <label className="tick"><input type="checkbox" checked={unnamed} onChange={(e) => setUnnamed(e.target.checked)} /><span><strong>{t('hideMyName')}</strong><br /><span className="muted">{t(me.cell_id ? 'hideMyNameHint' : 'hideMyNameHintNoCell')}{cell && everyone && ` ${t('hideMyNameCell')}`}</span></span></label>
         <p className="note small">{t('needHelpNow')}</p>
         <Problem>{send.problem}</Problem>

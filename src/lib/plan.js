@@ -40,17 +40,17 @@ async function loadPlans() {
     return { ...p, days, today, now: days.find((d) => d.date === today), read: days.filter((d) => d.read).length, coming: p.starts_on > today, over: p.ends_on < today }
   }) }
 }
-export const usePlans = (me) => useLoad(async () => (await loadPlans()).plans, [me.id, me.cell_id])
+export const usePlans = (me) => useLoad(async () => (await loadPlans()).plans, [me.id, me.cell_id], 'plan')
 
 export const canStart = (me) => me.isDeveloper || (me.on('cell_groups') && me.leads.length > 0)
 // The same, and where this person can start one: one at a time, so only the places with no plan now.
 // Cells first, so everyone is always chosen on purpose. An empty id is everyone.
-export const usePlaces = (me) => useLoad(async () => {
+export const usePlaces = (me, as) => useLoad(async () => {
   const [cells, { today, plans }] = await Promise.all([canStart(me) ? ask(supabase.from('cells').select('id, name, name_zh').order('name')) : [], loadPlans()])
   const mine = cells.filter((c) => me.isDeveloper || me.leads.includes(c.id)).sort((a, b) => (b.id === me.cell_id) - (a.id === me.cell_id))
   const taken = plans.filter((p) => !p.over).map((p) => p.cell_id ?? '')
   return { today, plans, places: [...mine, ...(me.isDeveloper ? [{ id: '' }] : [])].filter((c) => !taken.includes(c.id)) }
-}, [me.id, me.cell_id])
+}, [me.id, me.cell_id], as)
 
 export async function markDay(plan, n, read) {
   const table = supabase.from('plan_reads')

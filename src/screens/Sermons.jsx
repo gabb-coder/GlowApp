@@ -6,12 +6,13 @@ import { dayMonthShort, dayTitle, inputDate } from '../lib/dates.js'
 import { kept, keptText, LONGEST, throwAway, useNotes } from '../lib/notes.js'
 import { loadSermon, points, useLatestSermon, useSermons } from '../lib/sermons.js'
 import { supabase } from '../lib/supabase.js'
+import { goOn } from '../lib/trail.js'
 import { useAction } from '../lib/useAction.js'
 import { useLoad } from '../lib/useLoad.js'
-import { Dialog, Field, Icon, Loading, LoadFailed, Problem } from '../ui.jsx'
+import { Dialog, Field, Icon, LoadFailed, Loading, OffNote, Problem } from '../ui.jsx'
 import { Both } from './Both.jsx'
 import { Copy } from './Cell.jsx'
-import { FormPage, SheetForm, useUnsaved } from './FormPage.jsx'
+import { FormPage, SheetForm, useDone, useUnsaved } from './FormPage.jsx'
 import { changed } from './MeetingForm.jsx'
 
 const Notebook = ({ size = 46 }) => (
@@ -88,7 +89,7 @@ export function Sermon({ id }) {
   const { data: s, error, reload } = useLoad(() => loadSermon(id), [id, me.id])
   if (s === null) {
     if (!kept(me.id).includes(id)) return <Redirect to="/sermons" replace />
-    return <FormPage title={t('sermon_notes')} back="/sermons"><main className="sheet"><Leftover person={me.id} sermon={id} onGone={() => go('/sermons', { replace: true })} /></main></FormPage>
+    return <FormPage title={t('sermon_notes')} back="/sermons"><main className="sheet"><Leftover person={me.id} sermon={id} onGone={() => goOn(go, '/sermons')} /></main></FormPage>
   }
   const outline = s ? points(inLang(s, 'outline', language)) : []
   return (
@@ -142,7 +143,7 @@ export function SermonForm({ id }) {
 
 function Form({ first }) {
   const { t } = useApp()
-  const [, go] = useLocation()
+  const done = useDone()
   // Made here, so saving again after a lost connection finds the one already stored.
   const [id] = useState(() => first.id ?? crypto.randomUUID())
   const [asking, setAsking] = useState(false)
@@ -168,15 +169,16 @@ function Form({ first }) {
       const mine = { ...Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key])), ...more }
       if (Object.keys(mine).length) await update(mine)
     }
-    go(`/sermons/${id}`, { replace: !first.id })
+    done(`/sermons/${id}`, { words: publish ? 'sermonPublished' : 'saved' })
   })
   const remove = useAction(async () => {
     await changed(supabase.from('sermons').delete().eq('id', id).select('id'))
-    go('/sermons', { replace: true })
+    done('/sermons', { words: 'deleted', past: true })
   }, (error) => (error.code === '23503' ? t('sermonHasNotes') : ''))
   const draft = !first.published_at
   return (
     <SheetForm style={{ paddingTop: 16 }} onSubmit={(e) => { e.preventDefault(); save.run(draft) }}>
+      <OffNote feature="sermon_notes" />
       <section className="card">
         <Both label={t('sermonTitle')} name="title" form={form} set={set} maxLength={80} />
         <Field label={t('date')} type="date" value={form.day} onChange={set('day')} />

@@ -132,6 +132,7 @@ function PhotosNo({ event, person, reload }) {
 
 function Payment({ event, person, reload, day }) {
   const { t, me } = useApp()
+  const [undoing, setUndoing] = useState(false)
   const kept = useRef({})
   const file = useLoad(async () => {
     if (!person.receipt) return null
@@ -145,6 +146,7 @@ function Payment({ event, person, reload, day }) {
     try {
       // The receipt on the screen, so one swapped a moment ago is never accepted unseen.
       await ask(supabase.rpc('check_payment', { p_event: event.id, p_person: person.id, p_receipt: person.receipt, p_answer: answer }))
+      setUndoing(false)
       if (answer === 'again') await clearReceipt(person.receipt)
     } finally { await reload() }
   }, (error) => (error.code === '22023' ? t('receiptChanged') : ''))
@@ -159,7 +161,11 @@ function Payment({ event, person, reload, day }) {
         : pdf ? <a className="button" href={url} target="_blank" rel="noreferrer"><Icon name="book" />{t('openPdf')}</a>
           : <a href={url} target="_blank" rel="noreferrer"><img className="chords" src={url} alt={t('receiptOf', { name: person.name })} /></a>)}
       {!event.fee_sen ? null : person.id === me.id ? !person.receipt_refused && <p className="muted small">{t('ownPayment')}</p>
-        : person.paid_at ? button('unpaid', 'undoPaid') : person.receipt ? <>{button('paid', 'confirmPaid', 'yes')}{button('again', 'askReceiptAgain')}</> : button('paid', 'paidOtherWay')}
+        : person.paid_at ? undoing ? <>
+          {/* "Keep" stands where the button was, so a second quick tap changes nothing. */}
+          <p className="note">{t(person.receipt ? 'undoPaidReceiptSure' : 'undoPaidSure', { name: person.name })}</p>
+          <button type="button" className="button" autoFocus disabled={check.busy} onClick={() => setUndoing(false)}>{t('keepPaid')}</button>
+          {button('unpaid', 'undoPaidYes', 'coral')}</> : <button type="button" className="link" onClick={() => setUndoing(true)}>{t('undoPaid')}</button> : person.receipt ? <>{button('paid', 'confirmPaid', 'yes')}{button('again', 'askReceiptAgain')}</> : button('paid', 'paidOtherWay')}
       <Problem>{check.problem}</Problem>
     </div>
   )

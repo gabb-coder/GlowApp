@@ -19,7 +19,7 @@ export async function loadWorship(me) {
   const mine = services.filter((s) => s.sent && toCome(s) && placesOf(s, me).length)
   return { services, away: away.map((a) => a.day), onTeam: me.writesWorship || parts.length > 0 || mine.length > 0 }
 }
-export const useWorship = (me) => useLoad(() => loadWorship(me), [me.id, me.writesWorship])
+export const useWorship = (me) => useLoad(() => loadWorship(me), [me.id, me.writesWorship], 'worship')
 
 export const useService = (id, me) => useLoad(async () => {
   const worship = await loadWorship(me)
@@ -33,6 +33,11 @@ export const toCome = (service) => Date.parse(service.starts_at) + 3 * 36e5 > Da
 export const started = (service) => Date.parse(service.starts_at) <= Date.now()
 
 export const placesOf = (service, me) => service.team.filter((p) => p.id === me.id)
+// The same schedule with your answer changed, to show before it is saved.
+export const withAnswer = (data, id, me, coming) => {
+  const change = (s) => (s.id !== id ? s : { ...s, team: s.team.map((p) => (p.id === me.id ? { ...p, coming: coming[p.part + p.place] } : p)) })
+  return { ...data, services: data.services.map(change), ...(data.service && { service: change(data.service) }) }
+}
 // Nobody is in it, or they cannot come.
 export const isEmpty = (place) => !place.id || place.coming === false
 export const placeName = (place, me, t) => (place.id === me.id ? t('you') : place.id ? firstName(place.name) : t('neededPart'))

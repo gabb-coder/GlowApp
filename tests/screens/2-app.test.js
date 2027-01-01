@@ -754,6 +754,9 @@ describe("Today's verse", () => {
     await page.route('**/rest/v1/rpc/my_verse_days', (route) => route.abort())
     const { en } = await expected()
     await page.getByText(en).click()
+    // What was there is still shown.
+    await see(page, 'Light today to make it 4 days')
+    await page.reload()
     await see(page, en)
     await press(page, 'Try again')
     expect(await page.getByRole('button', { name: "I've read it" }).count()).toBe(0)
@@ -2169,6 +2172,10 @@ describe('Attendance and follow-up', () => {
     }
     await press(page, 'Take out Ben')
     await press(page, 'Save attendance')
+    // Back to where they came from, and told that it worked.
+    await page.getByRole('status').getByText('Attendance saved').waitFor()
+    await see(page, 'Your week')
+    await page.getByRole('navigation').getByRole('link', { name: 'Cell' }).click()
     const row = page.getByRole('link', { name: `Attendance, ${shortDate(day, 'en')}` })
     await row.getByText('2 of 3 here, 1 visitor').waitFor()
     expect(await sql(marks, [last])).toEqual([{ name: 'hannah', here: false }, { name: 'joel', here: true }, { name: 'rachel', here: true }])

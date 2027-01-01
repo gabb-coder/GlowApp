@@ -1,8 +1,9 @@
 import { Component, lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { AppProvider, useApp } from './lib/app.jsx'
+import './lib/trail.js'
 import { canPost } from './lib/news.js'
-import { Loading, LoadFailed, Screen, Side } from './ui.jsx'
+import { Loading, LoadFailed, Screen, Side, Told } from './ui.jsx'
 import { mayLeave } from './screens/FormPage.jsx'
 import Join, { forgetForm } from './screens/Join.jsx'
 import Locked from './screens/Locked.jsx'
@@ -55,7 +56,7 @@ function Inside() {
   useEffect(() => { if (joined) forgetForm() }, [joined])
   const [path, go] = useLocation()
   useEffect(() => {
-    const opened = ({ data }) => { if (/^\/(?!\/)/.test(data?.open) && mayLeave(data.open)) go(data.open) }
+    const opened = ({ data }) => { if (/^\/(?!\/)/.test(data?.open) && mayLeave(data.open)) go(data.open, { replace: data.open === location.pathname }) }
     navigator.serviceWorker?.addEventListener('message', opened)
     return () => navigator.serviceWorker?.removeEventListener('message', opened)
   }, [go])
@@ -118,6 +119,7 @@ function Inside() {
 export default function App() {
   return (
     <AppProvider>
+      <Told />
       <Safe><Switch>
         <Route path="/password" component={NewPassword} />
         <Route path="/privacy" component={Privacy} />
