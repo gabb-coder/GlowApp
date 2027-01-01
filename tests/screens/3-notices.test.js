@@ -63,7 +63,7 @@ test('turning them on, choosing what to hear about, a test, and turning them off
   await page.getByLabel('Cell groups').click()
   await stored('select not_wanted from private.notice_choices where person_id = $1', [id('joel')], [{ not_wanted: ['cell'] }])
   // Daily reading reminders are only for someone who asks.
-  const reading = page.getByLabel('A daily reminder to read the Bible')
+  const reading = page.getByLabel('A daily reminder for the Bible reading plan')
   await sql(`update feature_switches set is_on = true where key = 'reading_plan'`)
   await page.reload()
   await press(page, 'Phone notifications')
@@ -75,6 +75,14 @@ test('turning them on, choosing what to hear about, a test, and turning them off
   await expect.poll(() => reading.isChecked()).toBe(true)
   await reading.click()
   await stored('select wanted from private.notice_choices where person_id = $1', [id('joel')], [{ wanted: [] }])
+  // Two quick taps never undo each other: the second waits for its own tap.
+  await expect.poll(() => reading.isChecked()).toBe(false)
+  await page.route('**/rpc/choose_notices', async (route) => { await new Promise((go) => setTimeout(go, 600)); await route.continue() }, { times: 1 })
+  await page.getByLabel('Cell groups').click()
+  await reading.evaluate((box) => box.click())
+  await stored('select not_wanted, wanted from private.notice_choices where person_id = $1', [id('joel')], [{ not_wanted: ['cell'], wanted: [] }])
+  await expect.poll(() => page.getByLabel('Cell groups').isChecked()).toBe(false)
+  expect(await reading.isChecked()).toBe(false)
   await sql(`update feature_switches set is_on = false where key = 'reading_plan'`)
   await press(page, 'Send me a test')
   await see(page, 'On its way')

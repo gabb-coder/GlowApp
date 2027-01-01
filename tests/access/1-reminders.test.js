@@ -147,6 +147,14 @@ describe('a fee not paid', () => {
     await sql(`update private.notices set key = key || 'yesterday'`)
     expect(await ok(remind('esther', camp))).toEqual({ told: 1, others: 0 })
   })
+  test('one that would only go out after the event has begun does not count as told', async () => {
+    const camp = await putEvent(sql)
+    await putSignup(sql, camp, id('joel'))
+    await sql(`update events set starts_at = now() + interval '1 minute', ends_at = now() + interval '1 hour', signup_until = now() where id = $1`, [camp])
+    // At night it waits until morning.
+    const [{ night }] = await sql('select private.waking(now()) > now() night')
+    expect(await ok(remind('esther', camp))).toEqual(night ? { told: 0, others: 1 } : { told: 1, others: 0 })
+  })
   test('nobody but camp leaders can send one or see when it was', async () => {
     const camp = await putEvent(sql)
     await putSignup(sql, camp, id('joel'))

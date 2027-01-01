@@ -280,8 +280,8 @@ function Features({ flip, again }) {
             </button>
           ))}
         </div>
-        <p className="muted small said">{t('prayer_updates_what')}</p>
-        <p className="muted small said">{t('visitor_invites_what')}</p>
+        <p className="muted small explain">{t('prayer_updates_what')}</p>
+        <p className="muted small explain">{t('visitor_invites_what')}</p>
         {!isOn('cell_groups') && <p className="muted small">{t('cellsOffHint')}</p>}
       </section>
     )}

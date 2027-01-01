@@ -64,6 +64,7 @@ This **empties the database on your computer** and fills it with test people. It
    ```
 
    Without this address nothing is sent, so a copy of the database can never message anyone.
+   When an update changes both, deploy the program before the database, so it knows every kind of message it is handed.
 
 ## Backups
 

@@ -51,11 +51,11 @@ begin
   new.words := btrim(new.words, E' \n\r\t');
   -- Someone else's request is refused by the rule above, whatever it holds.
   if not private.is_my_prayer(new.request_id) then return new; end if;
-  -- One at a time for each person, so many at once are still counted.
+  -- One at a time for each person, so many at once are still counted. One sent again does not count itself.
   perform 1 from public.profiles where id = auth.uid() for no key update;
-  if (select count(*) from public.prayer_updates where request_id = new.request_id) >= 10
+  if (select count(*) from public.prayer_updates where request_id = new.request_id and id <> new.id) >= 10
     or (select count(*) from public.prayer_updates u join public.prayer_requests r on r.id = u.request_id
-      where r.person_id = auth.uid() and private.day_of(u.created_at) = private.today()) >= 5 then
+      where r.person_id = auth.uid() and u.id <> new.id and private.day_of(u.created_at) = private.today()) >= 5 then
     raise exception 'That is enough for one day' using errcode = '22023', hint = 'enough';
   end if;
   return new;

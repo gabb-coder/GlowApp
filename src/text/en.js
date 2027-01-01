@@ -531,10 +531,10 @@ export default {
   // News on a prayer request
   prayer_updates: 'News on prayer requests',
   prayer_updates_what: 'News on prayer requests: whoever asked for prayer can add a few words on how it is going. Everyone who can see the request can read them, and people who prayed for it are told there is news, or that it was answered.',
-  prayerNews: 'News', prayerNewsAdd: 'Add news', prayerNewsTitle: 'How is it going?', prayerNewsWords: 'A few words', prayerNewsSeenCell: 'People in your cell who can see your request can read this.',
-  prayerNewsSeenAll: 'Everyone in Glow Gen can read this.', prayerNewsTold: 'People who prayed get a notification that there is news. It leaves out your name and what you write.',
-  prayerNewsNoName: 'Your name stays hidden.', prayerNewsEnough: 'You can add news 5 times a day, and 10 times to one request.', prayerNewsTakeDown: 'Take down this news?',
-  answerTold: 'People who prayed get a notification that a prayer was answered. It leaves out your name and what you write.',
+  prayerNews: 'News', prayerNewsAdd: 'Add news', prayerNewsTitle: 'How is it going?', prayerNewsWords: 'A few words', prayerNewsSeenCell: "Whoever can see your request can read this: people in the cell you asked in, its leaders and the app's developers.",
+  prayerNewsSeenAll: 'Everyone in Glow Gen can read this.', prayerNewsTold: 'People who prayed get a notification that there is news, once a day at most. It leaves out your name and what you write.',
+  prayerNewsNoName: "Your name won't show, so leave out anything that shows it is you.", prayerNewsEnough: 'You can add news 5 times a day, and 10 times to one request.', prayerNewsTakeDown: 'Take down this news?',
+  answerTold: 'People who prayed get a notification, once, that a prayer was answered. It leaves out your name and what you write.',
   // Quiz scores over time
   yourScores: 'Your scores', yourScoresHint: 'Your last {n} finished quizzes, out of 10.', scoresChart: 'Your scores, oldest first: {scores}',
   // Finding a sermon, and its recording
@@ -545,14 +545,14 @@ export default {
   planOpen: 'Open in the Bible app', planOpenHint: 'Tap a passage to read it in the YouVersion Bible app, or on its website.',
   // Song videos, and how often people serve
   songVideo: 'YouTube link', badVideo: 'Song {n}: that is not a link to a YouTube video.', watchSong: 'Watch {song} on YouTube', nameOften: '{name} ({often})', servedNone: 'not in 6 weeks',
-  servedOnce: 'once in 6 weeks', servedTimes: '{n} times in 6 weeks', servedHint: 'People who served least in the 6 weeks before come first.', teamNone: 'Has not served in the last 6 weeks',
-  teamOnce: 'Served once in the last 6 weeks', teamTimes: 'Served {n} times in the last 6 weeks',
+  servedOnce: 'once in 6 weeks', servedTimes: '{n} times in 6 weeks', servedHint: 'People who were on the roster least in the 6 weeks before come first.', teamNone: 'Not on the roster in the last 6 weeks',
+  teamOnce: 'On the roster once in the last 6 weeks', teamTimes: 'On the roster {n} times in the last 6 weeks',
   // Pictures and pins on announcements
   newsPinned: 'Pinned', newsPin: 'Pin it to the top', newsPinHint: 'One at a time. This takes the pin off the last one for the same people.', newsPicture: 'Picture', newsPictureAdd: 'Add a picture',
   newsPictureChange: 'Change', newsPictureNew: 'The picture you chose', newsPictureOf: 'Picture for {title}', newsPictureHint: 'Only use a photo of people if everyone in it is happy to be shown.',
   newsPictureAgain: 'Show the picture again',
   // More notifications
-  noticesReading: 'A daily reminder to read the Bible', noticesReadingHint: "At 8 pm, only on days you haven't read yet.",
+  noticesReading: 'A daily reminder for the Bible reading plan', noticesReadingHint: "At 8 pm, if a plan is running and you haven't ticked today's reading.",
   // Inviting visitors
   visitor_invites: 'Regular visitors',
   visitor_invites_what: "Regular visitors: people who take attendance for a cell see visitors' names together in one list once they have come 2 times or more in 12 weeks, and can send them an invite.",

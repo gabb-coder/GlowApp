@@ -84,7 +84,11 @@ function Post({ news: n, reload }) {
   const title = inLang(n, 'title', language)
   const remove = useAction(async () => {
     // The picture first: once the announcement is gone, a leader could no longer clear away one another leader added.
-    if (n.picture) await clearFolder('news-pictures', n.id)
+    if (n.picture) {
+      // If it stops halfway, what stays up has no picture, and not one that cannot open.
+      await ask(supabase.from('announcements').update({ picture: null }).eq('id', n.id))
+      await clearFolder('news-pictures', n.id)
+    }
     // Gone already is what was wanted, whoever took it down.
     await ask(supabase.from('announcements').delete().eq('id', n.id))
     setAsking(false)
@@ -149,6 +153,10 @@ function Form({ first, places }) {
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   // The one chosen here, made smaller. It goes up when the announcement is saved.
   const [chosen, setChosen] = useState(null)
+  const [waiting, setWaiting] = useState(false)
+  // What earlier tries sent and added. Their answers may have been lost, so they may be stored.
+  const sent = useRef(first)
+  const added = useRef([])
   const save = useAction(async () => {
     const row = { ...Object.fromEntries(WRITTEN.map((key) => [key, form[key].trim()])), shown_until: form.until || null, picture: form.picture, pinned: form.pinned }
     // Written only in Chinese still counts.
@@ -159,6 +167,7 @@ function Form({ first, places }) {
       const { error } = await supabase.storage.from('news-pictures').upload(chosen.name, chosen.file, { contentType: 'image/jpeg' })
       // Already there, from a try whose answer was lost.
       if (error && String(error.statusCode) !== '409') throw error
+      added.current.push(chosen.name)
     }
     if (!first) {
       const { error } = await supabase.from('announcements').insert({ id, cell_id: form.cell || null, ...row })
@@ -171,11 +180,14 @@ function Form({ first, places }) {
       }
     } else {
       // Only what was changed here, so two leaders cannot undo each other's changes.
-      const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key]))
+      const more = Object.fromEntries(Object.entries(row).filter(([key, value]) => value !== first[key] || value !== sent.current[key]))
+      sent.current = { ...sent.current, ...more }
       if (Object.keys(more).length) await changed(supabase.from('announcements').update(more).eq('id', id).select('id'))
     }
-    // One it had before, or one from an earlier try. If this fails, nobody can open it, and the next change clears it.
-    if (chosen || first?.picture) await clearFolder('news-pictures', id, form.picture)
+    // The one it had when this was opened, or one from an earlier try, and never one another leader has added since.
+    // If this fails, nobody can open it, and it goes when the announcement does.
+    const old = [first?.picture, ...added.current].filter((name) => name && name !== form.picture)
+    if (old.length) await supabase.storage.from('news-pictures').remove(old).catch(() => {})
     done('/news', { words: first ? 'saved' : 'newsPosted', anywhere: true })
   }, (error) => (error.hint === 'last_day' ? t('newsBadDay') : ''))
   const whom = places.find((p) => p.id === form.cell)
@@ -194,7 +206,7 @@ function Form({ first, places }) {
         <div aria-live="polite"><p className="muted small">{t('newsWordsHint')}</p>{cut && <p className="note news-cut">{t('newsLinkCut', { link: cut })}</p>}</div>
       </section>
       <section className="card">
-        <ChoosePicture name={form.picture} chosen={chosen} onChoose={(picture) => { setChosen(picture); setForm((now) => ({ ...now, picture: picture.name })) }} onRemove={() => setForm({ ...form, picture: null })} id={id} />
+        <ChoosePicture name={form.picture} chosen={chosen} onChoose={(picture) => { setChosen(picture); setForm((now) => ({ ...now, picture: picture.name })) }} onRemove={() => setForm({ ...form, picture: null })} onBusy={setWaiting} id={id} />
       </section>
       <section className="card">
         <Field label={t('newsLast')} hint={t('newsLastHint')} type="date" value={form.until} min={today} max={dayAfter(today, LONGEST)} onChange={set('until')} />
@@ -202,19 +214,21 @@ function Form({ first, places }) {
       </section>
       <p className="muted small">{t('newsTell')}</p>
       <Problem>{save.problem}</Problem>
-      <button className="button main" disabled={save.busy}>{t(save.busy ? 'saving' : first ? 'save' : 'newsGo')}</button>
+      <button className="button main" disabled={save.busy || waiting}>{t(save.busy ? 'saving' : first ? 'save' : 'newsGo')}</button>
     </SheetForm>
   )
 }
 
-function ChoosePicture({ id, name, chosen, onChoose, onRemove }) {
+function ChoosePicture({ id, name, chosen, onChoose, onRemove, onBusy }) {
   const { t } = useApp()
   const input = useRef(null)
   const button = useRef(null)
   const choose = useAction(async (file) => {
-    let small
-    try { small = await shrinkPhoto(file) } catch { return choose.setProblem(t('badPhoto')) }
-    onChoose({ name: `${id}/${crypto.randomUUID()}.jpg`, file: small, src: await asAddress(small) })
+    onBusy(true)
+    try {
+      const small = await shrinkPhoto(file)
+      onChoose({ name: `${id}/${crypto.randomUUID()}.jpg`, file: small, src: await asAddress(small) })
+    } catch { choose.setProblem(t('badPhoto')) } finally { onBusy(false) }
   })
   return <>
     <span className="label">{t('newsPicture')}</span>

@@ -616,7 +616,7 @@ th.how { width: 154px; }
 .news-picture img { display: block; width: 100%; max-height: min(calc(.6 * var(--tall-screen)), 520px); object-fit: contain; }
 
 .recording { text-align: center; margin-top: -4px; }
-.said { margin-top: 12px; }
+.explain { margin-top: 12px; }
 .served { display: block; }
 
 /* Earlier and saved verses */

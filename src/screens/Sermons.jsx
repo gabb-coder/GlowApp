@@ -46,11 +46,15 @@ export default function Sermons() {
   const [typed, setTyped] = useState('')
   const wanted = typed.trim().toLowerCase()
   const has = (text) => text?.toLowerCase().includes(wanted)
-  // Your own notes are read only once you search, to look in them too. Words not saved yet are on this phone.
+  // The outlines and your own notes are read only once you search, to look in them too. Words not saved yet are on this phone.
   const searching = wanted.length > 0
-  const notes = useLoad(() => (searching ? ask(supabase.from('sermon_notes').select('sermon_id, body')) : []), [me.id, searching])
-  const inNotes = (s) => searching && has(s.unsent ? keptText(me.id, s.id) : notes.data?.find((n) => n.sermon_id === s.id)?.body)
-  const found = data?.sermons.filter((s) => (which === 'all' || s.noted || s.unsent) && (!searching || [s.title, s.title_zh, s.speaker, s.passage].some(has) || inNotes(s)))
+  const more = useLoad(async () => {
+    if (!searching) return null
+    const [notes, outlines] = await Promise.all([ask(supabase.from('sermon_notes').select('sermon_id, body')), ask(supabase.from('sermons').select('id, outline, outline_zh'))])
+    return { notes: Object.fromEntries(notes.map((n) => [n.sermon_id, n.body])), outlines: Object.fromEntries(outlines.map((s) => [s.id, `${s.outline}\n${s.outline_zh}`])) }
+  }, [me.id, searching])
+  const inNotes = (s) => searching && has(s.unsent ? keptText(me.id, s.id) : more.data?.notes[s.id])
+  const found = data?.sermons.filter((s) => (which === 'all' || s.noted || s.unsent) && (!searching || [s.title, s.title_zh, s.speaker, s.passage, more.data?.outlines[s.id]].some(has) || inNotes(s)))
   return (
     <FormPage title={t('sermon_notes')} back="/" roomy>
       <main className="sheet" style={{ paddingTop: 22 }}>
@@ -62,7 +66,7 @@ export default function Sermons() {
           {data.sermons.length > 1 && <>
             <input className="input" type="search" placeholder={t('sermonFind')} aria-label={t('sermonFind')} value={typed} onChange={(e) => setTyped(e.target.value)} />
             <Pick label={t('sermonWhich')} value={which} onPick={setWhich} options={[['all', t('sermonAll')], ['noted', t('sermonWithNotes')]]} />
-            {!found.length && <p className="muted" role="status">{t(searching ? 'sermonNotFound' : 'sermonNoNotes')}</p>}
+            {searching && !more.data ? more.error ? <LoadFailed again={more.reload} /> : !found.length && <Loading /> : !found.length && <p className="muted" role="status">{t(searching ? 'sermonNotFound' : 'sermonNoNotes')}</p>}
           </>}
           <div className="rows many">
             {found.map((s) => (

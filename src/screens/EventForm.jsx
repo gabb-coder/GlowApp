@@ -25,7 +25,8 @@ export default function EventForm({ id }) {
       const { data: medical } = event?.is_camp && me.on('camp_medical') ? await supabase.rpc('camp_medical_states', { p_event: id }) : { data: [] }
       return event && { ...event, medical: !medical || medical.some((m) => m.state !== 'empty') }
     }
-    const starts_at = nextSaturday()
+    // Sign-up closes the evening before, which must still be ahead.
+    const starts_at = nextSaturday(2)
     return { ...NEW, starts_at, ends_at: fromInputs(inputDate(starts_at), '20:00') }
   }, [id])
   if (data && !first) setFirst(data)

@@ -18,7 +18,9 @@ export async function send(call, door, post = fetch) {
     const done = []
     const gone = []
     await Promise.all(notices.map(async (notice) => {
-      const text = JSON.stringify(message(notice))
+      // A kind it does not know yet must not hold up the others.
+      let text
+      try { text = JSON.stringify(message(notice)) } catch { return }
       const answers = await Promise.all(notice.phones.map((phone) => deliver(phone, text, key, post).catch(() => 0)))
       answers.forEach((status, i) => { if (status === 404 || status === 410) gone.push(notice.phones[i].endpoint) })
       // Tried again only if no phone took it, so nobody hears the same thing twice.

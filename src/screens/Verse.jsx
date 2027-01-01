@@ -56,6 +56,7 @@ export function KeepVerse({ verse, kept }) {
       if (problem.code === '42501') reloadMe()
       return problem.hint === 'enough' ? t('verseEnough') : ''
     } })
+  if (!kept.data && kept.error) return <span className="keep"><Problem>{t('failed')}</Problem><button type="button" className="button slim" onClick={kept.reload}>{t('tryAgain')}</button></span>
   return <span className="keep">
     <button type="button" className="button slim" aria-pressed={on} disabled={!kept.data} onClick={() => save.answer({ tapped: 'keep', answer: !on })}><Icon name="heart" />{t(on ? 'verseKept' : 'verseKeep')}</button>
     <Problem>{save.problem}</Problem>

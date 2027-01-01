@@ -128,6 +128,6 @@ function nextDay(weekday, time, away) {
   for (let i = away; ; i++) if (new Date(`${inputDate(now + i * DAY)}T00:00:00Z`).getUTCDay() === weekday) return fromInputs(inputDate(now + i * DAY), time)
 }
 export const nextFriday = () => nextDay(5, '20:00', 1)
-export const nextSaturday = () => nextDay(6, '17:00', 1)
+export const nextSaturday = (ahead = 1) => nextDay(6, '17:00', ahead)
 // Long enough to write the quiz and still leave people time to answer.
 export const nextSunday = () => nextDay(0, '21:00', 4)

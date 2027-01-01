@@ -190,9 +190,10 @@ function AddNews({ request, reload, onClose }) {
   return (
     <Dialog title={t('prayerNewsTitle')} onClose={() => { onClose(); if (sent.current !== null) reload() }}>
       <form className="fields" onSubmit={(e) => { e.preventDefault(); if (words.trim()) send.run() }}>
-        <Field as="textarea" label={t('prayerNewsWords')} rows={3} maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
+        <Field as="textarea" label={t('prayerNewsWords')} hint={t('whatToPrayHint')} rows={3} maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
         {me.off('prayer_updates') ? <OffNote feature="prayer_updates" /> : null}
-        <p className="muted small">{t(request.for_everyone ? 'prayerNewsSeenAll' : 'prayerNewsSeenCell')} {t('prayerNewsTold')}{request.is_anonymous && ` ${t('prayerNewsNoName')}`}</p>
+        <p className="muted small">{t(request.for_everyone ? 'prayerNewsSeenAll' : 'prayerNewsSeenCell')} {t('prayerNewsTold')}</p>
+        {request.is_anonymous && <p className="muted small">{t('prayerNewsNoName')} {t(request.cell_id ? 'hideMyNameHint' : 'hideMyNameHintNoCell')}</p>}
         <Problem>{send.problem}</Problem>
         <button className="button yes" disabled={send.busy || !words.trim()}>{t(send.busy ? 'saving' : 'prayerNewsAdd')}</button>
       </form>

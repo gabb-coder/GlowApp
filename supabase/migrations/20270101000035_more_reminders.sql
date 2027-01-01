@@ -58,14 +58,16 @@ create trigger tell_sermon after insert on public.sermons for each row when (new
 create trigger tell_sermon_published after update of published_at on public.sermons
   for each row when (old.published_at is null and new.published_at is not null) execute function private.tell_sermon();
 
--- To those who prayed, whom nobody sees. At most once a day for each request.
+-- To those who prayed, whom nobody sees. At most once a day for each request, counted only when someone was told.
 create function private.tell_prayer_news() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare this text := 'prayer_news ' || new.request_id || private.today();
 begin
-  update public.prayer_requests set news_told_on = private.today() where id = new.request_id and news_told_on is distinct from private.today();
+  perform 1 from public.prayer_requests where id = new.request_id and news_told_on is distinct from private.today() for no key update;
   if found then
     perform private.notify(array(select person_id from public.prayers where request_id = new.request_id),
-      'prayer', 'prayer_news', new.request_id, 'prayer_news ' || new.request_id || private.today(), '{}', now() + interval '1 day');
+      'prayer', 'prayer_news', new.request_id, this, jsonb_build_object('at', new.created_at), now() + interval '1 day');
+    update public.prayer_requests set news_told_on = private.today() where id = new.request_id and exists (select 1 from private.notices where key = this);
   end if;
   return null;
 exception when others then
@@ -74,19 +76,38 @@ exception when others then
 end $$;
 create trigger tell_prayer_news after insert on public.prayer_updates for each row execute function private.tell_prayer_news();
 
+-- Taken back before anyone was told: then nobody is, and the next news is told.
+create function private.untell_prayer_news() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.notices n where n.kind = 'prayer_news' and n.about = old.request_id and n.taken_at is null and not private.notice_stands(n);
+  if found then update public.prayer_requests set news_told_on = null where id = old.request_id; end if;
+  return null;
+exception when others then
+  raise warning 'Not taken back: %', sqlerrm;
+  return null;
+end $$;
+create trigger untell_prayer_news after delete on public.prayer_updates for each row execute function private.untell_prayer_news();
+
 create function private.tell_prayer_answered() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  update public.prayer_requests set answer_told = true where id = new.id;
+  -- Marked by mistake and taken back before anyone was told.
+  if new.answer is null then
+    delete from private.notices where kind = 'prayer_answered' and about = new.id and taken_at is null;
+    if found then update public.prayer_requests set answer_told = false where id = new.id; end if;
+    return null;
+  end if;
   perform private.notify(array(select person_id from public.prayers where request_id = new.id),
     'prayer', 'prayer_answered', new.id, 'prayer_answered ' || new.id, '{}', now() + interval '1 day');
+  update public.prayer_requests set answer_told = true where id = new.id and exists (select 1 from private.notices where key = 'prayer_answered ' || new.id);
   return null;
 exception when others then
   raise warning 'Not told: %', sqlerrm;
   return null;
 end $$;
 create trigger tell_prayer_answered after update of answer on public.prayer_requests
-  for each row when (new.answer is not null and old.answer is null and not new.answer_told) execute function private.tell_prayer_answered();
+  for each row when ((new.answer is null and old.answer is not null) or (new.answer is not null and old.answer is null and not new.answer_told)) execute function private.tell_prayer_answered();
 
 -- Everyone who owes the fee, with one tap, once a day for each event.
 -- Gives back how many of them were told and how many cannot be, never who, so the leader knows whether to write to them as well.
@@ -106,7 +127,8 @@ begin
   insert into private.pay_reminders (event_id) values (p_event) on conflict (event_id) do update set sent_at = now();
   perform private.notify(people, 'events', 'pay_reminder', p_event, 'pay_reminder ' || p_event || private.today(), '{}',
     least((select starts_at from public.events where id = p_event), now() + interval '2 days'));
-  select count(*) into told from private.notices where key = 'pay_reminder ' || p_event || private.today() and person_id = any (people);
+  -- At night they wait until morning, which is too late for one that starts before then.
+  select count(*) into told from private.notices where key = 'pay_reminder ' || p_event || private.today() and person_id = any (people) and send_at < until;
   perform private.log_event('event_pay_reminder', p_event);
   return json_build_object('told', told, 'others', cardinality(people) - told);
 end $$;
@@ -187,7 +209,7 @@ language sql stable security definer set search_path = '' as $$
       join public.profiles who on who.id = r.person_id and who.status = 'active' join public.profiles p on p.id = y.person_id
       where y.request_id = n.about and y.person_id = n.person_id and coalesce(r.answered_at, r.created_at) > now() - interval '30 days'
         and (r.for_everyone or p.level = 'developer' or (private.feature_on('cell_groups') and private.in_cell_or_leads(p.id, r.cell_id)))
-        and case n.kind when 'prayer_answered' then r.answer is not null else exists (select 1 from public.prayer_updates u where u.request_id = r.id) end)
+        and case n.kind when 'prayer_answered' then r.answer is not null else exists (select 1 from public.prayer_updates u where u.request_id = r.id and u.created_at >= (n.details ->> 'at')::timestamptz) end)
     when n.kind = 'quiz_open' then exists (select 1 from public.quizzes where id = n.about and closes_at > now())
     when n.kind in ('event_tomorrow', 'event_moved', 'event_cancelled', 'paid', 'receipt_again', 'place', 'pay_reminder') then exists (select 1 from public.events e
       join public.event_signups s on s.event_id = e.id and s.person_id = n.person_id
@@ -231,7 +253,7 @@ language sql stable security definer set search_path = '' as $$
       from public.worship_services s where s.id = n.about) end, '{}')
 $$;
 
-revoke execute on function private.tell_sermon(), private.tell_prayer_news(), private.tell_prayer_answered(), private.in_cell_or_leads(uuid, uuid), private.has_to_read(uuid, uuid),
+revoke execute on function private.tell_sermon(), private.tell_prayer_news(), private.untell_prayer_news(), private.tell_prayer_answered(), private.in_cell_or_leads(uuid, uuid), private.has_to_read(uuid, uuid),
   private.quiz_left(uuid, uuid), private.attendance_left(public.cell_meetings), private.remind_quiz_and_attendance(), private.remind_to_read(),
   public.choose_notices(text[], text[]), public.remind_to_pay(uuid) from public, anon, authenticated;
 grant execute on function public.choose_notices(text[], text[]), public.remind_to_pay(uuid) to authenticated;

@@ -84,7 +84,7 @@ function Remind({ event, people, me, reload }) {
       <p role="status" className={words || today ? 'small' : 'hidden'}>{words || (today && t('payRemindedToday'))}</p>
       <Problem>{send.problem}</Problem>
       <div className="two">
-        <button type="button" className="button slim main" disabled={send.busy || last.data === undefined || Boolean(today)} onClick={send.run}><Icon name="bell" />{t('paySend')}</button>
+        <button type="button" className="button slim main" disabled={send.busy || (last.data === undefined && !last.error) || Boolean(today)} onClick={send.run}><Icon name="bell" />{t('paySend')}</button>
         <a className="button slim green" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(message)}`}><Icon name="chat" />{t('whatsapp')}</a>
       </div>
     </div>

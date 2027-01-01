@@ -489,8 +489,8 @@ export default {
   payOthers: '有 {n} 个人收不到通知，请用 WhatsApp 告诉他们。', payOthersOne: '有 1 个人收不到通知，请用 WhatsApp 告诉对方。', payMessage: '你好！提醒一下{event}：请付 {fee}，并在这里发收据：{link}', log_event_pay_reminder: '提醒了还没付{event}费用的人',
   // News on a prayer request
   prayer_updates: '代祷的新消息', prayer_updates_what: '代祷的新消息：写代祷的人可以写几句近况。看得到这个代祷的人都可以读，为它祷告过的人会收到通知，知道有新消息或已蒙应允。', prayerNews: '新消息', prayerNewsAdd: '写近况', prayerNewsTitle: '近况怎么样？',
-  prayerNewsWords: '写几句', prayerNewsSeenCell: '看得到这个代祷的组员都可以读。', prayerNewsSeenAll: 'Glow Gen 的每个人都可以读。', prayerNewsTold: '为你祷告过的人会收到有新消息的通知，里面没有你的名字，也没有你写的内容。', prayerNewsNoName: '你的名字仍然不会显示。',
-  prayerNewsEnough: '一天最多写 5 次近况，每个代祷最多 10 次。', prayerNewsTakeDown: '要撤下这条近况吗？', answerTold: '为你祷告过的人会收到蒙应允的通知，里面没有你的名字，也没有你写的内容。',
+  prayerNewsWords: '写几句', prayerNewsSeenCell: '看得到这个代祷的人都可以读：你写代祷时所在小组的人、组长和应用的开发者。', prayerNewsSeenAll: 'Glow Gen 的每个人都可以读。', prayerNewsTold: '为你祷告过的人会收到有新消息的通知，一天最多一次，里面没有你的名字，也没有你写的内容。', prayerNewsNoName: '不会显示你的名字，所以请不要写出让人知道是你的事。',
+  prayerNewsEnough: '一天最多写 5 次近况，每个代祷最多 10 次。', prayerNewsTakeDown: '要撤下这条近况吗？', answerTold: '为你祷告过的人会收到一次蒙应允的通知，里面没有你的名字，也没有你写的内容。',
   // Quiz scores over time
   yourScores: '你的成绩', yourScoresHint: '你最近完成的 {n} 次问答，每次满分 10 分。', scoresChart: '你的成绩，从最早到最近：{scores}',
   // Finding a sermon, and its recording
@@ -499,13 +499,13 @@ export default {
   // Opening a passage in the Bible
   planOpen: '在圣经应用里打开', planOpenHint: '点经文，就可以在 YouVersion 圣经应用或网站里读。',
   // Song videos, and how often people serve
-  songVideo: 'YouTube 链接', badVideo: '第 {n} 首：这不是 YouTube 视频的链接。', watchSong: '在 YouTube 看{song}', nameOften: '{name}（{often}）', servedNone: '6 周内没有服事', servedOnce: '6 周内 1 次',
-  servedTimes: '6 周内 {n} 次', servedHint: '之前 6 周服事最少的人排在前面。', teamNone: '最近 6 周没有服事', teamOnce: '最近 6 周服事了 1 次', teamTimes: '最近 6 周服事了 {n} 次',
+  songVideo: 'YouTube 链接', badVideo: '第 {n} 首：这不是 YouTube 视频的链接。', watchSong: '在 YouTube 看{song}', nameOften: '{name}（{often}）', servedNone: '6 周内没有排到', servedOnce: '6 周内 1 次',
+  servedTimes: '6 周内 {n} 次', servedHint: '之前 6 周排到服事最少的人在前面。', teamNone: '最近 6 周没有排到服事', teamOnce: '最近 6 周排到 1 次服事', teamTimes: '最近 6 周排到 {n} 次服事',
   // Pictures and pins on announcements
   newsPinned: '置顶', newsPin: '置顶', newsPinHint: '每次只能置顶一条。发给同一群人的上一条会取消置顶。', newsPicture: '图片', newsPictureAdd: '添加图片', newsPictureChange: '更换', newsPictureNew: '你选的图片', newsPictureOf: '{title}的图片',
   newsPictureHint: '如果照片里有人，请先确定每个人都愿意。', newsPictureAgain: '重新显示图片',
   // More notifications
-  noticesReading: '每天提醒我读经', noticesReadingHint: '晚上 8 点，当天还没读才会提醒。',
+  noticesReading: '每天提醒我跟上读经计划', noticesReadingHint: '晚上 8 点。有读经计划，而当天的还没标记读过，才会提醒。',
   // Inviting visitors
   visitor_invites: '常来的访客', visitor_invites_what: '常来的访客：访客在 12 周内来过 2 次或以上，负责记录出席的人就会在一份名单里看到他们的名字，并可以发出邀请。',
 }

@@ -78,6 +78,8 @@ describe('who adds and sees it', () => {
     const all = await Promise.all(Array.from({ length: 8 }, (_, n) => add('joel', request, `News ${n}`)))
     expect(all.filter((r) => r.error?.hint === 'enough')).toHaveLength(3)
     expect(await stored(request)).toHaveLength(5)
+    // Sent again after a lost answer, the last one is there already, and not one too many.
+    expect((await add('joel', request, 'News', { id: (await stored(request))[4].id })).error?.code).toBe('23505')
   })
   test('switched off, only developers see any, and nobody else can add one', async () => {
     await ok(add('joel', request))
@@ -98,7 +100,7 @@ describe('who is told', () => {
     await ok(add('joel', request, 'Another'))
     expect(await waiting('prayer_news')).toEqual(['gabriel', 'hannah'])
     const [{ f }] = await sql(`select private.notice_facts(n) f from private.notices n where person_id = $1`, [id('hannah')])
-    expect(f).toEqual({})
+    expect(Object.keys(f)).toEqual(['at'])
     expect(message({ kind: 'prayer_news', about: request, language: 'en', facts: f })).toMatchObject({ title: 'Prayer wall', body: 'There is news about a request you prayed for.', url: '/prayer' })
   })
   test('when it is answered, once only, however often that is changed', async () => {
@@ -109,6 +111,33 @@ describe('who is told', () => {
     await ok(as('joel').from('prayer_requests').update({ answer: null }).eq('id', request))
     await ok(answer('joel', request))
     expect(await waiting('prayer_answered')).toEqual([])
+  })
+  test('news taken back before anyone was told is not told, and the next one is', async () => {
+    await pray(request, 'hannah')
+    await sql(`insert into prayer_updates (request_id, words, created_at) values ($1, 'Last week', now() - interval '7 days')`, [request])
+    await sql('delete from private.notices'); await sql('update prayer_requests set news_told_on = null where id = $1', [request])
+    await ok(add('joel', request, 'With a typo'))
+    expect(await waiting('prayer_news')).toEqual(['hannah'])
+    await ok(as('joel').from('prayer_updates').delete().eq('id', (await stored(request))[1].id))
+    expect(await waiting('prayer_news')).toEqual([])
+    await ok(add('joel', request, 'Without it'))
+    expect(await stands('prayer_news')).toEqual(['hannah'])
+    // Once it has gone out, taking it back does not tell them again that day.
+    await sql('delete from private.notices')
+    await ok(as('joel').from('prayer_updates').delete().eq('id', (await stored(request))[1].id))
+    await ok(add('joel', request, 'Again'))
+    expect(await waiting('prayer_news')).toEqual([])
+  })
+  test('an answer marked by mistake is not told, nor does one nobody heard of count as told', async () => {
+    const back = () => ok(as('joel').from('prayer_requests').update({ answer: null }).eq('id', request))
+    await ok(answer('joel', request)); await back()
+    await pray(request, 'hannah')
+    await ok(answer('joel', request))
+    expect(await waiting('prayer_answered')).toEqual(['hannah'])
+    await back()
+    expect(await waiting('prayer_answered')).toEqual([])
+    await ok(answer('joel', request))
+    expect(await stands('prayer_answered')).toEqual(['hannah'])
   })
   test('not someone who took their prayer back, lost sight of the request, or does not want to hear', async () => {
     await pray(request, 'hannah', 'rachel', 'gabriel')
